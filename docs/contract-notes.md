@@ -31,6 +31,8 @@ The quality gate uses landmark scores. It is not a validated blur, pose orientat
 
 Names are preserved from the frozen contract. The curve fields are geometric bend proxies, not anatomical measurements. Walking is a level check; there is no gait analysis.
 
+Side stance also fails quality when the nose score is low (`low_confidence:nose`): the facing direction comes from nose vs ear, and an occluded nose could flip the sign of every sagittal rotation. Users must keep their face in profile, looking straight ahead.
+
 ## Bones
 
 Degrees `(x,y,z)`. Convert degrees to radians when applying in three.js. Root → L5 → L4 → … → L1 → T12 → … → T1 → C7 → … → C1 → skull. L5 is relative to world-up; higher bones carry local rotations relative to their parent below. Rotations telescope to the segment orientation.
@@ -48,6 +50,23 @@ Twenty-four displayed vertebrae are resampled from seven trunk landmarks (18,30,
 `POST /summary` accepts a JSON array of 1–3600 frames, up to 8 MiB, from one session and one model/version. Recursive summaries and mixed identities are rejected (422). Only usable, quality-passed measurements contribute; unknown regions are excluded. Each metric is aggregated by median then reclassified. Latest usable timestamp is retained.
 
 Bone x medians come from side stance and z medians from front stance; y is zero. Missing axes remain zero. A partial scan is returned with `quality.issues: ["incomplete_scan"]`; do not present it as a complete protocol. The endpoint does not enforce three repeats per step because the existing request contract has no repeat identifier.
+
+`/summary` also rejects (422) any frame carrying a metric its step cannot measure (see the step table above) or an angle outside 0–180°.
+
+## Guided scan page
+
+`GET /scan/` serves a working reference for the six-step protocol (`spine_service/static/scan/`). Manning can copy the flow into the production UI:
+
+| Step | On-screen instruction | Client pose check (MediaPipe) |
+|---|---|---|
+| front_stance | Face the camera. Stand tall, feet apart, arms relaxed by your sides. | head to feet in view, good distance, facing, still |
+| side_stance | Turn sideways. One shoulder points at the camera; look straight ahead. | in view, distance, side-on, still |
+| back_stance | Back to the camera. Stand tall. | in view, distance, back, still |
+| forward_bend | Keep your back to the camera. Slowly bend forward, arms hanging. | in view, shoulders near hip level, still |
+| shoulder_abduction | Face the camera. Arms out to the side at shoulder height. | in view, facing, wrists wide at shoulder height, still |
+| walking | Walk slowly toward the camera, then back. | person present; timed 6 s |
+
+Timing: 2 s steady hold × 3 repeats per standing step, 1.5 s relax between, 6 s walk. A hold only completes once the spine model has returned ≥6 quality-passed frames for it. Frames are person crops (padded landmark box, 3:4, ≤512 px tall, unmirrored JPEG) sent at ~15 fps, one in flight. Space = capture anyway, S = skip step (offered after 10 s). Voice reads each instruction and repeats the current hint. Results use plain-language labels (Typical / Keep an eye on it / Worth a check-up / Not measured) and a screening disclaimer. Logic is in `protocol.js` (unit-tested with `node --test tests/js/protocol.test.mjs`); the page is in `app.js`.
 
 ## Replay
 

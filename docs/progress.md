@@ -42,3 +42,9 @@ writing-plans/brainstorming: existing supplied plan and design are the starting 
 - Task 11: complete for inference and local transport — real GPU p95 8.686 ms (200 frames); real WS p95 44.071 ms at 15 FPS (360 frames). Production 3D renderer remains unavailable.
 - Task 12: tooling complete; human calibration/repeatability explicitly deferred by user. Synthetic calibration-report smoke succeeded; thresholds were not changed.
 - Task 13: local integration notes, README, skill routing, ADR supplement and testing evidence written. Browser six-step replay/summary/reconnect verified; production team UI joint test and external handoff remain pending. No messages sent.
+
+## After Codex session limit (2026-12-04, Claude)
+
+- Review fixes: Codex had implemented step-aware summary validation (`METRICS_BY_STEP`; wrong-view metrics and angles outside 0-180 deg rejected) and written a failing test for occluded-nose side poses, then hit its limit. Completed the GREEN step: side stance quality now requires the nose (`low_confidence:nose`). 139 tests pass. Commit 19d2bc8. Any further review findings not written to disk are unknown.
+- Added guided `/scan` page (commits cc72fb0, ca9abec): six-step webcam protocol with MediaPipe pose checks, auto-advance on steady hold, voice cues, results cards; `scripts/setup_scan_assets.py` for offline MediaPipe; 8 JS protocol tests plus 2 Python page tests. Verified end to end in the in-app browser with an image source; real-person run pending.
+- Docs updated: README, testing, contract notes and this ledger.

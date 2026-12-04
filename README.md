@@ -11,6 +11,14 @@ cd 'C:\Users\USER\Desktop\Malaysia AI Hackathon\cuelab-spine'
 
 Open [the interactive test bench](http://127.0.0.1:8001/debug), click **Load public sample**, **Connect**, then **Run six-step replay**. The test bench does not activate the camera. It exercises real inference on image replay; it does not verify whether the image matches each selected pose.
 
+## Guided scan (webcam)
+
+Open [the guided scan](http://127.0.0.1:8001/scan/), check the setup card, and click **Start scan**. The page walks one person through the six steps with large on-screen instructions and spoken cues: face the camera → turn sideways → back to the camera → bend forward → arms out → walk toward the camera. MediaPipe Pose in the browser checks framing, orientation and stillness; each step advances automatically after a steady 2-second hold (three holds per standing step, one 6-second walk). If a step will not pass after 10 seconds, **Space** captures anyway and **S** skips. Results show a plain-language card per region.
+
+- Offline venue: run `uv run python -m scripts.setup_scan_assets` once to keep MediaPipe in `spine_service/static/scan/vendor/` (git-ignored). Without it, the page loads MediaPipe from the jsDelivr/Google CDN.
+- Rehearsal without a person: `/scan/?source=<image or video URL>` replaces the webcam, e.g. `/scan/?source=/debug/sample`.
+- Pose-check thresholds live in `spine_service/static/scan/protocol.js` and are tested only on synthetic landmarks. Tune them after the first real-person run.
+
 The service binds only to `127.0.0.1:8001`. Use `--device cpu` for explicit CPU operation. CUDA failures are not silently accepted as CPU operation.
 
 ## Reproduce setup
@@ -30,6 +38,7 @@ SpinePose weights are [CC-BY-NC-4.0](https://huggingface.co/dfki-av/spinepose); 
 
 ```powershell
 uv run pytest -q
+node --test tests/js/protocol.test.mjs
 uv run python -m scripts.validate_stream 'fixtures/synthetic/*.jsonl'
 uv run python -m scripts.real_model_check
 uv run python -m scripts.bench artifacts/public-samples/000000000785.jpg
@@ -56,10 +65,10 @@ Thresholds remain **uncalibrated demo values** in `config/thresholds.json`. Cali
 
 ## Integration and remaining work
 
-- [Transport, schema, regions and rig conventions](docs/contract-notes.md)
+- [Transport, schema, regions, rig conventions and guided scan](docs/contract-notes.md)
 - [Testing evidence and limitations](docs/testing.md)
 - [Superpowers selection and execution decisions](docs/skill-routing.md)
 - [Progress and plan deviations](docs/progress.md)
 - [Architecture decisions](docs/decisions.md)
 
-The production MediaPipe/three.js UI, Hi3D snapshot backend, fine-tuning, and gait model are separate workstreams explicitly excluded by the supplied implementation plan. No team messages were sent and nothing was deployed externally.
+The guided `/scan` page is a working reference for the protocol flow; the production three.js UI (posed 3D skeleton), Hi3D snapshot backend, fine-tuning, and gait model are separate workstreams explicitly excluded by the supplied implementation plan. No team messages were sent and nothing was deployed externally.
