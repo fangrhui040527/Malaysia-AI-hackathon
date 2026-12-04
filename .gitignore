@@ -16,3 +16,7 @@ spine_service/static/scan/models/*
 !spine_service/static/scan/models/spine-parts.glb
 # Downloaded source data (BodyParts3D etc.): never committed.
 .cache/
+# Commit only the compressed and attributed full-body skeleton.
+spine_service/static/body/models/*
+!spine_service/static/body/models/skeleton.glb
+!spine_service/static/body/models/skeleton.manifest.json

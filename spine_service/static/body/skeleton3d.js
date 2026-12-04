@@ -327,4 +327,3 @@ export function mountSkeleton(el, {model = "models/skeleton.glb"} = {}) {
     },
   };
 }
-

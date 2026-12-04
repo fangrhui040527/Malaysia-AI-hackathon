@@ -1,0 +1,590 @@
+{
+  "source": "https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/README_e.html",
+  "archive": "isa_BP3D_4.0_obj_99.zip",
+  "sha256": {
+    "isa_BP3D_4.0_obj_99.zip": "ac7d9ab0b3d75b4c75445f0f39e3782f309bbb321d2191f449773107ae504793",
+    "isa_parts_list_e.txt": "ab7796deedd49205e77f3609a1cb8c53e2bbee14ecb5c9a6ca05227469780513",
+    "isa_element_parts.txt": "a3de74423f943b0d724ae8f59b3a817f87c423a544f8db98113b1980817cbeaf"
+  },
+  "licence": "CC BY 4.0",
+  "attribution": "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International",
+  "modifications": "Grouped by bone, rescaled, reoriented, simplified, rigged and meshopt-compressed; procedural coccyx.",
+  "units": "m",
+  "bones": {
+    "C1": {
+      "parts": [
+        "Atlas"
+      ],
+      "tris": 904,
+      "joint": "joint_C1"
+    },
+    "C2": {
+      "parts": [
+        "Axis"
+      ],
+      "tris": 986,
+      "joint": "joint_C2"
+    },
+    "C3": {
+      "parts": [
+        "Third cervical vertebra"
+      ],
+      "tris": 876,
+      "joint": "joint_C3"
+    },
+    "C4": {
+      "parts": [
+        "Fourth cervical vertebra"
+      ],
+      "tris": 1041,
+      "joint": "joint_C4"
+    },
+    "C5": {
+      "parts": [
+        "Fifth cervical vertebra"
+      ],
+      "tris": 946,
+      "joint": "joint_C5"
+    },
+    "C6": {
+      "parts": [
+        "Sixth cervical vertebra"
+      ],
+      "tris": 1023,
+      "joint": "joint_C6"
+    },
+    "C7": {
+      "parts": [
+        "Seventh cervical vertebra"
+      ],
+      "tris": 783,
+      "joint": "joint_C7"
+    },
+    "L1": {
+      "parts": [
+        "First lumbar vertebra"
+      ],
+      "tris": 1284,
+      "joint": "joint_L1"
+    },
+    "L2": {
+      "parts": [
+        "Second lumbar vertebra"
+      ],
+      "tris": 1386,
+      "joint": "joint_L2"
+    },
+    "L3": {
+      "parts": [
+        "Third lumbar vertebra"
+      ],
+      "tris": 1411,
+      "joint": "joint_L3"
+    },
+    "L4": {
+      "parts": [
+        "Fourth lumbar vertebra"
+      ],
+      "tris": 1516,
+      "joint": "joint_L4"
+    },
+    "L5": {
+      "parts": [
+        "Fifth lumbar vertebra"
+      ],
+      "tris": 1683,
+      "joint": "joint_L5"
+    },
+    "T1": {
+      "parts": [
+        "First thoracic vertebra"
+      ],
+      "tris": 734,
+      "joint": "joint_T1"
+    },
+    "T10": {
+      "parts": [
+        "Tenth thoracic vertebra"
+      ],
+      "tris": 1203,
+      "joint": "joint_T10"
+    },
+    "T11": {
+      "parts": [
+        "Eleventh thoracic vertebra"
+      ],
+      "tris": 1154,
+      "joint": "joint_T11"
+    },
+    "T12": {
+      "parts": [
+        "Twelfth thoracic vertebra"
+      ],
+      "tris": 1196,
+      "joint": "joint_T12"
+    },
+    "T2": {
+      "parts": [
+        "Second thoracic vertebra"
+      ],
+      "tris": 836,
+      "joint": "joint_T2"
+    },
+    "T3": {
+      "parts": [
+        "Third thoracic vertebra"
+      ],
+      "tris": 880,
+      "joint": "joint_T3"
+    },
+    "T4": {
+      "parts": [
+        "Fourth thoracic vertebra"
+      ],
+      "tris": 893,
+      "joint": "joint_T4"
+    },
+    "T5": {
+      "parts": [
+        "Fifth thoracic vertebra"
+      ],
+      "tris": 983,
+      "joint": "joint_T5"
+    },
+    "T6": {
+      "parts": [
+        "Sixth thoracic vertebra"
+      ],
+      "tris": 969,
+      "joint": "joint_T6"
+    },
+    "T7": {
+      "parts": [
+        "Seventh thoracic vertebra"
+      ],
+      "tris": 1113,
+      "joint": "joint_T7"
+    },
+    "T8": {
+      "parts": [
+        "Eighth thoracic vertebra"
+      ],
+      "tris": 1047,
+      "joint": "joint_T8"
+    },
+    "T9": {
+      "parts": [
+        "Ninth thoracic vertebra"
+      ],
+      "tris": 1116,
+      "joint": "joint_T9"
+    },
+    "clavicle_L": {
+      "parts": [
+        "Left clavicle"
+      ],
+      "tris": 508,
+      "joint": "joint_clavicle_L"
+    },
+    "clavicle_R": {
+      "parts": [
+        "Right clavicle"
+      ],
+      "tris": 495,
+      "joint": "joint_clavicle_R"
+    },
+    "coccyx": {
+      "parts": [],
+      "tris": 200,
+      "joint": "joint_sacrum",
+      "source": "procedural",
+      "note": "Ellipsoid proxy. No individually named coccyx in the 4.0 IS-A archive."
+    },
+    "femur_L": {
+      "parts": [
+        "Left femur"
+      ],
+      "tris": 1384,
+      "joint": "joint_hip_L"
+    },
+    "femur_R": {
+      "parts": [
+        "Right femur"
+      ],
+      "tris": 1340,
+      "joint": "joint_hip_R"
+    },
+    "fibula_L": {
+      "parts": [
+        "Left fibula"
+      ],
+      "tris": 486,
+      "joint": "joint_knee_L"
+    },
+    "fibula_R": {
+      "parts": [
+        "Right fibula"
+      ],
+      "tris": 492,
+      "joint": "joint_knee_R"
+    },
+    "foot_L": {
+      "parts": [
+        "Distal phalanx of left big toe",
+        "Distal phalanx of left fourth toe",
+        "Distal phalanx of left little toe",
+        "Distal phalanx of left second toe",
+        "Distal phalanx of left third toe",
+        "Left calcaneus",
+        "Left cuboid bone",
+        "Left fifth metatarsal bone",
+        "Left first metatarsal bone",
+        "Left fourth metatarsal bone",
+        "Left intermediate cuneiform bone",
+        "Left lateral cuneiform bone",
+        "Left medial cuneiform bone",
+        "Left second metatarsal bone",
+        "Left talus",
+        "Left third metatarsal bone",
+        "Middle phalanx of left fourth toe",
+        "Middle phalanx of left little toe",
+        "Middle phalanx of left second toe",
+        "Middle phalanx of left third toe",
+        "Navicular bone of left foot",
+        "Proximal phalanx of left big toe",
+        "Proximal phalanx of left fourth toe",
+        "Proximal phalanx of left little toe",
+        "Proximal phalanx of left second toe",
+        "Proximal phalanx of left third toe",
+        "Sesamoid bone of left foot"
+      ],
+      "tris": 6757,
+      "joint": "joint_ankle_L"
+    },
+    "foot_R": {
+      "parts": [
+        "Distal phalanx of right big toe",
+        "Distal phalanx of right fourth toe",
+        "Distal phalanx of right little toe",
+        "Distal phalanx of right second toe",
+        "Distal phalanx of right third toe",
+        "Middle phalanx of right fourth toe",
+        "Middle phalanx of right little toe",
+        "Middle phalanx of right second toe",
+        "Middle phalanx of right third toe",
+        "Navicular bone of right foot",
+        "Proximal phalanx of right big toe",
+        "Proximal phalanx of right fourth toe",
+        "Proximal phalanx of right little toe",
+        "Proximal phalanx of right second toe",
+        "Proximal phalanx of right third toe",
+        "Right calcaneus",
+        "Right cuboid bone",
+        "Right fifth metatarsal bone",
+        "Right first metatarsal bone",
+        "Right fourth metatarsal bone",
+        "Right intermediate cuneiform bone",
+        "Right lateral cuneiform bone",
+        "Right medial cuneiform bone",
+        "Right second metatarsal bone",
+        "Right talus",
+        "Right third metatarsal bone",
+        "Sesamoid bone of right foot"
+      ],
+      "tris": 6549,
+      "joint": "joint_ankle_R"
+    },
+    "hand_L": {
+      "parts": [
+        "Distal phalanx of left index finger",
+        "Distal phalanx of left little finger",
+        "Distal phalanx of left middle finger",
+        "Distal phalanx of left ring finger",
+        "Distal phalanx of left thumb",
+        "Left capitate",
+        "Left fifth metacarpal bone",
+        "Left first metacarpal bone",
+        "Left fourth metacarpal bone",
+        "Left hamate",
+        "Left lunate",
+        "Left pisiform",
+        "Left scaphoid",
+        "Left second metacarpal bone",
+        "Left third metacarpal bone",
+        "Left trapezium",
+        "Left trapezoid",
+        "Left triquetral",
+        "Middle phalanx of left index finger",
+        "Middle phalanx of left little finger",
+        "Middle phalanx of left middle finger",
+        "Middle phalanx of left ring finger",
+        "Proximal phalanx of left index finger",
+        "Proximal phalanx of left little finger",
+        "Proximal phalanx of left middle finger",
+        "Proximal phalanx of left ring finger",
+        "Proximal phalanx of left thumb"
+      ],
+      "tris": 4418,
+      "joint": "joint_wrist_L"
+    },
+    "hand_R": {
+      "parts": [
+        "Distal phalanx of right index finger",
+        "Distal phalanx of right little finger",
+        "Distal phalanx of right middle finger",
+        "Distal phalanx of right ring finger",
+        "Distal phalanx of right thumb",
+        "Middle phalanx of right index finger",
+        "Middle phalanx of right little finger",
+        "Middle phalanx of right middle finger",
+        "Middle phalanx of right ring finger",
+        "Proximal phalanx of right index finger",
+        "Proximal phalanx of right little finger",
+        "Proximal phalanx of right middle finger",
+        "Proximal phalanx of right ring finger",
+        "Proximal phalanx of right thumb",
+        "Right capitate",
+        "Right fifth metacarpal bone",
+        "Right first metacarpal bone",
+        "Right fourth metacarpal bone",
+        "Right hamate",
+        "Right lunate",
+        "Right pisiform",
+        "Right scaphoid",
+        "Right second metacarpal bone",
+        "Right third metacarpal bone",
+        "Right trapezium",
+        "Right trapezoid",
+        "Right triquetral"
+      ],
+      "tris": 4199,
+      "joint": "joint_wrist_R"
+    },
+    "humerus_L": {
+      "parts": [
+        "Left humerus"
+      ],
+      "tris": 1661,
+      "joint": "joint_shoulder_L"
+    },
+    "humerus_R": {
+      "parts": [
+        "Right humerus"
+      ],
+      "tris": 1636,
+      "joint": "joint_shoulder_R"
+    },
+    "mandible": {
+      "parts": [
+        "Left lower central secondary incisor tooth",
+        "Left lower first secondary molar tooth",
+        "Left lower first secondary premolar tooth",
+        "Left lower lateral secondary incisor tooth",
+        "Left lower second secondary molar tooth",
+        "Left lower second secondary premolar tooth",
+        "Left lower secondary canine tooth",
+        "Mandible",
+        "Right lower central secondary incisor tooth",
+        "Right lower first secondary molar tooth",
+        "Right lower first secondary premolar tooth",
+        "Right lower lateral secondary incisor tooth",
+        "Right lower second secondary molar tooth",
+        "Right lower second secondary premolar tooth",
+        "Right lower secondary canine tooth"
+      ],
+      "tris": 9965,
+      "joint": "joint_skull"
+    },
+    "patella_L": {
+      "parts": [
+        "Left patella"
+      ],
+      "tris": 199,
+      "joint": "joint_knee_L"
+    },
+    "patella_R": {
+      "parts": [
+        "Right patella"
+      ],
+      "tris": 199,
+      "joint": "joint_knee_R"
+    },
+    "pelvis_L": {
+      "parts": [
+        "Left hip bone"
+      ],
+      "tris": 1008,
+      "joint": "joint_pelvis"
+    },
+    "pelvis_R": {
+      "parts": [
+        "Right hip bone"
+      ],
+      "tris": 1026,
+      "joint": "joint_pelvis"
+    },
+    "radius_L": {
+      "parts": [
+        "Left radius"
+      ],
+      "tris": 271,
+      "joint": "joint_elbow_L"
+    },
+    "radius_R": {
+      "parts": [
+        "Right radius"
+      ],
+      "tris": 289,
+      "joint": "joint_elbow_R"
+    },
+    "ribs_L": {
+      "parts": [
+        "Left eighth rib",
+        "Left eleventh rib",
+        "Left fifth costal cartilage",
+        "Left fifth rib",
+        "Left first costal cartilage",
+        "Left first rib",
+        "Left fourth costal cartilage",
+        "Left fourth rib",
+        "Left ninth rib",
+        "Left second costal cartilage",
+        "Left second rib",
+        "Left seventh costal cartilage",
+        "Left seventh rib",
+        "Left sixth costal cartilage",
+        "Left sixth rib",
+        "Left tenth rib",
+        "Left third costal cartilage",
+        "Left third rib",
+        "Left twelfth rib"
+      ],
+      "tris": 40124,
+      "joint": "joint_T6"
+    },
+    "ribs_R": {
+      "parts": [
+        "Right eighth rib",
+        "Right eleventh rib",
+        "Right fifth costal cartilage",
+        "Right fifth rib",
+        "Right first costal cartilage",
+        "Right first rib",
+        "Right fourth costal cartilage",
+        "Right fourth rib",
+        "Right ninth rib",
+        "Right second costal cartilage",
+        "Right second rib",
+        "Right seventh costal cartilage",
+        "Right seventh rib",
+        "Right sixth costal cartilage",
+        "Right sixth rib",
+        "Right tenth rib",
+        "Right third costal cartilage",
+        "Right third rib",
+        "Right twelfth rib"
+      ],
+      "tris": 40303,
+      "joint": "joint_T6"
+    },
+    "sacrum": {
+      "parts": [
+        "Sacrum"
+      ],
+      "tris": 4289,
+      "joint": "joint_sacrum"
+    },
+    "scapula_L": {
+      "parts": [
+        "Left scapula"
+      ],
+      "tris": 12154,
+      "joint": "joint_scapula_L"
+    },
+    "scapula_R": {
+      "parts": [
+        "Right scapula"
+      ],
+      "tris": 11316,
+      "joint": "joint_scapula_R"
+    },
+    "skull": {
+      "parts": [
+        "Ethmoid",
+        "Frontal bone",
+        "Left inferior nasal concha",
+        "Left lacrimal bone",
+        "Left maxilla",
+        "Left nasal bone",
+        "Left palatine bone",
+        "Left parietal bone",
+        "Left temporal bone",
+        "Left upper central secondary incisor tooth",
+        "Left upper first secondary molar tooth",
+        "Left upper first secondary premolar tooth",
+        "Left upper lateral secondary incisor tooth",
+        "Left upper second secondary molar tooth",
+        "Left upper second secondary premolar tooth",
+        "Left upper secondary canine tooth",
+        "Left zygomatic bone",
+        "Occipital bone",
+        "Right inferior nasal concha",
+        "Right lacrimal bone",
+        "Right maxilla",
+        "Right nasal bone",
+        "Right palatine bone",
+        "Right parietal bone",
+        "Right temporal bone",
+        "Right upper central secondary incisor tooth",
+        "Right upper first secondary molar tooth",
+        "Right upper first secondary premolar tooth",
+        "Right upper lateral secondary incisor tooth",
+        "Right upper second secondary molar tooth",
+        "Right upper second secondary premolar tooth",
+        "Right upper secondary canine tooth",
+        "Right zygomatic bone",
+        "Sphenoid bone",
+        "Vomer"
+      ],
+      "tris": 62108,
+      "joint": "joint_skull"
+    },
+    "sternum": {
+      "parts": [
+        "Body of sternum",
+        "Manubrium",
+        "Xiphoid process"
+      ],
+      "tris": 3501,
+      "joint": "joint_T6"
+    },
+    "tibia_L": {
+      "parts": [
+        "Left tibia"
+      ],
+      "tris": 730,
+      "joint": "joint_knee_L"
+    },
+    "tibia_R": {
+      "parts": [
+        "Right tibia"
+      ],
+      "tris": 718,
+      "joint": "joint_knee_R"
+    },
+    "ulna_L": {
+      "parts": [
+        "Left ulna"
+      ],
+      "tris": 356,
+      "joint": "joint_elbow_L"
+    },
+    "ulna_R": {
+      "parts": [
+        "Right ulna"
+      ],
+      "tris": 358,
+      "joint": "joint_elbow_R"
+    }
+  }
+}
