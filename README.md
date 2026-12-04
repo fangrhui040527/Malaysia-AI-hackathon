@@ -1,6 +1,6 @@
 # CueLab spine inference service
 
-Local GPU inference, six-step posture proxies, quality gates, illustrative bone rotations, WebSocket transport, and scan summaries. Implements the supplied [inference-service plan](../docs/superpowers/plans/2026-12-04-spine-inference-service.md) and [design](../docs/design/cuelab-spine-design.pdf).
+Local GPU inference, six-step posture proxies, quality gates, illustrative bone rotations, WebSocket transport, and scan summaries. Implements the supplied [inference-service plan](docs/superpowers/plans/2026-12-04-spine-inference-service.md) and [design](docs/design/cuelab-spine-design.pdf).
 
 ## Run in this workspace
 
@@ -25,7 +25,7 @@ The service binds only to `127.0.0.1:8001`. Use `--device cpu` for explicit CPU 
 
 The results screen and [the 3D spine page](http://127.0.0.1:8001/scan/spine.html) show a three.js spine model (three 0.170 from the jsDelivr CDN). Regions marked "keep an eye on" or "check" are tinted; **Pose from my scan** applies the scan's bone rotations to the model. `spine.html` reads `?summary=<SpinalStatus JSON URL>` or the last scan saved in this browser.
 
-- Model files are git-ignored. Put them in `spine_service/static/scan/models/`; the first that exists wins: `spine-parts.glb` (Hi3D split, 55 parts, meshopt-compressed), `spine-hi3d-preview.glb`, `spine-hi3d.glb`. Download them from the Hi3D task outputs (`get_task_outputs`) or the model page. Without any model the cards still show and the viewer says the model is missing.
+- Models live in `spine_service/static/scan/models/`; the first that exists wins: `spine-parts.glb` (Hi3D split, 55 parts, meshopt-compressed, committed), `spine-hi3d-preview.glb`, `spine-hi3d.glb` (both git-ignored; download from the Hi3D task outputs (`get_task_outputs`) or the model page). Without any model the cards still show and the viewer says the model is missing.
 - **Pose from my scan** turns to the side view and shows: a faint blue outline of the reference shape; each piece coloured by how far it is angled (the neck by its scan result); a label with the real angle for every angled piece (T1-L5, pelvis); and the neck's forward lean as a line against a dashed vertical, matching the measured neck angle (ear over the neck base). **Angles** draws them Real, ×2 (default) or ×3; labels always show the measured values. **Neck close-up** zooms on the neck.
 - The model has no skull, so the head position is shown by bending C1-C7 until the neck line matches the reading. The model's own neck leans back 13.4° by this measure, so the neck bends noticeably even for a typical reading.
 - The split parts are not one per vertebra (some merged, discs separate, pelvis in pieces), so parts are mapped to regions and levels by height bands (`spinemap.js`). Posing is illustrative.

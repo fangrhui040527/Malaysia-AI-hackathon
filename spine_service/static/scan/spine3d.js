@@ -1,4 +1,4 @@
-// 3D spine viewer: loads the Hi3D spine model (models/, gitignored, see docs) with three.js. When the
+// 3D spine viewer: loads the Hi3D spine model (models/spine-parts.glb, see README) with three.js. When the
 // model comes split into parts, each part is assigned a region and a vertebra level by height
 // (spinemap.js): regions are tinted by the scan status, and the scan's angles can pose the chain.
 // Posed, the view shows a faint reference outline, colours each piece by how far it is angled,

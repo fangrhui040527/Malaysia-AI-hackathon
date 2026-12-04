@@ -3,7 +3,7 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .superpowers/
-models/
+/models/
 artifacts/
 debug_*.png
 fixtures/*.jpg
@@ -11,4 +11,6 @@ fixtures/*.jpg
 spine_service/static/scan/vendor/
 spine_service/static/scan/local/
 .hi3d/
-spine_service/static/scan/models/
+# Hi3D spine models: only the split web model is committed (37.7 MB); originals stay local.
+spine_service/static/scan/models/*
+!spine_service/static/scan/models/spine-parts.glb

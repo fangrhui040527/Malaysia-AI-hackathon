@@ -1,4 +1,4 @@
-# Execution ledger — plan: ../../docs/superpowers/plans/2026-12-04-spine-inference-service.md
+# Execution ledger — plan: superpowers/plans/2026-12-04-spine-inference-service.md
 
 User authorized development from the existing design and plan on 2026-12-04, with sequential implementation, debugging, and realistic testing.
 
@@ -49,5 +49,5 @@ writing-plans/brainstorming: existing supplied plan and design are the starting 
 - Added guided `/scan` page (commits cc72fb0, ca9abec): six-step webcam protocol with MediaPipe pose checks, auto-advance on steady hold, voice cues, results cards; `scripts/setup_scan_assets.py` for offline MediaPipe; 8 JS protocol tests plus 2 Python page tests. Verified end to end in the in-app browser with an image source; real-person run pending.
 - Docs updated: README, testing, contract notes and this ledger.
 - Real-person clips (2026-12-04): two phone videos stepped through /scan logic by a local harness. Fixed: head-to-knees framing (3772ff8); one knee side-on and bends toward the camera (064f017); side step waits for head facing forward (turned head inflated neck to 23-34 deg). Full six-step run completes on clip 2. Open: back-view lower-back lateral reads higher than front view; calibration still needed.
-- Hi3D + 3D spine (2026-12-04): service is an OAuth MCP client of Hi3D (`spine_service/hi3d.py`, `/hi3d/*` routes). Generated a reference spine with Hi3D (user approved 8, 45 and 20 points) and split it into 55 parts. three.js viewer on the results screen and `scan/spine.html`: region tint from the summary, optional pose from bone rotations. Models are local only (git-ignored).
+- Hi3D + 3D spine (2026-12-04): service is an OAuth MCP client of Hi3D (`spine_service/hi3d.py`, `/hi3d/*` routes). Generated a reference spine with Hi3D (user approved 8, 45 and 20 points) and split it into 55 parts. three.js viewer on the results screen and `scan/spine.html`: region tint from the summary, optional pose from bone rotations. Split model `spine-parts.glb` committed; originals local only.
 - Clearer 3D angles (2026-12-04): posed view shows reference outline, per-piece colour and real-angle labels, the neck lean against a vertical (exact at Real), ×2/×3 drawing and a neck close-up.
