@@ -28,3 +28,5 @@ writing-plans/brainstorming: existing supplied plan and design are the starting 
 
 - Task 0: in progress â€” workspace and Python setup.
 - Task 2: complete — 12 contract tests pass after RED/GREEN, schema generated. Added finite-number, unique-region and frame-identity validation.
+- Task 1: adapter tests pass (7). Ruling: use the pinned package RTMPose on the supplied person crop, matching design data flow; avoids redundant full-frame detection and startup downloads. Explicit local checkpoint and verified CUDA provider required. GPU smoke pending downloads.
+- Task 3: complete — 17 geometry cases, 36 total tests pass. Coincident, nonfinite and degenerate geometry rejected; duplicate interior points supported.
