@@ -1,0 +1,29 @@
+{
+  "_note": "Age-banded screening thresholds for posture rules (rules.json 'norm'). op comes from the rule. Kids values avoid flagging normal growth: knock-knee up to 12° is normal at 2-11 (HeathStaheli); CVA under ~48-50° flags forward head at 11-14 (PMC10897618); adult CVA averages 48.76° and falls ~1.6°/decade (AppSci2024CVA). Ages 6-10 have no CVA study: 11-14 values are reused and marked extrapolated. Shoulder, pelvis and side-lean values match config/thresholds.json (uncalibrated).",
+  "bands": [
+    { "id": "child", "label": "6-10", "min": 6, "max": 10 },
+    { "id": "preteen", "label": "11-14", "min": 11, "max": 14 },
+    { "id": "teen", "label": "15-17", "min": 15, "max": 17 },
+    { "id": "adult", "label": "18-59", "min": 18, "max": 59 },
+    { "id": "senior", "label": "60+", "min": 60, "max": 120 }
+  ],
+  "norms": {
+    "cva": {
+      "child": { "watch": 48, "check": 43, "source": ["PMC10897618"], "extrapolated": true },
+      "preteen": { "watch": 48, "check": 43, "source": ["PMC10897618"] },
+      "teen": { "watch": 46, "check": 41, "source": ["PMC10897618", "AppSci2024CVA"] },
+      "adult": { "watch": 45, "check": 40, "source": ["AppSci2024CVA"] },
+      "senior": { "watch": 42, "check": 37, "source": ["AppSci2024CVA"] }
+    },
+    "knee_valgus_static": {
+      "child": { "watch": 15, "check": 20, "source": ["HeathStaheli"] },
+      "preteen": { "watch": 12, "check": 17, "source": ["HeathStaheli"] },
+      "teen": { "watch": 10, "check": 15, "source": ["PMC8805110"] },
+      "adult": { "watch": 10, "check": 15, "source": ["PMC8805110"] },
+      "senior": { "watch": 10, "check": 15, "source": ["PMC8805110"] }
+    },
+    "shoulder_tilt": { "all": { "watch": 2, "check": 4, "source": ["Dindorf"] } },
+    "pelvis_drop": { "all": { "watch": 2, "check": 4, "source": ["Dindorf"] } },
+    "trunk_lat": { "all": { "watch": 4, "check": 8, "source": ["Dindorf", "GiglioVolpon"] } }
+  }
+}

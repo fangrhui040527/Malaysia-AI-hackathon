@@ -40,6 +40,29 @@ export function boneName(id) {
 // Highlight levels shared by the 3D viewer, the rule engine and the UI. Colours match /scan.
 export const LEVELS = { watch: "#f7d079", check: "#ff9b84", info: "#60dfc2" };
 
+// ---------- Pain body map ----------
+// Regions the user can tap on the start screen. Ids are sent to /coach; bones = what each region covers.
+export const PAIN_REGIONS = {
+  head: { label: "Head", bones: ["skull"] },
+  neck: { label: "Neck", bones: ["C1", "C2", "C3", "C4", "C5", "C6", "C7"] },
+  upper_back: { label: "Upper back", bones: ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10", "T11", "T12", "ribs_L", "ribs_R"] },
+  lower_back: { label: "Lower back", bones: ["L1", "L2", "L3", "L4", "L5", "sacrum"] },
+  shoulder_L: { label: "Left shoulder", bones: ["clavicle_L", "scapula_L", "humerus_L"] },
+  shoulder_R: { label: "Right shoulder", bones: ["clavicle_R", "scapula_R", "humerus_R"] },
+  elbow_L: { label: "Left elbow", bones: ["humerus_L", "radius_L", "ulna_L"] },
+  elbow_R: { label: "Right elbow", bones: ["humerus_R", "radius_R", "ulna_R"] },
+  wrist_L: { label: "Left wrist or hand", bones: ["radius_L", "ulna_L", "hand_L"] },
+  wrist_R: { label: "Right wrist or hand", bones: ["radius_R", "ulna_R", "hand_R"] },
+  hip_L: { label: "Left hip", bones: ["pelvis_L", "femur_L"] },
+  hip_R: { label: "Right hip", bones: ["pelvis_R", "femur_R"] },
+  knee_L: { label: "Left knee", bones: ["femur_L", "patella_L", "tibia_L", "fibula_L"] },
+  knee_R: { label: "Right knee", bones: ["femur_R", "patella_R", "tibia_R", "fibula_R"] },
+  shin_L: { label: "Left shin", bones: ["tibia_L", "fibula_L"] },
+  shin_R: { label: "Right shin", bones: ["tibia_R", "fibula_R"] },
+  ankle_L: { label: "Left ankle or foot", bones: ["fibula_L", "foot_L"] },
+  ankle_R: { label: "Right ankle or foot", bones: ["fibula_R", "foot_R"] },
+};
+
 // ---------- Metrics ----------
 // Computed per frame by the session engine (body/angles.js). Degrees unless the unit says otherwise.
 // "img" = from the 2D image landmarks (needs the stated view); "world" = from MediaPipe world landmarks.

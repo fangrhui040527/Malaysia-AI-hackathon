@@ -1,0 +1,158 @@
+{
+  "_note": "Screening thresholds, not diagnostic cut-offs. Webcam angles carry about ±8° error (Janisch2026), so rules fire on repeated reps (min_count of the last of_last reps), never on one frame. side: rep = the rep's lead/hitting/standing side; each = test L and R; low = the side with the lower value of a diff: metric; none = no side. Metric prefixes: abs:x = |x|; diff:x = |x_L - x_R|. Thresholds come from watch/check or, with norm, from norms.json for the user's age band. confidence low = never above watch.",
+  "rules": [
+    {
+      "id": "lunge.knee_valgus", "modes": ["badminton", "pickleball"], "drill": "lunge", "event": "bottom",
+      "side": "rep", "metric": "knee_valgus_{side}", "op": ">", "watch": 10, "check": 15, "unit": "°",
+      "min_count": 3, "of_last": 10,
+      "bones": ["patella_{side}", "tibia_{side}", "femur_{side}"],
+      "title": "Knee caves in on the lunge", "title_simple": "Knee falls inward when you lunge",
+      "cue": "Knee in! Push it out over your toes.", "cue_simple": "Knee over your toes!",
+      "evidence": ["PMC5485309", "PMC7557696", "PMC8805110"], "outlook": "knee_valgus"
+    },
+    {
+      "id": "lunge.ankle_roll", "modes": ["badminton", "pickleball"], "drill": "lunge", "event": "bottom",
+      "side": "rep", "metric": "ankle_roll_{side}", "op": ">", "watch": 12, "check": 20, "unit": "°",
+      "min_count": 4, "of_last": 10, "confidence": "low",
+      "bones": ["fibula_{side}", "foot_{side}"],
+      "title": "Ankle rolls out on landing", "title_simple": "Ankle tips over when you land",
+      "cue": "Land flat on the whole foot.", "cue_simple": "Land on your whole foot!",
+      "evidence": ["PMC5485309", "Janisch2026"], "outlook": "ankle_roll"
+    },
+    {
+      "id": "serve.lumbar_extension", "modes": ["tennis"], "drill": "serve", "event": "trophy",
+      "side": "none", "metric": "trunk_ext", "op": ">", "watch": 25, "check": 35, "unit": "°",
+      "min_count": 3, "of_last": 12,
+      "bones": ["L4", "L5", "sacrum"],
+      "title": "Lower back arches hard at the trophy pose", "title_simple": "Back bends too far back when you serve",
+      "cue": "Less arch. Drive up with your legs.", "cue_simple": "Push up with your legs, not your back!",
+      "evidence": ["PMC2465278", "PMC7688834", "SportsMedOpen2020"], "outlook": "lumbar_extension"
+    },
+    {
+      "id": "serve.side_bend", "modes": ["tennis"], "drill": "serve", "event": "trophy",
+      "side": "none", "metric": "abs:trunk_lat", "op": ">", "watch": 20, "check": 30, "unit": "°",
+      "min_count": 3, "of_last": 12,
+      "bones": ["L4", "L5", "T12"],
+      "title": "Trunk bends sideways at the trophy pose", "title_simple": "Body leans to the side when you serve",
+      "cue": "Stay tall. Less side bend.", "cue_simple": "Stand tall!",
+      "evidence": ["PMC2465278", "SportsMedOpen2020"], "outlook": "lumbar_extension"
+    },
+    {
+      "id": "serve.shoulder_elevation", "modes": ["tennis"], "drill": "serve", "event": "contact",
+      "side": "rep", "metric": "shoulder_elev_{side}", "op": ">", "watch": 130, "check": 150, "unit": "°",
+      "min_count": 4, "of_last": 12, "confidence": "low",
+      "bones": ["humerus_{side}", "scapula_{side}"],
+      "title": "Hitting arm far above the usual contact angle", "title_simple": "Arm reaches very high when you hit",
+      "cue": "Turn your body into the ball.", "cue_simple": "Turn your body!",
+      "evidence": ["Frontiers2024Serve", "HALRennes"], "outlook": "serve_shoulder"
+    },
+    {
+      "id": "jump.knee_valgus", "modes": ["basketball"], "drill": "jump_land", "event": "deepest",
+      "side": "each", "metric": "knee_valgus_{side}", "op": ">", "watch": 10, "check": 15, "unit": "°",
+      "min_count": 2, "of_last": 8,
+      "bones": ["patella_{side}", "tibia_{side}", "femur_{side}"],
+      "title": "Knee caves in on landing", "title_simple": "Knee falls inward when you land",
+      "cue": "Knees out when you land!", "cue_simple": "Knees out!",
+      "evidence": ["ISB2005", "PMC7557696", "PMC8805110"], "outlook": "knee_valgus"
+    },
+    {
+      "id": "jump.stiff_landing", "modes": ["basketball"], "drill": "jump_land", "event": "deepest",
+      "side": "each", "metric": "knee_flex_{side}", "op": "<", "watch": 60, "check": 45, "unit": "°",
+      "min_count": 3, "of_last": 8,
+      "bones": ["patella_{side}", "tibia_{side}"],
+      "title": "Stiff landing, little knee bend", "title_simple": "Landing with straight legs",
+      "cue": "Land soft. Bend your knees.", "cue_simple": "Soft landing, bend your knees!",
+      "evidence": ["PMC4527442", "PMC4284005"], "outlook": "stiff_landing"
+    },
+    {
+      "id": "gait.overstride", "modes": ["running"], "drill": "gait", "event": "strike",
+      "side": "rep", "metric": "overstride", "op": ">", "watch": 0.3, "check": 0.4, "unit": "× leg",
+      "min_count": 8, "of_last": 20,
+      "bones": ["tibia_{side}", "patella_{side}"],
+      "title": "Foot lands far ahead of the hips", "title_simple": "Feet land too far in front",
+      "cue": "Land under your hips.", "cue_simple": "Feet under you!",
+      "evidence": ["PMC3022995", "PubMed25951917"], "outlook": "overstride"
+    },
+    {
+      "id": "gait.low_cadence", "modes": ["running"], "drill": "gait", "event": "strike",
+      "side": "none", "metric": "cadence", "op": "<", "watch": 160, "check": 150, "unit": " steps/min",
+      "min_count": 10, "of_last": 20,
+      "bones": ["tibia_L", "tibia_R", "patella_L", "patella_R"],
+      "title": "Low step rate", "title_simple": "Steps are slow and long",
+      "cue": "Quicker, shorter steps.", "cue_simple": "Small quick steps!",
+      "evidence": ["PMC3022995", "PubMed25951917"], "outlook": "overstride"
+    },
+    {
+      "id": "reach.asymmetry", "modes": ["swimming"], "drill": "overhead_reach", "event": "top",
+      "side": "low", "metric": "diff:shoulder_elev", "op": ">", "watch": 10, "check": 20, "unit": "°",
+      "min_count": 3, "of_last": 8,
+      "bones": ["humerus_{side}", "scapula_{side}", "clavicle_{side}"],
+      "title": "One arm reaches less overhead", "title_simple": "One arm can't reach as high",
+      "cue": "Reach both arms evenly.", "cue_simple": "Both arms up the same!",
+      "evidence": ["PubMed18463295", "PMC3435931"], "outlook": "swim_shoulder"
+    },
+    {
+      "id": "reach.limited_range", "modes": ["swimming"], "drill": "overhead_reach", "event": "top",
+      "side": "each", "metric": "shoulder_elev_{side}", "op": "<", "watch": 160, "check": 145, "unit": "°",
+      "min_count": 3, "of_last": 8,
+      "bones": ["humerus_{side}", "scapula_{side}"],
+      "title": "Shoulder can't reach fully overhead", "title_simple": "Arm doesn't go all the way up",
+      "cue": "Reach a little higher if it's pain-free.", "cue_simple": "Reach up high!",
+      "evidence": ["PubMed18463295", "PMC3435931"], "outlook": "swim_shoulder"
+    },
+    {
+      "id": "balance.sway", "modes": ["pickleball"], "drill": "balance", "event": "hold",
+      "side": "rep", "metric": "sway", "op": ">", "watch": 0.08, "check": 0.12, "unit": "× torso",
+      "min_count": 1, "of_last": 2,
+      "bones": ["radius_L", "radius_R", "hand_L", "hand_R", "femur_{side}", "pelvis_{side}"],
+      "title": "Wobbly one-leg balance", "title_simple": "Hard to balance on one leg",
+      "cue": "Fix your eyes on one spot.", "cue_simple": "Look at one spot!",
+      "evidence": ["PubMed39866953", "PubMed40297091"], "outlook": "fall_risk"
+    },
+    {
+      "id": "posture.forward_head", "modes": ["posture", "kids"], "drill": "hold_side", "event": "hold",
+      "side": "none", "metric": "cva", "op": "<", "norm": "cva", "unit": "°",
+      "min_count": 1, "of_last": 1,
+      "bones": ["C5", "C6", "C7", "skull"],
+      "title": "Head sits forward of the shoulders", "title_simple": "Head pokes forward",
+      "cue": "Ears over shoulders.", "cue_simple": "Ears over your shoulders!",
+      "evidence": ["PMC3481087", "PMC10897618", "AppSci2024CVA", "JOSPT_Neck2017"], "outlook": "forward_head"
+    },
+    {
+      "id": "posture.shoulder_tilt", "modes": ["posture", "kids"], "drill": "hold_front", "event": "hold",
+      "side": "none", "metric": "abs:shoulder_tilt", "op": ">", "norm": "shoulder_tilt", "unit": "°",
+      "min_count": 1, "of_last": 1,
+      "bones": ["clavicle_L", "clavicle_R", "scapula_L", "scapula_R"],
+      "title": "One shoulder sits higher", "title_simple": "Shoulders are not level",
+      "cue": "Relax both shoulders down.", "cue_simple": "Shoulders down and level!",
+      "evidence": ["Dindorf"], "outlook": "asymmetry"
+    },
+    {
+      "id": "posture.pelvis_drop", "modes": ["posture", "kids"], "drill": "hold_front", "event": "hold",
+      "side": "none", "metric": "abs:pelvis_drop", "op": ">", "norm": "pelvis_drop", "unit": "°",
+      "min_count": 1, "of_last": 1,
+      "bones": ["pelvis_L", "pelvis_R", "L5", "sacrum"],
+      "title": "One hip sits lower", "title_simple": "Hips are not level",
+      "cue": "Weight on both feet evenly.", "cue_simple": "Stand on both feet evenly!",
+      "evidence": ["Dindorf"], "outlook": "asymmetry"
+    },
+    {
+      "id": "posture.side_lean", "modes": ["posture", "kids"], "drill": "hold_front", "event": "hold",
+      "side": "none", "metric": "abs:trunk_lat", "op": ">", "norm": "trunk_lat", "unit": "°",
+      "min_count": 1, "of_last": 1,
+      "bones": ["T10", "T11", "T12", "L1", "L2", "L3"],
+      "title": "Trunk leans to one side", "title_simple": "Body leans to one side",
+      "cue": "Stand tall in the middle.", "cue_simple": "Stand straight!",
+      "evidence": ["Dindorf", "GiglioVolpon"], "outlook": "asymmetry"
+    },
+    {
+      "id": "posture.knee_valgus", "modes": ["posture", "kids"], "drill": "hold_front", "event": "hold",
+      "side": "each", "metric": "knee_valgus_{side}", "op": ">", "norm": "knee_valgus_static", "unit": "°",
+      "min_count": 1, "of_last": 1,
+      "bones": ["femur_{side}", "patella_{side}", "tibia_{side}"],
+      "title": "Knee points inward when standing", "title_simple": "Knees touch or point inward",
+      "cue": "Feet hip-width, knees over toes.", "cue_simple": "Knees over your toes!",
+      "evidence": ["HeathStaheli", "PMC8805110"], "outlook": "knee_valgus"
+    }
+  ]
+}

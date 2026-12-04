@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
+from spine_service.coach import AskRequest, AskResponse, Coach, CoachRequest, CoachResponse
 from spine_service.contract import SessionId, SpinalStatus
 from spine_service.hi3d import Hi3DClient, Hi3DError, Hi3DNotConnected
 from spine_service.pipeline import Pipeline
@@ -58,9 +59,10 @@ class ToolCall(BaseModel):
     arguments: dict = Field(default_factory=dict)
 
 
-def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None) -> FastAPI:
+def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None, coach: Coach | None = None) -> FastAPI:
     app = FastAPI(title="CueLab spine inference", version="1.0")
     hi3d = hi3d or Hi3DClient()
+    coach = coach or Coach()
     app.add_middleware(CORSMiddleware, allow_origins=UI_ORIGINS, allow_methods=["GET", "POST"], allow_headers=["content-type"])
 
     @app.get("/debug", include_in_schema=False)
@@ -112,10 +114,25 @@ def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None) -> FastAPI:
     def hi3d_failure(exc: Hi3DError) -> HTTPException:
         return HTTPException(status_code=409 if isinstance(exc, Hi3DNotConnected) else 502, detail=str(exc))
 
-    def require_ui_origin(request: Request):
-        # Tool calls can spend Hi3D credits: only this machine's UI pages may trigger them.
+    def require_ui_origin(request: Request, what: str = "Hi3D actions"):
+        # Hi3D tool calls spend credits and coach calls spend Claude tokens: only this machine's UI may trigger them.
         if request.headers.get("origin") not in UI_ORIGINS:
-            raise HTTPException(status_code=403, detail="Hi3D actions are only allowed from the local UI")
+            raise HTTPException(status_code=403, detail=f"{what} are only allowed from the local UI")
+
+    # ---------- Claude coach (flags and answers only: the request models forbid images and landmarks) ----------
+    @app.get("/coach/status")
+    def coach_status():
+        return coach.status()
+
+    @app.post("/coach", response_model=CoachResponse)
+    def coach_advise(req: CoachRequest, request: Request):
+        require_ui_origin(request, "Coach requests")
+        return coach.advise(req)
+
+    @app.post("/coach/ask", response_model=AskResponse)
+    def coach_ask(req: AskRequest, request: Request):
+        require_ui_origin(request, "Coach requests")
+        return coach.ask(req)
 
     @app.get("/hi3d/status")
     def hi3d_status():

@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CueLab · Body check</title>
+<link rel="stylesheet" href="body.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./"><span class="mark" aria-hidden="true"></span>CueLab<span class="sub">Body check</span></a>
+  <nav class="toplinks"><a href="/scan/">Spine scan</a></nav>
+  <span class="privacy" title="Pose tracking runs in this browser. Only joint angles and flags go to the coach.">
+    <span class="dot" aria-hidden="true"></span>Video stays on this device
+  </span>
+</header>
+
+<!-- ============ 1. Start ============ -->
+<main id="start" class="screen-start">
+  <section class="hero">
+    <h1>Which bones does your movement load?</h1>
+    <p>Pick a sport, do a short drill in front of your webcam, and see the bones under strain on a 3D skeleton, what usually happens over a year, and the exercises that help.</p>
+  </section>
+
+  <section class="block" aria-labelledby="modeHead">
+    <h2 id="modeHead"><span class="num">1</span>Choose what to check</h2>
+    <div class="modes" id="modes" role="radiogroup" aria-labelledby="modeHead"></div>
+  </section>
+
+  <div class="two">
+    <section class="block" aria-labelledby="aboutHead">
+      <h2 id="aboutHead"><span class="num">2</span>About you</h2>
+      <div class="fields">
+        <label class="field">Age <input id="age" type="number" min="3" max="120" inputmode="numeric" placeholder="e.g. 24"></label>
+        <label class="field">Hours of training a week <input id="hours" type="number" min="0" max="60" step="0.5" inputmode="decimal" placeholder="optional"></label>
+        <label class="field">Coach language
+          <select id="lang"><option value="en">English</option><option value="ms">Bahasa Melayu</option><option value="zh">中文</option></select>
+        </label>
+        <label class="switch"><input id="simple" type="checkbox"><span class="track" aria-hidden="true"></span>Plain words (good for kids)</label>
+      </div>
+      <h3>Does anything hurt? <span class="muted">Tap the spot, optional</span></h3>
+      <div id="painmap" class="painwrap"></div>
+      <p class="painlist muted" id="painList">Nothing marked.</p>
+    </section>
+
+    <section class="block" aria-labelledby="safeHead">
+      <h2 id="safeHead"><span class="num">3</span>Safety check</h2>
+      <fieldset class="checks">
+        <legend>Any of these right now? <span class="muted">If yes, we show advice to see a professional instead of exercises.</span></legend>
+        <div id="redFlags"></div>
+      </fieldset>
+      <fieldset class="checks">
+        <legend>Do any of these apply? <span class="muted">We leave out exercises that don't suit them.</span></legend>
+        <div id="conditions"></div>
+      </fieldset>
+      <label class="consent" id="consentRow" hidden>
+        <input id="consent" type="checkbox">
+        <span>I am this child's parent or guardian and I'm here with them. No video is recorded or saved.</span>
+      </label>
+    </section>
+  </div>
+
+  <section class="go">
+    <button class="primary" id="startLive" disabled>Start with camera</button>
+    <button id="startDemo" disabled>See a demo result</button>
+    <p class="note" id="goNote" role="status">Choose what to check first.</p>
+  </section>
+
+  <footer class="fine">
+    CueLab is a wellness and coaching tool, not a medical device. It does not diagnose. Webcam angles are accurate to about ±8°.
+  </footer>
+</main>
+
+<!-- ============ 2. Live session ============ -->
+<main id="live" class="screen-live" hidden>
+  <section class="camera" aria-label="Camera view">
+    <video id="video" playsinline muted></video>
+    <canvas id="overlay" aria-hidden="true"></canvas>
+    <div id="guide" class="guide-layer" aria-hidden="true"></div>
+    <div class="count" id="count" aria-live="assertive" hidden></div>
+    <div class="cue" id="cue" role="status" aria-live="polite" hidden></div>
+  </section>
+  <aside class="livepanel">
+    <p class="kicker" id="liveKicker">Getting ready</p>
+    <h1 id="liveTitle">Camera setup</h1>
+    <p class="instruction" id="liveInstruction">Loading the pose tracker…</p>
+    <div class="repcount"><strong id="repNum">0</strong><span id="repOf">reps</span></div>
+    <div class="meter" id="symMeter" hidden><span>Left</span><div class="bar"><i id="symFill"></i></div><span>Right</span></div>
+    <p class="fatigue" id="fatigueNote" hidden>Form is breaking down. Take a break.</p>
+    <div class="liveactions">
+      <button id="liveNext">Finish this drill</button>
+      <button class="ghost" id="mute" aria-pressed="false">Voice on</button>
+      <button class="ghost" id="liveCancel">Cancel</button>
+    </div>
+  </aside>
+</main>
+
+<!-- ============ 3. Results ============ -->
+<main id="results" class="screen-results" hidden>
+  <section class="viewercol">
+    <div class="replay" id="replayBox" hidden>
+      <div class="replayhead"><h2>Worst rep, slow motion</h2><button class="ghost small" id="replayClose">Hide</button></div>
+      <canvas id="replayCanvas" width="480" height="360" aria-label="Slow-motion replay of the worst repetition"></canvas>
+      <p class="muted" id="replayNote"></p>
+    </div>
+    <div class="viewer" id="viewer" aria-label="Skeleton with the loaded bones highlighted"></div>
+    <div class="viewerbar">
+      <div class="seg" id="viewBtns" role="group" aria-label="View">
+        <button data-view="front" aria-pressed="true">Front</button><button data-view="back">Back</button>
+        <button data-view="left">Left</button><button data-view="right">Right</button>
+      </div>
+      <div class="seg" id="scaleBtns" role="group" aria-label="Exaggerate the angles">
+        <button data-scale="1" aria-pressed="true">Real</button><button data-scale="2">×2</button><button data-scale="3">×3</button>
+      </div>
+    </div>
+    <div class="morph">
+      <label for="morph">Now<span class="muted"> · how you moved</span></label>
+      <input id="morph" type="range" min="0" max="100" value="0" aria-describedby="morphHint">
+      <label for="morph" class="right">After a year of fixing it</label>
+      <p class="muted" id="morphHint">Slide to see the corrected movement and what usually happens in a year either way.</p>
+    </div>
+    <p class="legend"><i class="lv check"></i>Check: repeated, clearly past the limit <i class="lv watch"></i>Watch: repeated, near the limit <span class="muted" id="viewerSource"></span></p>
+    <div class="bonecard" id="boneCard" hidden aria-live="polite"></div>
+  </section>
+
+  <section class="reportcol">
+    <div class="reporthead">
+      <div>
+        <p class="kicker" id="resKicker"></p>
+        <h1 id="resHeadline">Your results</h1>
+        <p class="srcline"><span id="srcBadge" class="badge"></span><span id="demoBadge" class="badge demo" hidden>Demo data</span></p>
+      </div>
+      <label class="switch"><input id="simple2" type="checkbox"><span class="track" aria-hidden="true"></span>Plain words</label>
+    </div>
+
+    <div class="stats" id="stats"></div>
+    <div class="flags" id="flags"></div>
+
+    <section class="outlook" aria-labelledby="outHead">
+      <h2 id="outHead">One year from now</h2>
+      <div class="outcols">
+        <div class="col keep" id="outKeep"><h3>If this pattern stays</h3><ul></ul></div>
+        <div class="col fix" id="outFix"><h3>If you fix it and build up slowly</h3><ul></ul></div>
+      </div>
+      <p class="caveat" id="caveat"></p>
+    </section>
+
+    <section class="exercises" aria-labelledby="exHead">
+      <h2 id="exHead">Exercises for you</h2>
+      <div class="refer" id="refer" hidden></div>
+      <div id="exList" class="exlist"></div>
+    </section>
+
+    <div class="actions">
+      <button class="primary" id="shareBtn">Make a share card</button>
+      <button id="printBtn">Print summary</button>
+      <button id="jsonBtn">Download data (angles only)</button>
+      <button class="ghost" id="againBtn">Check again</button>
+    </div>
+    <footer class="fine">
+      Wellness check, not a diagnosis. Outlooks come from studies of groups of people and are not a prediction for you.
+      If something hurts, see a physiotherapist or doctor.
+    </footer>
+  </section>
+</main>
+
+<dialog id="evidenceDlg" aria-labelledby="evTitle">
+  <form method="dialog">
+    <h2 id="evTitle">Why we flag this</h2>
+    <div id="evBody"></div>
+    <button class="primary" value="close">Close</button>
+  </form>
+</dialog>
+
+<dialog id="shareDlg" aria-labelledby="shTitle">
+  <form method="dialog">
+    <h2 id="shTitle">Share card</h2>
+    <div id="shareImgWrap" class="shareimg"></div>
+    <div class="actions">
+      <a class="button primary" id="shareDownload" download>Download image</a>
+      <button type="button" id="shareNative" hidden>Share…</button>
+      <button value="close">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

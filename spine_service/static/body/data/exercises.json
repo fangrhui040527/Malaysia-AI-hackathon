@@ -1,0 +1,151 @@
+{
+  "_note": "Exercise descriptions written by CueLab. Each row cites the guideline behind its category (guidelines recommend categories, not specific moves). avoid_if keys match the start-screen safety questions. Any red-flag answer hides every exercise and shows the referral text instead.",
+  "conditions": {
+    "pregnancy": "Pregnant",
+    "osteoporosis": "Osteoporosis or low bone density",
+    "glaucoma": "Glaucoma or high eye pressure",
+    "balance": "Trouble with balance or recent falls"
+  },
+  "red_flags": {
+    "rest_pain": "Pain at rest or at night",
+    "numbness": "Numbness, tingling or weakness in an arm or leg",
+    "injury_swelling": "A recent fall or injury with swelling",
+    "surgery": "Surgery in the last 6 months",
+    "chest": "Chest pain, dizziness or shortness of breath when active"
+  },
+  "exercises": [
+    {
+      "id": "lateral_band_walk", "name": "Lateral band walk", "simple": "Side steps with a band",
+      "targets": ["knee_valgus", "stiff_landing"], "dose": "3 × 12 steps each way",
+      "steps": ["Loop a band above your knees and bend them slightly.", "Step sideways, keeping your knees pushed out over your toes."],
+      "camera_check": "Front view: knees stay over the toes.", "view": "front",
+      "evidence": ["JOSPT_PFP"], "avoid_if": [], "kids_ok": true
+    },
+    {
+      "id": "split_squat_knee_track", "name": "Split squat with knee tracking", "simple": "Slow lunge, knee over toes",
+      "targets": ["knee_valgus"], "dose": "3 × 8 each leg",
+      "steps": ["Stand in a long stride and lower the back knee towards the floor.", "Keep the front knee pointing over your second toe all the way down."],
+      "camera_check": "Front view: front knee stays in line with the foot.", "view": "front",
+      "evidence": ["JOSPT_PFP"], "avoid_if": ["balance"], "kids_ok": true
+    },
+    {
+      "id": "glute_bridge", "name": "Glute bridge", "simple": "Hip lifts lying down",
+      "targets": ["knee_valgus", "lumbar_extension", "overstride"], "dose": "3 × 12",
+      "steps": ["Lie on your back with knees bent and feet flat.", "Squeeze your buttocks and lift your hips until knees, hips and shoulders line up."],
+      "camera_check": "Side view: hips rise without arching the lower back.", "view": "side",
+      "evidence": ["JOSPT_PFP", "NICE_NG59"], "avoid_if": ["pregnancy"], "kids_ok": true
+    },
+    {
+      "id": "single_leg_balance", "name": "Single-leg balance", "simple": "Stand on one leg",
+      "targets": ["ankle_roll", "fall_risk", "knee_valgus"], "dose": "3 × 30 s each leg",
+      "steps": ["Stand on one leg next to a wall or chair you can touch.", "Keep the knee soft and the hips level, and look at one spot."],
+      "camera_check": "Front view: hips stay level and the knee stays over the foot.", "view": "front",
+      "evidence": ["PubMed39866953", "PMC4284005"], "avoid_if": [], "kids_ok": true
+    },
+    {
+      "id": "soft_landing_drill", "name": "Drop and stick landing", "simple": "Jump and land like a cat",
+      "targets": ["stiff_landing", "knee_valgus"], "dose": "3 × 6",
+      "steps": ["Hop up from both feet.", "Land quietly with hips and knees bent and knees over toes, and hold for 2 seconds."],
+      "camera_check": "Front view: knees out on landing. Side view: knees bend past 60°.", "view": "front",
+      "evidence": ["PMC4527442", "ISB2005"], "avoid_if": ["osteoporosis", "pregnancy", "balance"], "kids_ok": true
+    },
+    {
+      "id": "calf_raise", "name": "Calf raise", "simple": "Up on your toes",
+      "targets": ["ankle_roll", "overstride"], "dose": "3 × 15",
+      "steps": ["Stand holding a wall.", "Rise slowly onto your toes, then lower over 3 seconds."],
+      "camera_check": "Side view: heels rise high and lower slowly.", "view": "side",
+      "evidence": ["PMC3022995"], "avoid_if": [], "kids_ok": true
+    },
+    {
+      "id": "cadence_drill", "name": "Metronome run", "simple": "Run to a beat",
+      "targets": ["overstride"], "dose": "10 min at your step rate + 5%",
+      "steps": ["Set a metronome 5% above your current step rate.", "Run easy, landing each foot under your hips on the beat."],
+      "camera_check": "Side view: feet land closer under the hips.", "view": "side",
+      "evidence": ["PMC3022995", "IOCLoad2016"], "avoid_if": ["balance"], "kids_ok": true
+    },
+    {
+      "id": "dead_bug", "name": "Dead bug", "simple": "Bug on its back",
+      "targets": ["lumbar_extension"], "dose": "3 × 10",
+      "steps": ["Lie on your back with arms up and knees bent at 90°.", "Slowly lower one arm and the opposite leg while keeping your lower back flat."],
+      "camera_check": "Side view: lower back stays down.", "view": "side",
+      "evidence": ["NICE_NG59"], "avoid_if": ["pregnancy"], "kids_ok": true
+    },
+    {
+      "id": "bird_dog", "name": "Bird dog", "simple": "Reach and kick on hands and knees",
+      "targets": ["lumbar_extension", "asymmetry"], "dose": "3 × 8 each side",
+      "steps": ["Start on hands and knees.", "Reach one arm forward and the opposite leg back without letting your back sag."],
+      "camera_check": "Side view: back stays flat.", "view": "side",
+      "evidence": ["NICE_NG59"], "avoid_if": [], "kids_ok": true
+    },
+    {
+      "id": "hip_hinge", "name": "Hip hinge drill", "simple": "Bow from the hips",
+      "targets": ["lumbar_extension"], "dose": "3 × 10",
+      "steps": ["Hold a stick along your back touching head, upper back and tailbone.", "Bend forward from the hips while keeping all three points on the stick."],
+      "camera_check": "Side view: the back angle stays straight.", "view": "side",
+      "evidence": ["NICE_NG59"], "avoid_if": ["osteoporosis"], "kids_ok": true
+    },
+    {
+      "id": "cat_cow", "name": "Cat-cow (yoga)", "simple": "Round and arch like a cat",
+      "targets": ["lumbar_extension", "forward_head", "asymmetry"], "dose": "2 × 8 slow breaths",
+      "steps": ["On hands and knees, breathe in and let your belly drop gently.", "Breathe out and round your back up. Keep it slow and pain-free."],
+      "camera_check": "Side view: smooth, even movement.", "view": "side",
+      "evidence": ["NICE_NG59", "CochraneYoga", "YogaSafety"], "avoid_if": ["osteoporosis"], "kids_ok": true
+    },
+    {
+      "id": "chin_tuck", "name": "Chin tuck", "simple": "Make a double chin",
+      "targets": ["forward_head"], "dose": "3 × 10, hold 5 s",
+      "steps": ["Sit or stand tall.", "Slide your chin straight back, as if making a double chin, without tipping your head down."],
+      "camera_check": "Side view: ear moves back over the shoulder.", "view": "side",
+      "evidence": ["JOSPT_Neck2017"], "avoid_if": [], "kids_ok": true
+    },
+    {
+      "id": "wall_angel", "name": "Wall angel", "simple": "Snow angel on a wall",
+      "targets": ["forward_head", "swim_shoulder", "asymmetry"], "dose": "3 × 8",
+      "steps": ["Stand with your back, head and arms against a wall.", "Slide your arms up and down while keeping them on the wall."],
+      "camera_check": "Front view: both arms rise evenly.", "view": "front",
+      "evidence": ["JOSPT_Neck2017"], "avoid_if": [], "kids_ok": true
+    },
+    {
+      "id": "wall_slide", "name": "Wall slide", "simple": "Slide your arms up a wall",
+      "targets": ["swim_shoulder", "serve_shoulder"], "dose": "3 × 10",
+      "steps": ["Face a wall with forearms on it.", "Slide your arms up as high as is comfortable, then back down slowly."],
+      "camera_check": "Front view: both arms reach the same height.", "view": "front",
+      "evidence": ["PMC3435931"], "avoid_if": [], "kids_ok": true
+    },
+    {
+      "id": "band_external_rotation", "name": "Band external rotation", "simple": "Open the door with a band",
+      "targets": ["swim_shoulder", "serve_shoulder"], "dose": "3 × 12 each arm",
+      "steps": ["Elbow at your side bent to 90°, holding a band.", "Rotate your forearm outward, keeping the elbow tucked in."],
+      "camera_check": "Front view: elbow stays at your side.", "view": "front",
+      "evidence": ["HALRennes", "PMC3435931"], "avoid_if": [], "kids_ok": true
+    },
+    {
+      "id": "side_shuffle", "name": "Side shuffle", "simple": "Crab steps sideways",
+      "targets": ["fall_risk"], "dose": "3 × 20 s",
+      "steps": ["Stand with knees slightly bent.", "Shuffle sideways without crossing your feet, then come back."],
+      "camera_check": "Front view: feet never cross, hips stay level.", "view": "front",
+      "evidence": ["PubMed39866953"], "avoid_if": ["balance"], "kids_ok": true
+    },
+    {
+      "id": "sit_to_stand", "name": "Sit to stand", "simple": "Stand up from a chair",
+      "targets": ["fall_risk", "knee_valgus"], "dose": "3 × 10",
+      "steps": ["Sit at the front of a sturdy chair.", "Stand up without using your hands, then sit down slowly."],
+      "camera_check": "Front view: knees stay over the toes.", "view": "front",
+      "evidence": ["PubMed39866953"], "avoid_if": [], "kids_ok": true
+    },
+    {
+      "id": "screen_height", "name": "Screen at eye level", "simple": "Lift your screen up",
+      "targets": ["forward_head"], "dose": "Every day",
+      "steps": ["Raise the screen so the top line is at eye level.", "Take a posture break every 30 minutes."],
+      "camera_check": "Side view: ear stays over the shoulder while working.", "view": "side",
+      "evidence": ["JOSPT_Neck2017"], "avoid_if": [], "kids_ok": true
+    },
+    {
+      "id": "active_play", "name": "Active play", "simple": "Run, jump and play",
+      "targets": ["asymmetry", "forward_head", "knee_valgus"], "dose": "60 min a day, jumping games 3 days a week",
+      "steps": ["Any running, jumping or climbing game counts.", "Mix sports rather than doing only one."],
+      "camera_check": "No camera check.", "view": "none",
+      "evidence": ["WHO2020"], "avoid_if": [], "kids_ok": true, "kids_only": true
+    }
+  ]
+}

@@ -1,0 +1,225 @@
+{
+  "_note": "In-house paraphrases of published findings, not quotes. Strength: good / moderate / weak / epidemiology. Used by rules.json, outlook.json, exercises.json and the Claude coach.",
+  "ISB2005": {
+    "title": "Knee abduction at landing and later ACL injury (ISB 2005 abstract)",
+    "url": "https://media.isbweb.org/images/conf/2005/abstracts/0983.pdf",
+    "finding": "Athletes who later injured their ACL landed with about 8° more knee abduction and about 2.5 times the abduction moment.",
+    "strength": "moderate"
+  },
+  "PMC7557696": {
+    "title": "Knee abduction angle at initial contact in 205 athletes",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7557696",
+    "finding": "A 4.6° knee abduction angle at contact separated later-injured athletes with 78% sensitivity and 83% specificity, mostly in young female athletes.",
+    "strength": "moderate"
+  },
+  "PMC8805110": {
+    "title": "2D vs 3D knee valgus in drop jumps",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8805110",
+    "finding": "2D knee valgus is repeatable but agrees only poorly to moderately with 3D measurement, so it suits flagging large, repeated patterns rather than exact values.",
+    "strength": "good"
+  },
+  "PMC4284005": {
+    "title": "Lower-limb injuries in basketball",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4284005",
+    "finding": "Ankle sprains made up to 47.8% and patellar tendinopathy 17.0% of lower-limb basketball injuries.",
+    "strength": "epidemiology"
+  },
+  "PMC4527442": {
+    "title": "Landing Error Scoring System (LESS) and ACL injury",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4527442",
+    "finding": "Stiff landings with little knee bend score as landing errors; the original link to ACL injury rested on few injuries and did not hold in every cohort.",
+    "strength": "weak"
+  },
+  "PMC3022995": {
+    "title": "Step rate and joint loading in running",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3022995",
+    "finding": "Raising step rate by 5% cut energy absorbed at the knee; raising it by 10% also cut hip loading.",
+    "strength": "good"
+  },
+  "PubMed25951917": {
+    "title": "Injury rates in novice and recreational runners (Videbæk 2015)",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/25951917/",
+    "finding": "Novice runners averaged 17.8 injuries per 1,000 hours of running, recreational runners 7.7.",
+    "strength": "epidemiology"
+  },
+  "PubMed18463295": {
+    "title": "Shoulder pain in elite swimmers",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/18463295/",
+    "finding": "91% of 80 elite swimmers reported shoulder pain; supraspinatus tendinopathy tracked hours and distance swum rather than stroke type.",
+    "strength": "epidemiology"
+  },
+  "PMC3435931": {
+    "title": "Swimmer's shoulder review",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3435931",
+    "finding": "Shoulder pain affects 40% to 91% of competitive swimmers.",
+    "strength": "epidemiology"
+  },
+  "HALRennes": {
+    "title": "Waiter's serve and shoulder and elbow load in tennis",
+    "url": "https://hal-univ-rennes1.archives-ouvertes.fr/hal-01940362",
+    "finding": "A palm-up 'waiter's serve' raised shoulder internal-rotation torque and elbow varus torque with no gain in ball speed.",
+    "strength": "moderate"
+  },
+  "Frontiers2024Serve": {
+    "title": "Pooled tennis serve kinematics",
+    "url": "https://www.frontiersin.org/articles/10.3389/fspor.2024.1432030/full",
+    "finding": "Pooled serve norms exist (shoulder external rotation about 130 ± 26°), but there is no consensus on safe ranges.",
+    "strength": "weak"
+  },
+  "PMC2465278": {
+    "title": "Spondylolysis sites in athletes",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2465278",
+    "finding": "Pars interarticularis stress lesions occur almost only at L4/L5 and L5/S1, where repeated arching and twisting load the back of the vertebra.",
+    "strength": "moderate"
+  },
+  "PMC7688834": {
+    "title": "Lumbar MRI findings in elite adolescent tennis players",
+    "url": "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7688834/",
+    "finding": "64% of elite adolescent tennis players showed lumbar abnormalities on MRI.",
+    "strength": "epidemiology"
+  },
+  "SportsMedOpen2020": {
+    "title": "Serve kinematics in juniors with and without lumbar changes",
+    "url": "https://link.springer.com/10.1186/s40798-020-00295-2",
+    "finding": "Juniors with and without lumbar abnormalities served with similar kinematics, so serve shape alone does not identify who is affected.",
+    "strength": "weak"
+  },
+  "PMC5485309": {
+    "title": "Badminton lunge mechanics, amateurs vs professionals",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5485309/",
+    "finding": "Amateurs showed more ankle side-to-side motion in the lunge (6.81° vs 3.69°); professionals had larger knee abduction moments. Small samples.",
+    "strength": "weak"
+  },
+  "PMC11781153": {
+    "title": "Badminton injury epidemiology review",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11781153/",
+    "finding": "Badminton injury rates are about 1 to 4 per 1,000 hours, with overuse making up 25% to 74% of injuries.",
+    "strength": "epidemiology"
+  },
+  "PubMed39866953": {
+    "title": "Pickleball emergency department injuries",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/39866953/",
+    "finding": "61.1% of pickleball emergency visits were people aged 65 to 80; fractures from falls were the most common injury.",
+    "strength": "epidemiology"
+  },
+  "PubMed40297091": {
+    "title": "Growth of pickleball injuries",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/40297091/",
+    "finding": "Pickleball emergency visits rose 91% from 2020 to 2022.",
+    "strength": "epidemiology"
+  },
+  "PMC3481087": {
+    "title": "Craniovertebral angle definition",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3481087",
+    "finding": "The craniovertebral angle is the angle between the horizontal through C7 and the line from C7 to the ear; smaller angles mean the head sits further forward.",
+    "strength": "good"
+  },
+  "PMC10897618": {
+    "title": "Forward head posture in children aged 11 to 14",
+    "url": "https://rcastoragev2.blob.core.windows.net/2af1d2662345bac4581e6c35871ed03d/main.PMC10897618.pdf",
+    "finding": "A craniovertebral angle below about 48° to 50° indicated forward head posture in children aged 11 to 14.",
+    "strength": "moderate"
+  },
+  "AppSci2024CVA": {
+    "title": "Adult craniovertebral angle norms",
+    "url": "https://doaj.org/article/94128b5956014175a8d569bf4b441aeb",
+    "finding": "Adults average a craniovertebral angle of 48.76°, falling about 1.6° per decade of age.",
+    "strength": "moderate"
+  },
+  "HeathStaheli": {
+    "title": "Normal knee alignment in children (Heath & Staheli)",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/8459023/",
+    "finding": "Children aged 2 to 11 can have up to 12° of knock-knee and still be within the normal range.",
+    "strength": "good"
+  },
+  "GiglioVolpon": {
+    "title": "Spinal curves in growing children (Giglio & Volpon)",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/19308494/",
+    "finding": "Thoracic kyphosis rises from about 25° at age 7 to about 38° at 19, and lumbar lordosis from about 22° to 32°.",
+    "strength": "good"
+  },
+  "Dindorf": {
+    "title": "Posture parameters of 1,149 people aged 10 to 69 (Dindorf et al.)",
+    "url": "https://data.mendeley.com/datasets/5tv354mhs3",
+    "finding": "Age-specific sagittal posture values with expert labels for hyperkyphosis and hyperlordosis (CC BY 4.0).",
+    "strength": "good"
+  },
+  "Janisch2026": {
+    "title": "MediaPipe BlazePose vs manual joint angles",
+    "url": "https://www.medicalschool-hamburg.de/files/inhalte/News/2026/2026-janisch_et_al-bmc_musculoskeletal_disorders.pdf",
+    "finding": "Webcam pose angles agreed with manual measurement only within about −8.8° to +7.4°, so small differences cannot be trusted.",
+    "strength": "good"
+  },
+  "Bahr2016": {
+    "title": "Why screening tests cannot predict sports injury (Bahr)",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/27095747/",
+    "finding": "No screening test predicts which individual will be injured, because injured and uninjured groups overlap heavily.",
+    "strength": "good"
+  },
+  "IOCLoad2016": {
+    "title": "IOC consensus on training load and injury",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/27535989/",
+    "finding": "Sudden spikes above usual training load drive injuries, while a high load built up gradually is protective.",
+    "strength": "good"
+  },
+  "PMC6395417": {
+    "title": "How fast tendons adapt",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6395417",
+    "finding": "Tendon stiffness changes over weeks to months; tendon size takes years, so tendons need gradual loading.",
+    "strength": "moderate"
+  },
+  "SportsMed2024BSI": {
+    "title": "Return to sport after bone stress injury",
+    "url": "https://link.springer.com/article/10.1007/s40279-024-02051-y",
+    "finding": "Bone stress injuries keep athletes out for about 5 to 20 weeks at most sites, longest at the navicular (127 days) and femoral neck (107 days).",
+    "strength": "good"
+  },
+  "JOSPT_PFP": {
+    "title": "JOSPT/APTA patellofemoral pain guideline",
+    "url": "https://www.pubmed.gov/31475628/",
+    "finding": "Combined hip- and knee-targeted exercise is recommended for kneecap pain; braces and sleeves showed no benefit.",
+    "strength": "good"
+  },
+  "NICE_NG59": {
+    "title": "NICE NG59 low back pain guideline",
+    "url": "https://www.nice.org.uk/guidance/ng59/chapter/Recommendations",
+    "finding": "Group exercise, including mind-body forms such as yoga, is recommended for low back pain; belts, orthotics, traction and TENS are not.",
+    "strength": "good"
+  },
+  "JOSPT_Neck2017": {
+    "title": "JOSPT 2017 neck pain guideline",
+    "url": "https://scholars.duke.edu/publication/1266147",
+    "finding": "Neck pain is grouped into four types, each with graded exercise recommendations such as deep neck flexor and posture work.",
+    "strength": "good"
+  },
+  "WHO2020": {
+    "title": "WHO 2020 physical activity guidelines",
+    "url": "https://bjsm.bmj.com/content/54/24/1451",
+    "finding": "Children aged 5 to 17 should get 60 minutes a day of moderate-to-vigorous activity, with bone-strengthening activity on 3 days a week.",
+    "strength": "good"
+  },
+  "CochraneYoga": {
+    "title": "Cochrane review: yoga for chronic low back pain",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/36398843/",
+    "finding": "Across 21 trials, yoga gave small gains over no exercise for chronic back pain, with more mild side effects.",
+    "strength": "good"
+  },
+  "YogaSafety": {
+    "title": "Yoga safety meta-analysis",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/26116216/",
+    "finding": "Across 94 trials, yoga was as safe as usual care and other exercise.",
+    "strength": "good"
+  },
+  "YogaCautions": {
+    "title": "Yoga adverse event case reports",
+    "url": "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3797727/",
+    "finding": "Case reports suggest beginners avoid headstand, lotus and forceful breathing, and people with glaucoma avoid inversions.",
+    "strength": "weak"
+  },
+  "IntelliRehabDS": {
+    "title": "IntelliRehabDS rehab movement dataset (PERKESO Melaka, Malaysia)",
+    "url": "https://zenodo.org/records/4610859",
+    "finding": "Kinect recordings of rehab exercises by patients and healthy people with correctness labels (CC BY 4.0).",
+    "strength": "good"
+  }
+}

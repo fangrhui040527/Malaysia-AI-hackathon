@@ -1,0 +1,121 @@
+{
+  "_note": "Population-level, directional one-year scenarios. Never an individual prediction (Bahr2016) and never a disease forecast. The coach may reword these, keep the sources, and must keep the caveat.",
+  "caveat": "These are patterns from studies of groups of people, not a prediction for you. Many people with this pattern never get hurt, and some without it do. A webcam measures angles to within about ±8°.",
+  "caveat_simple": "This is what usually happens to groups of people. It is not a promise about you.",
+  "items": {
+    "knee_valgus": {
+      "keep": [
+        "Knees that cave in on landings and lunges put more twisting load on the ligaments between the thigh bone and the shin bone.",
+        "In studies, athletes who later hurt their ACL landed with more of this inward knee angle.",
+        "Repeated over a season of training, that load adds up, which is why coaches train it out early."
+      ],
+      "fix": [
+        "Knees tracking over the toes share the load with the hip muscles.",
+        "Hip and knee strengthening is the recommended first step for kneecap pain.",
+        "Landing and lunge technique usually changes within 6 to 8 weeks of regular practice."
+      ],
+      "sources": ["ISB2005", "PMC7557696", "PMC5485309", "JOSPT_PFP"]
+    },
+    "ankle_roll": {
+      "keep": [
+        "Ankles that tip outward on landing stretch the ligaments that join the outer shin bone (fibula) to the foot.",
+        "Ankle sprains are the single most common lower-limb injury in jumping and court sports."
+      ],
+      "fix": [
+        "Balance training and landing on the whole foot steady the ankle.",
+        "This camera angle is a rough estimate, so treat it as a reason to practise balance, not a measurement."
+      ],
+      "sources": ["PMC5485309", "PMC4284005", "Janisch2026"]
+    },
+    "lumbar_extension": {
+      "keep": [
+        "Hard arching and side-bending at the serve load the back of the lowest vertebrae, L4 and L5, where bone stress lesions in tennis players almost always occur.",
+        "64% of elite teenage tennis players in one study had lower-back changes on MRI.",
+        "Bone stress injuries in the back usually mean weeks to months away from serving."
+      ],
+      "fix": [
+        "Driving up with the legs and rotating the trunk spreads the load away from the lower back.",
+        "Core control work and gradual serve volume let the back adapt.",
+        "Serve shape alone doesn't decide who gets back pain, so volume and rest matter too."
+      ],
+      "sources": ["PMC2465278", "PMC7688834", "SportsMedOpen2020", "SportsMed2024BSI"]
+    },
+    "serve_shoulder": {
+      "keep": [
+        "Serving with the arm forced to extreme angles, or with a palm-up 'waiter's serve', raises twisting load on the shoulder and inner elbow without adding speed."
+      ],
+      "fix": [
+        "Rotating the body into the ball and strengthening the shoulder's rotator muscles share the load.",
+        "There is no agreed 'safe' serve angle, so this is a coaching hint, not a limit."
+      ],
+      "sources": ["HALRennes", "Frontiers2024Serve"]
+    },
+    "stiff_landing": {
+      "keep": [
+        "Landing with straight legs sends more of the impact through the kneecap tendon and shin bone.",
+        "Kneecap tendon pain makes up about 1 in 6 lower-limb basketball injuries."
+      ],
+      "fix": [
+        "Soft landings with hip and knee bend absorb the impact over more time.",
+        "Landing practice takes a few weeks to become automatic."
+      ],
+      "sources": ["PMC4527442", "PMC4284005"]
+    },
+    "overstride": {
+      "keep": [
+        "Long strides that land far ahead of the hips, at a low step rate, put more load into the knee and shin with every step.",
+        "New runners average about 17.8 injuries per 1,000 hours of running, mostly knee and shin.",
+        "A shin bone stress injury usually means several weeks to months off running."
+      ],
+      "fix": [
+        "Taking 5% to 10% more steps per minute reduces knee loading, and at 10% hip loading too.",
+        "Increasing distance gradually, rather than in jumps, protects bone and tendon."
+      ],
+      "sources": ["PMC3022995", "PubMed25951917", "SportsMed2024BSI", "IOCLoad2016"]
+    },
+    "swim_shoulder": {
+      "keep": [
+        "Shoulder pain affects 40% to 91% of competitive swimmers, and it follows training distance more than stroke.",
+        "A shoulder that can't reach fully overhead has to work harder on every stroke."
+      ],
+      "fix": [
+        "Even shoulder range and rotator cuff strength, with training distance built up gradually, are the main protective steps.",
+        "Tendons adapt over weeks to months, so change volume slowly."
+      ],
+      "sources": ["PubMed18463295", "PMC3435931", "PMC6395417", "IOCLoad2016"]
+    },
+    "fall_risk": {
+      "keep": [
+        "Most pickleball injuries come from falls, and fractures of the wrist (radius) and hip (femur) are the most common, especially from age 65.",
+        "Emergency visits from pickleball nearly doubled between 2020 and 2022."
+      ],
+      "fix": [
+        "Balance practice and side-shuffling instead of backpedalling cut fall risk.",
+        "Leg strength work such as sit-to-stand helps you catch yourself."
+      ],
+      "sources": ["PubMed39866953", "PubMed40297091"]
+    },
+    "forward_head": {
+      "keep": [
+        "A forward head makes the lower neck (C5 to C7) hold up more of the head's weight all day.",
+        "Forward head posture is common in desk workers and students and is linked with more neck discomfort."
+      ],
+      "fix": [
+        "Chin tucks, upper-back strength and raising the screen to eye level are the usual first steps.",
+        "Most people see a change within a few weeks of daily practice."
+      ],
+      "sources": ["PMC3481087", "PMC10897618", "JOSPT_Neck2017"]
+    },
+    "asymmetry": {
+      "keep": [
+        "Small side-to-side differences in shoulders, hips or trunk are common and often harmless.",
+        "A clear, lasting lean or tilt is worth a check by a physio or doctor, especially in a growing child."
+      ],
+      "fix": [
+        "Even standing, carrying bags on both shoulders and general strength work often reduce it.",
+        "A clinician can tell a habit from a structural cause such as scoliosis. A webcam can't."
+      ],
+      "sources": ["Dindorf", "GiglioVolpon"]
+    }
+  }
+}
