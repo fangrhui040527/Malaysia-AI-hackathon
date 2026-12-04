@@ -53,11 +53,21 @@ Run in the in-app browser against a second service instance on port 5173 (same c
 - Bug found and fixed: the frame loop relied on `requestAnimationFrame`, which did not fire in a non-repainting window and froze holds. The loop is now a 33 ms timer.
 - Not verified: a real person in front of a webcam, spoken cues (no audio output checked), the offline vendor path, and orientation/bend/arms thresholds on real people.
 
+## Real-person video runs (`/scan` logic), 2026-12-04, Claude
+
+Two phone clips of one adult (576×1024 portrait, laptop-height view; kept local in the gitignored `spine_service/static/scan/local/`). The in-app browser pane reported the page hidden, which paused the video and throttled timers, so a local harness (`local/harness.js`, not committed) stepped each clip frame by frame through the same `protocol.js` checks, hold/repeat rules, `/ws/infer` and `/summary`.
+
+- Clip 1 (45 s, ~2 s per pose): exposed "head to feet" failing on every frame (feet on the frame edge). Fixed: head to knees, distance from head-to-hip span. Poses too short for a full scan.
+- Clip 2 (82 s, ~10 s per pose): exposed the side step failing on the hidden far knee and a bend toward the camera never detected. Fixed: one knee is enough; torso foreshortening counts as a bend. Then all six steps completed, nothing skipped; 744/745 model frames passed quality.
+- Neck forward lean read 25.6° ("check") because the head turned toward the camera while side-on (see contract notes). Fixed with a head-facing-forward check on the side step.
+- Still open: lower-back lateral reads higher from behind (median 7.5°) than from the front (1.9°) for the same standing person. Needs calibration with real people.
+- Not verified: a live webcam session, spoken cues, other body types and camera heights.
+
 ## Pending human/team acceptance
 
 User explicitly chose public samples now and webcam testing later. Still required:
 
-- A real-person run of `/scan` (all six steps) and tuning of the pose checks in `protocol.js`.
+- A live webcam run of `/scan` (recorded-clip runs above are done) and pose-check tuning across more people.
 
 - Six correctly posed adult webcam streams, at least 100 frames each.
 - Repeated teammate scans and threshold review; current thresholds remain uncalibrated.

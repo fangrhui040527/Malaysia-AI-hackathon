@@ -23,8 +23,10 @@ const FRONT = {
 };
 const mirrorX = (pts) => Object.fromEntries(Object.entries(pts).map(([i, [x, y, v]]) => [i, [1 - x, y, v]]));
 const BACK = mirrorX(FRONT);
+// Side-on, looking straight ahead: the ears overlap and the nose points away from them.
 const SIDE = {
   ...FRONT, [LM.L_SH]: [0.51, 0.25], [LM.R_SH]: [0.49, 0.25], [LM.L_HIP]: [0.51, 0.5], [LM.R_HIP]: [0.49, 0.5],
+  [LM.NOSE]: [0.55, 0.12], [LM.L_EAR]: [0.505, 0.11], [LM.R_EAR]: [0.495, 0.11],
 };
 const ARMS = { ...FRONT, [LM.L_WR]: [0.9, 0.26], [LM.R_WR]: [0.1, 0.26] };
 const BEND = {
@@ -66,6 +68,20 @@ test("side view passes with the far knee hidden", () => {
   const a = analyzePose(pose(farKneeHidden), 1);
   assert.ok(a.body);
   assert.equal(evaluateStep(step("side_stance"), a, true).ok, true);
+});
+
+test("side view with the head turned to the camera fails the head check", () => {
+  // Real clips: ears 0.14-0.20 of torso length apart when looking at the screen (neck read 23-34 deg),
+  // 0.01-0.10 when looking straight ahead (neck read 6-14 deg).
+  const lookingAtCamera = { ...SIDE, [LM.NOSE]: [0.52, 0.12], [LM.L_EAR]: [0.54, 0.11], [LM.R_EAR]: [0.5, 0.11] };
+  const turned = analyzePose(pose(lookingAtCamera), 1);
+  assert.ok(turned.side && !turned.headAhead);
+  const ev = evaluateStep(step("side_stance"), turned, true);
+  assert.equal(ev.failing, "head");
+  assert.equal(ev.message, "Look straight ahead, not at the screen");
+  assert.ok(analyzePose(pose(SIDE), 1).headAhead);
+  // Only the side step cares where the head points.
+  assert.ok(!step("front_stance").checks.includes("head"));
 });
 
 test("forward bend toward the camera: shoulders stay above hips but the torso foreshortens", () => {

@@ -59,14 +59,16 @@ Bone x medians come from side stance and z medians from front stance; y is zero.
 
 | Step | On-screen instruction | Client pose check (MediaPipe) |
 |---|---|---|
-| front_stance | Face the camera. Stand tall, feet apart, arms relaxed by your sides. | head to feet in view, good distance, facing, still |
-| side_stance | Turn sideways. One shoulder points at the camera; look straight ahead. | in view, distance, side-on, still |
+| front_stance | Face the camera. Stand tall, feet apart, arms relaxed by your sides. | head and a knee in view, good distance (head-to-hip span), facing, still |
+| side_stance | Turn sideways. One shoulder points at the camera; look straight ahead. | in view, distance, side-on, head facing forward (ear spread < 0.11 × torso), still |
 | back_stance | Back to the camera. Stand tall. | in view, distance, back, still |
-| forward_bend | Keep your back to the camera. Slowly bend forward, arms hanging. | in view, shoulders near hip level, still |
+| forward_bend | Keep your back to the camera. Slowly bend forward, arms hanging. | in view, shoulders near hip level or torso foreshortened (shoulder width > 1.5 × torso), still |
 | shoulder_abduction | Face the camera. Arms out to the side at shoulder height. | in view, facing, wrists wide at shoulder height, still |
 | walking | Walk slowly toward the camera, then back. | person present; timed 6 s |
 
 Timing: 2 s steady hold × 3 repeats per standing step, 1.5 s relax between, 6 s walk. A hold only completes once the spine model has returned ≥6 quality-passed frames for it. Frames are person crops (padded landmark box, 3:4, ≤512 px tall, unmirrored JPEG) sent at ~15 fps, one in flight. Space = capture anyway, S = skip step (offered after 10 s). Voice reads each instruction and repeats the current hint. Results use plain-language labels (Typical / Keep an eye on it / Worth a check-up / Not measured) and a screening disclaimer. Logic is in `protocol.js` (unit-tested with `node --test tests/js/protocol.test.mjs`); the page is in `app.js`.
+
+Why the side step checks the head: the neck angle comes from nose vs ear. In two real clips, looking at the screen while side-on spread the ears to 0.14–0.20 of torso length and the model read neck forward lean 23–34°; looking straight ahead (spread 0.01–0.10) read 6–14°. The hold now waits for the head to face forward.
 
 ## Replay
 

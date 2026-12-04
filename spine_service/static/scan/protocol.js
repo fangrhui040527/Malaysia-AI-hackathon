@@ -24,7 +24,7 @@ export const STEPS = [
     id: "side_stance", short: "Side", title: "Turn sideways",
     instruction: "Turn so one shoulder points at the camera. Look straight ahead.",
     say: "Step two. Turn sideways, so one shoulder points at the camera. Look straight ahead.",
-    checks: ["body", "distance", "side", "still"], repeats: 3, figure: "side",
+    checks: ["body", "distance", "side", "head", "still"], repeats: 3, figure: "side",
   },
   {
     id: "back_stance", short: "Back", title: "Back to the camera",
@@ -58,6 +58,7 @@ export const CHECK_LABELS = {
   distance: "Good distance",
   front: "Facing the camera",
   side: "Side-on to the camera",
+  head: "Head facing forward",
   back: "Back to the camera",
   bend: "Bent forward",
   arms: "Arms out to the side",
@@ -71,6 +72,7 @@ const HINTS = {
   near: "Step back a little",
   front: "Turn to face the camera",
   side: "Turn sideways, one shoulder toward the camera",
+  head: "Look straight ahead, not at the screen",
   back: "Turn around, back to the camera",
   bend: "Slowly bend forward and let your arms hang",
   arms: "Lift both arms out to the side",
@@ -111,6 +113,10 @@ export function analyzePose(lm, aspect = 4 / 3) {
   const front = present && ratio > 0.45 && leftOnRight;
   const back = present && ratio > 0.45 && !leftOnRight;
   const side = present && ratio < 0.28;
+  // Side-on and looking ahead, the ears overlap in the image. Turning toward the screen spreads them and
+  // inflates the neck angle (real clips: spread <0.10 of torso -> neck 6-14 deg; 0.14-0.20 -> 23-34 deg).
+  const earSpread = torso > 0 ? Math.abs(P(LM.L_EAR).x - P(LM.R_EAR).x) / torso : 1;
+  const headAhead = present && earSpread < 0.11;
   // Bending drops the shoulders to about hip level in the image, or (bending along the camera axis)
   // foreshortens the torso: standing, shoulder width is ~0.6 of torso length; a real bend reached ~2.
   const bend = present && (shoulderMid.y > hipMid.y - 0.06 || ratio > 1.5);
@@ -119,7 +125,9 @@ export function analyzePose(lm, aspect = 4 / 3) {
   const span = Math.abs(P(LM.L_WR).x - P(LM.R_WR).x);
   const arms = present && wristsUp && span > 2.2 * shoulderW && span > 1.2 * torso;
 
-  return { present, body, distance, height, ratio, front, back, side, bend, arms, shoulderMid, hipMid, torso };
+  return {
+    present, body, distance, height, ratio, front, back, side, headAhead, earSpread, bend, arms, shoulderMid, hipMid, torso,
+  };
 }
 
 export function evaluateStep(step, a, still) {
@@ -128,6 +136,7 @@ export function evaluateStep(step, a, still) {
     if (!a.present) ok = false;
     else if (id === "still") ok = still;
     else if (id === "distance") ok = a.distance === "ok";
+    else if (id === "head") ok = a.headAhead;
     else ok = Boolean(a[id]);
     return { id, label: CHECK_LABELS[id], ok };
   });
