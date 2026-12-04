@@ -1,0 +1,30 @@
+# Execution ledger — plan: ../../docs/superpowers/plans/2026-12-04-spine-inference-service.md
+
+User authorized development from the existing design and plan on 2026-12-04, with sequential implementation, debugging, and realistic testing.
+
+## Workflow
+
+Superpowers: using-superpowers → existing design review → executing-plans → test-driven-development per task → systematic-debugging on failures → verification-before-completion → final independent code review.
+using-git-worktrees: no existing repository; initialize the plan's dedicated cuelab-spine directory on an implementation branch. No existing branch to protect.
+writing-plans/brainstorming: existing supplied plan and design are the starting scope, not a new design exercise. Reconcile verified defects in this ledger.
+
+## Pre-flight
+
+- Tasks 1→4: keypoint order and actual estimator API must come from pinned package source, not guessed COCO indices.
+- Tasks 2→9→10: live requests must exclude summary; summary must reject mixed sessions, incompatible models, and incomplete measurement data.
+- Tasks 3→4→7: invalid geometry and nonfinite model output must become unknown, never plausible numeric measurements.
+- Tasks 4→5→7: confidence must cover the points actually used by each metric; unmeasured regions remain unknown.
+- Tasks 6→7→10: rotations are local; combine sagittal and frontal summary axes separately rather than dilute them with zeros from other views.
+- Tasks 7→9: bound and isolate smoothing state; reset after tracking loss; serialize GPU access.
+- Tasks 8→11→12: distinguish synthetic transport fixtures, public-image model checks, and teammate webcam calibration. Do not label one as another.
+
+## Rulings
+
+- Ruling: execute the inference-service plan; full frontend, Hi3D, gait model and fine-tuning remain separate team deliverables per its explicit scope. Cost: full demo acceptance requires those integrations.
+- Ruling: use local runtime/cache paths; machine Python launcher is inaccessible and only Python 3.14 is installed. Download Python 3.11 as planned.
+- Ruling: retain uncalibrated metadata until real repeated teammate scans exist. Synthetic/public-image tests cannot establish personal scan repeatability or screening validity.
+
+## Tasks
+
+- Task 0: in progress — workspace and Python setup.
+- Task 2: complete � 12 contract tests pass after RED/GREEN, schema generated. Added finite-number, unique-region and frame-identity validation.

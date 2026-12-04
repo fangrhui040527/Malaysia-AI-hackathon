@@ -1,0 +1,171 @@
+{
+  "$defs": {
+    "ModelInfo": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "ModelInfo",
+      "type": "object"
+    },
+    "Quality": {
+      "properties": {
+        "ok": {
+          "title": "Ok",
+          "type": "boolean"
+        },
+        "confidence": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "issues": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Issues",
+          "type": "array"
+        }
+      },
+      "required": [
+        "ok",
+        "confidence"
+      ],
+      "title": "Quality",
+      "type": "object"
+    },
+    "Region": {
+      "properties": {
+        "id": {
+          "enum": [
+            "neck",
+            "upper_back",
+            "lower_back",
+            "pelvis",
+            "shoulders"
+          ],
+          "title": "Id",
+          "type": "string"
+        },
+        "angles": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Angles",
+          "type": "object"
+        },
+        "status": {
+          "enum": [
+            "normal",
+            "watch",
+            "check",
+            "unknown"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "confidence": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "angles",
+        "status",
+        "confidence"
+      ],
+      "title": "Region",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "session_id": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Session Id",
+      "type": "string"
+    },
+    "step": {
+      "enum": [
+        "front_stance",
+        "side_stance",
+        "back_stance",
+        "forward_bend",
+        "shoulder_abduction",
+        "walking",
+        "summary"
+      ],
+      "title": "Step",
+      "type": "string"
+    },
+    "timestamp_ms": {
+      "minimum": 0,
+      "title": "Timestamp Ms",
+      "type": "integer"
+    },
+    "quality": {
+      "$ref": "#/$defs/Quality"
+    },
+    "model": {
+      "$ref": "#/$defs/ModelInfo"
+    },
+    "regions": {
+      "items": {
+        "$ref": "#/$defs/Region"
+      },
+      "title": "Regions",
+      "type": "array"
+    },
+    "bones": {
+      "additionalProperties": {
+        "maxItems": 3,
+        "minItems": 3,
+        "prefixItems": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          }
+        ],
+        "type": "array"
+      },
+      "title": "Bones",
+      "type": "object"
+    }
+  },
+  "required": [
+    "session_id",
+    "step",
+    "timestamp_ms",
+    "quality",
+    "model",
+    "regions",
+    "bones"
+  ],
+  "title": "SpinalStatus",
+  "type": "object"
+}

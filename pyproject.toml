@@ -1,0 +1,20 @@
+[project]
+name = "cuelab-spine"
+version = "0.1.0"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+  "fastapi>=0.115,<1", "uvicorn[standard]>=0.30,<1", "pydantic>=2.7,<3",
+  "numpy>=1.26,<3", "opencv-python>=4.9,<5", "spinepose==2.1.0",
+  "onnxruntime-gpu[cuda,cudnn]>=1.21,<2",
+]
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "httpx>=0.27,<1", "jsonschema>=4,<5"]
+
+[tool.uv]
+package = false
+exclude-dependencies = ["onnxruntime"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
