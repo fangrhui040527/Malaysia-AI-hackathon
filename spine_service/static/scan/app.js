@@ -189,8 +189,9 @@ function tick(t) {
       }
       break;
     case "hold":
-      sendFrame(t);
-      if (posed) { S.holdMs += dt; S.notOkMs = 0; }
+      // Measure only while the pose checks pass: frames from the lost-pose grace period
+      // (mid-turn, head turned) are wrong-view data and would skew the summary.
+      if (posed) { sendFrame(t); S.holdMs += dt; S.notOkMs = 0; }
       else if ((S.notOkMs += dt) > LOST_POSE_MS) { setPhase("position", t); break; }
       if (S.holdMs >= HOLD_MS && S.repOk >= MIN_OK_FRAMES) repDone(t);
       else if (S.holdMs >= HOLD_MS + SERVER_TROUBLE_MS) {

@@ -60,6 +60,7 @@ Two phone clips of one adult (576×1024 portrait, laptop-height view; kept local
 - Clip 1 (45 s, ~2 s per pose): exposed "head to feet" failing on every frame (feet on the frame edge). Fixed: head to knees, distance from head-to-hip span. Poses too short for a full scan.
 - Clip 2 (82 s, ~10 s per pose): exposed the side step failing on the hidden far knee and a bend toward the camera never detected. Fixed: one knee is enough; torso foreshortening counts as a bend. Then all six steps completed, nothing skipped; 744/745 model frames passed quality.
 - Neck forward lean read 25.6° ("check") because the head turned toward the camera while side-on (see contract notes). Fixed with a head-facing-forward check on the side step.
+- Frames sent during the 1.2 s lost-pose grace of a hold (mid-turn, head turned) reached `/summary` (side neck p90 51.5°). Holds now send frames only while the pose checks pass. Clip 2 re-run: 615/615 frames quality-ok; side neck spread 7.4–11.5° (p10–p90), all regions typical.
 - Still open: lower-back lateral reads higher from behind (median 7.5°) than from the front (1.9°) for the same standing person. Needs calibration with real people.
 - Not verified: a live webcam session, spoken cues, other body types and camera heights.
 
