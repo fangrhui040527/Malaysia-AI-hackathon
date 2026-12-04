@@ -61,6 +61,24 @@ test("arms out and forward bend", () => {
   assert.ok(!analyzePose(pose(BACK), 1).bend);
 });
 
+test("side view passes with the far knee hidden", () => {
+  const farKneeHidden = { ...SIDE, [LM.R_KNEE]: [0.5, 0.68, 0.2] };
+  const a = analyzePose(pose(farKneeHidden), 1);
+  assert.ok(a.body);
+  assert.equal(evaluateStep(step("side_stance"), a, true).ok, true);
+});
+
+test("forward bend toward the camera: shoulders stay above hips but the torso foreshortens", () => {
+  // Real clip: shoulders 0.06 above hips, shoulder width about twice the visible torso.
+  const towardCamera = {
+    ...FRONT, [LM.L_SH]: [0.58, 0.44], [LM.R_SH]: [0.42, 0.44], [LM.NOSE]: [0.5, 0.42], [LM.L_EAR]: [0.53, 0.41], [LM.R_EAR]: [0.47, 0.41],
+  };
+  const a = analyzePose(pose(towardCamera), 1);
+  assert.ok(a.ratio > 1.5);
+  assert.ok(a.bend);
+  assert.equal(evaluateStep(step("forward_bend"), a, true).ok, true);
+});
+
 test("hints: not present, cut-off feet, too far, not still", () => {
   assert.equal(evaluateStep(step("front_stance"), analyzePose(null), true).message, "Step into the picture");
   const cut = analyzePose(pose({ ...FRONT, [LM.L_KNEE]: [0.55, 1.05], [LM.R_KNEE]: [0.45, 1.05] }), 1);

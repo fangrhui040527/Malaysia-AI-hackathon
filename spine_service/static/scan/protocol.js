@@ -92,11 +92,13 @@ export function analyzePose(lm, aspect = 4 / 3) {
   const torso = Math.hypot(shoulderMid.x - hipMid.x, shoulderMid.y - hipMid.y);
   const shoulderW = Math.abs(P(LM.L_SH).x - P(LM.R_SH).x);
   const head = [LM.NOSE, LM.L_EAR, LM.R_EAR];
-  // The spine model needs neck to hips; knees in view keeps the hips well inside the frame.
-  const legs = [LM.L_KNEE, LM.R_KNEE];
+  // The spine model needs neck to hips; a knee in view keeps the hips well inside the frame.
+  // One knee is enough: side-on, the far knee hides behind the near one.
+  const knees = [LM.L_KNEE, LM.R_KNEE];
 
   const body = present
-    && [...core, ...legs].every((i) => vis(lm, i) > 0.5 && inside(lm[i]))
+    && core.every((i) => vis(lm, i) > 0.5 && inside(lm[i]))
+    && knees.some((i) => vis(lm, i) > 0.5 && inside(lm[i]))
     && head.some((i) => vis(lm, i) > 0.3 && inside(lm[i]));
   const top = Math.min(...head.map((i) => lm[i].y));
   // Head-to-hip span (about half of standing height) works even when the feet are out of frame.
@@ -109,8 +111,9 @@ export function analyzePose(lm, aspect = 4 / 3) {
   const front = present && ratio > 0.45 && leftOnRight;
   const back = present && ratio > 0.45 && !leftOnRight;
   const side = present && ratio < 0.28;
-  // Bending toward/away from the camera drops the shoulders to about hip level in the image.
-  const bend = present && shoulderMid.y > hipMid.y - 0.06;
+  // Bending drops the shoulders to about hip level in the image, or (bending along the camera axis)
+  // foreshortens the torso: standing, shoulder width is ~0.6 of torso length; a real bend reached ~2.
+  const bend = present && (shoulderMid.y > hipMid.y - 0.06 || ratio > 1.5);
   const wristsUp = [[LM.L_WR, LM.L_SH], [LM.R_WR, LM.R_SH]]
     .every(([w, s]) => vis(lm, w) > 0.5 && P(w).y < P(s).y + 0.25 * torso);
   const span = Math.abs(P(LM.L_WR).x - P(LM.R_WR).x);
