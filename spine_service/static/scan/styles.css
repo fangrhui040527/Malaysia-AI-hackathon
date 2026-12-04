@@ -79,6 +79,10 @@ kbd { font: 600 13px ui-monospace, monospace; border: 1px solid #4b5d7a; border-
 .load { display: grid; gap: 6px; font-size: 16px; color: var(--muted); min-height: 24px; }
 .load .ok { color: var(--accent); }
 .load .bad { color: var(--bad); }
+.hi3d { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 16px; color: var(--muted); }
+.hi3d.ok #hi3dText { color: var(--accent); }
+.hi3d.bad #hi3dText { color: var(--bad); }
+.hi3d button { font-size: 16px; padding: 8px 14px; }
 .card > button.primary { justify-self: start; }
 .regions { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
 .region { border-radius: 16px; padding: 18px; background: #0d1626; border: 1px solid var(--line); display: grid; gap: 6px; align-content: start; --tone: #4b5d7a; }

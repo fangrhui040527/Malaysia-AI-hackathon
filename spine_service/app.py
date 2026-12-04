@@ -18,6 +18,7 @@ from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from spine_service.contract import SessionId, SpinalStatus
+from spine_service.hi3d import Hi3DClient, Hi3DError, Hi3DNotConnected
 from spine_service.pipeline import Pipeline
 from spine_service.summary import summarize
 
@@ -52,8 +53,14 @@ def decode_jpeg(b64: str) -> np.ndarray:
         raise ValueError("invalid JPEG") from exc
 
 
-def create_app(pipeline: Pipeline) -> FastAPI:
+class ToolCall(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    arguments: dict = Field(default_factory=dict)
+
+
+def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None) -> FastAPI:
     app = FastAPI(title="CueLab spine inference", version="1.0")
+    hi3d = hi3d or Hi3DClient()
     app.add_middleware(CORSMiddleware, allow_origins=UI_ORIGINS, allow_methods=["GET", "POST"], allow_headers=["content-type"])
 
     @app.get("/debug", include_in_schema=False)
@@ -94,6 +101,58 @@ def create_app(pipeline: Pipeline) -> FastAPI:
             return await run_in_threadpool(summarize, frames, pipeline.thresholds)
         except ValueError:
             raise HTTPException(status_code=422, detail="invalid scan: use compatible measurement frames with usable metrics")
+
+    # ---------- Hi3D MCP (the service is the MCP client; tokens never reach the browser) ----------
+    def hi3d_failure(exc: Hi3DError) -> HTTPException:
+        return HTTPException(status_code=409 if isinstance(exc, Hi3DNotConnected) else 502, detail=str(exc))
+
+    def require_ui_origin(request: Request):
+        # Tool calls can spend Hi3D credits: only this machine's UI pages may trigger them.
+        if request.headers.get("origin") not in UI_ORIGINS:
+            raise HTTPException(status_code=403, detail="Hi3D actions are only allowed from the local UI")
+
+    @app.get("/hi3d/status")
+    def hi3d_status():
+        return hi3d.status()
+
+    @app.get("/hi3d/connect", include_in_schema=False)
+    def hi3d_connect(request: Request):
+        try:
+            return RedirectResponse(hi3d.start_auth(str(request.url_for("hi3d_callback"))))
+        except Hi3DError as exc:
+            raise hi3d_failure(exc)
+
+    @app.get("/hi3d/callback", include_in_schema=False)
+    def hi3d_callback(code: str | None = None, state: str | None = None, error: str | None = None):
+        if error or not code or not state:
+            return RedirectResponse("/scan/?hi3d=error")
+        try:
+            hi3d.finish_auth(code, state)
+        except Hi3DError:
+            log.warning("Hi3D login could not be completed")
+            return RedirectResponse("/scan/?hi3d=error")
+        return RedirectResponse("/scan/?hi3d=connected")
+
+    @app.post("/hi3d/disconnect")
+    def hi3d_disconnect(request: Request):
+        require_ui_origin(request)
+        hi3d.disconnect()
+        return hi3d.status()
+
+    @app.get("/hi3d/tools")
+    def hi3d_tools():
+        try:
+            return {"tools": hi3d.list_tools()}
+        except Hi3DError as exc:
+            raise hi3d_failure(exc)
+
+    @app.post("/hi3d/call")
+    def hi3d_call(call: ToolCall, request: Request):
+        require_ui_origin(request)
+        try:
+            return hi3d.call_tool(call.name, call.arguments)
+        except Hi3DError as exc:
+            raise hi3d_failure(exc)
 
     @app.websocket("/ws/infer")
     async def infer(ws: WebSocket):

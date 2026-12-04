@@ -437,6 +437,26 @@ $("download").onclick = () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
+// ---------- Hi3D connection (the service holds the login; this page only shows it) ----------
+async function hi3dPanel(note) {
+  const box = $("hi3d"), text = $("hi3dText"), button = $("hi3dButton");
+  let status;
+  try { status = await (await fetch("/hi3d/status")).json(); } catch { return; } // older service: no Hi3D
+  box.hidden = false;
+  box.className = "hi3d " + (status.connected ? "ok" : note === "error" ? "bad" : "");
+  text.textContent = status.connected ? "✓ Hi3D connected"
+    : note === "error" ? "✗ Hi3D login did not complete. Try again." : "Hi3D not connected";
+  button.textContent = status.connected ? "Disconnect" : "Connect Hi3D";
+  button.onclick = async () => {
+    if (!status.connected) { location.href = "/hi3d/connect"; return; }
+    button.disabled = true;
+    await fetch("/hi3d/disconnect", { method: "POST" }).catch(() => {});
+    button.disabled = false;
+    hi3dPanel();
+  };
+}
+hi3dPanel(new URLSearchParams(location.search).get("hi3d"));
+
 document.addEventListener("keydown", (e) => {
   if (!["position", "hold"].includes(S.phase)) return;
   if (e.code === "Space") { e.preventDefault(); S.force = true; }
