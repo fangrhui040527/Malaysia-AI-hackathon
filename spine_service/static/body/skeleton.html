@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Movement anatomy · CueLab</title>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f4ee;color:#172b2c;font:15px/1.5 system-ui,sans-serif}
+main{max-width:1200px;margin:auto;padding:20px clamp(14px,3vw,44px) 32px}header{border-bottom:1px solid #b6bfba;padding-bottom:13px;display:flex;align-items:center;justify-content:space-between}
+header b{font-size:20px;letter-spacing:-.06em}header a{color:inherit}h1{font-size:clamp(30px,4.5vw,54px);line-height:1.05;letter-spacing:-.06em;margin:24px 0}
+.layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(270px,1fr);gap:24px}
+.scene{position:relative;background:#13232a;color:#e9e1cd;border-radius:14px;overflow:hidden;height:clamp(520px,72vh,820px)}
+#stage{position:absolute;inset:0}.scenefoot{position:absolute;bottom:20px;left:14px;pointer-events:none;background:#13232ad9;padding:2px 6px;font-size:13px;color:#e8eee7}
+.tools{display:grid;gap:16px;align-content:start}fieldset{margin:0;padding:0 0 14px;border:0;border-bottom:1px solid #c2c9bf;min-width:0}legend,label{font-weight:650;margin-bottom:7px}
+.buttons{display:flex;gap:6px;flex-wrap:wrap}button{font:inherit;font-size:14px;border:1px solid #aebdb5;padding:6px 10px;background:#fffdf7;color:inherit;cursor:pointer;border-radius:6px}
+button:hover,button:focus-visible{outline:2px solid #4e8e80;outline-offset:1px}button[aria-pressed=true],#save{color:white;background:#194a40;border-color:#194a40}
+#bones button{border-left:4px solid var(--tone);text-align:left}input{width:100%;accent-color:#194a40}.range{display:flex;justify-content:space-between;font-size:13px}#save{justify-self:start;padding:8px 12px}
+@media(max-width:720px){main{padding:12px}.layout{grid-template-columns:1fr;gap:16px}.scene{height:60svh;min-height:360px}h1{margin:18px 0}.tools{gap:12px}}
+</style>
+</head>
+<body>
+<main><header><b>CueLab</b><a href="/body/">Movement check</a></header>
+<h1>Movement anatomy</h1>
+<div class="layout"><div class="scene"><div id="stage"></div><output class="scenefoot" id="readout" aria-live="polite">Loading skeleton…</output></div>
+<section class="tools" aria-label="Skeleton controls">
+<fieldset><legend>Movement</legend><div class="buttons" id="modes"></div></fieldset>
+<fieldset><legend>Highlighted bones</legend><div class="buttons" id="bones"></div></fieldset>
+<fieldset><legend>View</legend><div class="buttons" id="views"></div></fieldset>
+<fieldset><legend>Angle scale</legend><div class="buttons" id="scales"></div></fieldset>
+<div><label for="morph">Compare posture</label><input type="range" id="morph" min="0" max="100" value="0">
+<div class="range"><span>Measured</span><output id="percent" for="morph">0%</output><span>Corrected</span></div></div>
+<button id="save" disabled>Download snapshot</button>
+</section></div></main>
+<script type="module">
+import { boneName, LEVELS, MODES } from "./contract.js";
+import { correctedPose, poseFromMetrics } from "./skeleton-pose.js";
+import { mountSkeleton } from "./skeleton3d.js";
+
+const samples={
+  badminton:[["patella_R","tibia_R","femur_R"],{hip_flex_R:54,knee_flex_R:68,knee_valgus_R:14}, "knee_valgus_R",8],
+  tennis:[["L4","L5","sacrum","humerus_R"],{trunk_ext:32,shoulder_elev_R:125,elbow_flex_R:40},"trunk_ext",16],
+  basketball:[["patella_L","tibia_L"],{hip_flex_L:18,knee_flex_L:15,knee_valgus_L:12},"knee_valgus_L",6],
+  running:[["tibia_L","tibia_R"],{hip_flex_R:35,knee_flex_L:62,knee_flex_R:12},"knee_flex_R",20],
+  swimming:[["humerus_R","scapula_R"],{shoulder_elev_R:138,shoulder_elev_L:165},"shoulder_elev_R",157],
+  pickleball:[["radius_R","femur_R"],{hip_flex_R:35,knee_flex_R:40,knee_valgus_R:13,elbow_flex_R:35},"knee_valgus_R",8],
+  posture:[["C5","C6","C7","skull"],{neck_fwd:32,pelvis_drop:4},"neck_fwd",15],
+};
+const $=id=>document.getElementById(id);
+function choices(id,items,select) {
+  const group=$(id);
+  for (const [key,label] of items) {
+    const btn=document.createElement("button"); btn.textContent=label; btn.dataset.key=key;
+    btn.addEventListener("click",()=>{ select(key); press(id,key); }); group.append(btn);
+  }
+}
+function press(id,key) {
+  for (const btn of $(id).children) btn.setAttribute("aria-pressed",String(btn.dataset.key===key));
+}
+try {
+  const force=new URLSearchParams(location.search).get("procedural")==="1";
+  const v=mountSkeleton($("stage"),force?{model:null}:{});
+  const info=await v.ready;
+  let view="front";
+  function mode(key) {
+    const [ids,metrics,metric,threshold]=samples[key], p=poseFromMetrics(metrics);
+    v.setPoses({now:p,fixed:correctedPose(p,[{metric,value:metrics[metric],threshold}])});
+    $("morph").value=0; $("percent").textContent="0%";
+    v.setView(view);
+    const highlights=ids.map((bone,i)=>({bone,level:i===0?"check":"watch",label:boneName(bone)}));
+    v.setHighlights(highlights); $("bones").replaceChildren();
+    for (const h of highlights) {
+      const btn=document.createElement("button"); btn.textContent=h.label; btn.style.setProperty("--tone",LEVELS[h.level]);
+      btn.onclick=()=>{v.focus(h.bone); $("readout").textContent=h.label;}; $("bones").append(btn);
+    }
+    $("readout").textContent=info.source==="procedural"?"Procedural skeleton · Select a bone":"Select a bone";
+  }
+  choices("modes",Object.keys(samples).map(k=>[k,MODES[k].label]),mode);
+  choices("views",["front","back","left","right"].map(k=>[k,k[0].toUpperCase()+k.slice(1)]),key=>{view=key;v.setView(key);});
+  choices("scales",[["1","Real"],["2","×2"],["3","×3"]],key=>v.setScale(Number(key)));
+  mode("badminton"); press("modes","badminton"); press("views","front"); press("scales","1");
+  v.onBoneClick(id=>{$("readout").textContent=boneName(id);v.focus(id);});
+  $("morph").oninput=()=>{v.setMorph(Number($("morph").value)/100);$("percent").textContent=$("morph").value+"%";};
+  $("save").disabled=false;
+  $("save").onclick=async()=>{
+    const blob=await v.snapshot({view}), url=URL.createObjectURL(blob), link=document.createElement("a");
+    link.href=url;link.download="cuelab-skeleton.png";link.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
+  };
+  addEventListener("pagehide",e=>{if (!e.persisted) v.dispose();},{once:true});
+} catch (error) {
+  $("readout").textContent="The 3D viewer could not start. Check WebGL and the three.js connection.";
+  console.error(error);
+}
+</script></body></html>
