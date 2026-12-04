@@ -32,3 +32,9 @@ def test_single_person_shape_and_empty_detection():
 def test_malformed_model_output_rejected(points, scores):
     with pytest.raises(ValueError):
         select_person(points, scores)
+
+
+def test_simcc_peak_scores_are_bounded_for_contract():
+    # Real checkpoint returned 0.70..1.51, not calibrated probabilities.
+    k, scores = select_person(np.ones((37, 2)), np.linspace(-.1, 1.51, 37))
+    assert scores.min() == 0 and scores.max() == 1

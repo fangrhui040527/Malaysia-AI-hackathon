@@ -1,0 +1,76 @@
+import numpy as np
+import pytest
+
+from spine_service.contract import SpinalStatus
+from spine_service.pipeline import Pipeline
+from spine_service.status import DEFAULT_THRESHOLDS, load_thresholds
+from tests.helpers import make_raw, straight_spine, upright_body
+
+IMG = np.zeros((480, 640, 3), dtype=np.uint8)
+TH = load_thresholds(DEFAULT_THRESHOLDS)
+
+
+def regions(s: SpinalStatus):
+    return {r.id: r for r in s.regions}
+
+
+def test_upright_side_stance():
+    p = Pipeline(lambda img: make_raw(upright_body(), straight_spine()), TH)
+    s = p.process(IMG, "s1", "side_stance", 123)
+    SpinalStatus.model_validate_json(s.model_dump_json())
+    r = regions(s)
+    assert s.quality.ok and s.step == "side_stance" and s.timestamp_ms == 123
+    assert r["neck"].status == "normal" and "forward_deg" in r["neck"].angles
+    assert r["shoulders"].status == "unknown" and r["shoulders"].confidence == 0.0
+    assert "L5" in s.bones and "C1" in s.bones
+
+
+def test_no_person_all_unknown():
+    s = Pipeline(lambda img: None, TH).process(IMG, "s1", "side_stance", 1)
+    assert not s.quality.ok and s.quality.issues == ["no_person"]
+    assert all(r.status == "unknown" and r.angles == {} for r in s.regions)
+    assert s.bones == {}
+
+
+def test_low_quality_all_unknown():
+    p = Pipeline(lambda img: make_raw(upright_body(), straight_spine(), score=0.2), TH)
+    s = p.process(IMG, "s1", "front_stance", 1)
+    assert not s.quality.ok
+    assert all(r.status == "unknown" for r in s.regions)
+
+
+def test_front_shoulder_tilt_flags():
+    body = {**upright_body(), "shoulder_r": (120.0, 110.0)}  # ~14 deg
+    p = Pipeline(lambda img: make_raw(body, straight_spine()), TH)
+    s = p.process(IMG, "s1", "front_stance", 1)
+    assert regions(s)["shoulders"].status == "check"
+    assert "shoulder_girdle" in s.bones
+
+
+@pytest.mark.parametrize("kind", ["nan", "collapsed", "bad_shape"])
+def test_unusable_model_geometry_returns_unknown(kind):
+    k, s = make_raw(upright_body(), straight_spine())
+    if kind == "nan": k[:] = np.nan
+    if kind == "collapsed": k[:] = 100
+    if kind == "bad_shape": k = k[:-1]
+    result = Pipeline(lambda _: (k, s), TH).process(IMG, "s", "side_stance", 0)
+    assert not result.quality.ok and result.bones == {}
+    assert all(r.status == "unknown" and not r.angles for r in result.regions)
+
+
+def test_tracking_loss_discards_old_smoothed_pose():
+    raw = [make_raw(upright_body(), straight_spine()), None,
+           make_raw({**upright_body(), "ear_l": (130, 70), "ear_r": (130, 70)}, straight_spine())]
+    p = Pipeline(lambda _: raw.pop(0), TH)
+    p.process(IMG, "s", "side_stance", 0)
+    p.process(IMG, "s", "side_stance", 1)
+    result = p.process(IMG, "s", "side_stance", 2)
+    assert regions(result)["neck"].angles["forward_deg"] == 45
+
+
+def test_missing_ears_do_not_produce_confident_head_angle():
+    from spine_service.keypoints import BODY_INDEX
+    k, s = make_raw(upright_body(), straight_spine())
+    s[BODY_INDEX["ear_l"]] = s[BODY_INDEX["ear_r"]] = .05
+    result = Pipeline(lambda _: (k, s), TH).process(IMG, "s", "side_stance", 0)
+    assert not result.quality.ok and all(r.status == "unknown" for r in result.regions)

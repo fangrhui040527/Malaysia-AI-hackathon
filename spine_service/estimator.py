@@ -21,7 +21,9 @@ def select_person(kpts: np.ndarray, scores: np.ndarray):
     if not np.isfinite(kpts).all() or not np.isfinite(scores).all():
         raise ValueError("nonfinite model output")
     best = int(np.argmax(scores.mean(axis=1)))
-    return kpts[best], scores[best]
+    # SimCC peaks are not probabilities (real V2 peaks can exceed one).
+    # Preserve the project's bounded quality-score contract; no probability claim.
+    return kpts[best], np.clip(scores[best], 0, 1)
 
 
 class SpinePoseRunner:

@@ -1,0 +1,8 @@
+{
+  "url": "https://huggingface.co/dfki-av/spinepose/resolve/ab98f8b467b9b9ca6e09467525d49a1b0c8fc9fa/spinepose-m_32xb256-10e_simspine-256x192.onnx",
+  "revision": "ab98f8b467b9b9ca6e09467525d49a1b0c8fc9fa",
+  "file": "spinepose-m_32xb256-10e_simspine-256x192.onnx",
+  "sha256": "4474605a4336754e2ee55e4178d531ed70bb2f1661cf69e41570cb65804bf392",
+  "bytes": 57380090,
+  "license": "CC-BY-NC-4.0"
+}
