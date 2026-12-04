@@ -6,7 +6,7 @@ import { correctedLandmarks } from "./angles.js";
 import { checkSetup, countdown, mountGuide } from "./camera.js";
 import { DRILLS, LEVELS, MODES } from "./contract.js";
 import { createRecorder, playReplay } from "./replay.js";
-import { evaluateEvent } from "./rules.js";
+import { SYMMETRY_METRICS, evaluateEvent } from "./rules.js";
 import { createSession } from "./session.js";
 import { beep, say, setMuted } from "./voice.js";
 
@@ -222,7 +222,8 @@ function runDrill({ mode, drill, index, total, ctx, ui, state, recorder }) {
     const onRep = () => {
       ui.repNum.textContent = String(session.reps.length);
       beep();
-      const sym = Object.entries(session.symmetry() ?? {}).sort((a, b) => b[1].diffPct - a[1].diffPct)[0];
+      const sym = Object.entries(session.symmetry() ?? {})
+        .filter(([base]) => (SYMMETRY_METRICS[drill] ?? []).includes(base)).sort((a, b) => b[1].diffPct - a[1].diffPct)[0];
       if (sym) {
         const [, s] = sym;
         const w = Math.min(50, s.diffPct / 2);

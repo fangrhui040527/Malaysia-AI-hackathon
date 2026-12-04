@@ -14,7 +14,7 @@ function flagsFor(mode, age = 30) {
   const ctx = { mode, age, simple: false, tables };
   const s = demoSession(mode);
   const rule = s.blocks.flatMap((b) => evaluateSession(b.reps, ctx));
-  const extra = s.blocks.flatMap((b) => [...symmetryFlags(b.symmetry, ctx), fatigueFlag(b.fatigue, b.drill, ctx)]);
+  const extra = s.blocks.flatMap((b) => [...symmetryFlags(b.symmetry, ctx, b.drill), fatigueFlag(b.fatigue, b.drill, ctx)]);
   return mergeFlags(rule, extra);
 }
 
@@ -66,4 +66,7 @@ test("symmetry flags on low-confidence metrics stay at watch", () => {
   assert.equal(f.confidence, "low");
   assert.match(f.title, /ankle roll/);
   assert.equal(symmetryFlags({ knee_valgus: { L: 5, R: 8, diffPct: 37, level: "check" } }, ctx).length, 0, "3° gap is noise");
+  const elbow = { elbow_flex: { L: 10, R: 30, diffPct: 66, level: "check" } };
+  assert.equal(symmetryFlags(elbow, ctx, "hold_front").length, 0, "elbows don't matter in a posture hold");
+  assert.equal(symmetryFlags(elbow, ctx, "overhead_reach").length, 1);
 });

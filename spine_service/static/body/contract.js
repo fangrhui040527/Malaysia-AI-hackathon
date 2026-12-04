@@ -119,7 +119,8 @@ export const MODES = {
 
 /**
  * One frame pushed into the session engine.
- * @typedef {{ t: number, lm: {x:number,y:number,z:number,visibility:number}[], world: ({x:number,y:number,z:number}[]|null) }} Frame
+ * @typedef {{ t: number, lm: {x:number,y:number,z:number,visibility:number}[], world: ({x:number,y:number,z:number}[]|null), aspect?: number }} Frame
+ *   aspect = video width / height (optional; the session engine also takes it in createSession, default 4/3).
  *   lm = MediaPipe Pose 33 landmarks, normalised 0..1, RAW (unmirrored) camera image. world = metres, hip-centred.
  *
  * One completed repetition.

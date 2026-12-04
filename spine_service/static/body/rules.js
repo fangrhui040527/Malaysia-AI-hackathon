@@ -19,6 +19,17 @@ export const METRIC_BONES = {
 export const METRIC_BONES_MID = { trunk_ext: ["L4", "L5", "sacrum"], trunk_lat: ["L4", "L5", "T12"], cadence: [] };
 // For these metrics the larger value is the worse side; for the rest (bend, reach) the smaller one is.
 const WORSE_HIGH = new Set(["knee_valgus", "ankle_roll", "overstride"]);
+// Joints whose left/right balance each drill actually tests. Others (an elbow during a posture hold) are noise.
+export const SYMMETRY_METRICS = {
+  lunge: ["knee_valgus", "knee_flex", "hip_flex", "ankle_roll"],
+  jump_land: ["knee_valgus", "knee_flex"],
+  serve: [],
+  gait: ["knee_flex", "overstride"],
+  overhead_reach: ["shoulder_elev", "elbow_flex"],
+  balance: [],
+  hold_side: [],
+  hold_front: ["knee_valgus"],
+};
 // A left/right gap smaller than this is within webcam error (about ±8°), whatever the percentage.
 const MIN_GAP = { overstride: 0.05, wrist_height: 0.05 };
 const MIN_GAP_DEG = 6;
@@ -170,10 +181,12 @@ export function evaluateSession(reps, ctx) {
   return sortFlags(flags);
 }
 
-/** Turns the engine's symmetry() result into flags. */
-export function symmetryFlags(sym, ctx) {
+/** Turns the engine's symmetry() result into flags. With a drill, only the joints that drill tests count. */
+export function symmetryFlags(sym, ctx, drill = null) {
   const out = [];
+  const allowed = drill ? new Set(SYMMETRY_METRICS[drill] ?? []) : null;
   for (const [base, s] of Object.entries(sym ?? {})) {
+    if (allowed && !allowed.has(base)) continue;
     if (!s || s.level === "ok" || !LEVEL_RANK[s.level]) continue;
     if (Number.isFinite(s.L) && Number.isFinite(s.R) && Math.abs(s.L - s.R) < (MIN_GAP[base] ?? MIN_GAP_DEG)) continue;
     const side = WORSE_HIGH.has(base) === (s.L > s.R) ? "L" : "R";

@@ -2,7 +2,8 @@
 // Rule flags come from rules.js on this device. Only flags and answers go to /coach; no video, no landmarks.
 import { MODES, PAIN_REGIONS, boneName } from "./contract.js";
 import {
-  allowedExercises, boneHighlights, evaluateSession, fatigueFlag, loadTables, mergeFlags, readMetric, symmetryFlags,
+  SYMMETRY_METRICS, allowedExercises, boneHighlights, evaluateSession, fatigueFlag, loadTables, mergeFlags, readMetric,
+  symmetryFlags,
 } from "./rules.js";
 import { mountPainMap } from "./painmap.js";
 import { mountBones2D } from "./bones2d.js";
@@ -149,7 +150,7 @@ function liveUI() {
 function computeFlags() {
   const c = ctx();
   const rule = S.session.blocks.flatMap((b) => evaluateSession(b.reps, c));
-  const extra = S.session.blocks.flatMap((b) => [...symmetryFlags(b.symmetry, c), fatigueFlag(b.fatigue, b.drill, c)]);
+  const extra = S.session.blocks.flatMap((b) => [...symmetryFlags(b.symmetry, c, b.drill), fatigueFlag(b.fatigue, b.drill, c)]);
   S.flags = mergeFlags(rule, extra);
 }
 
@@ -185,7 +186,8 @@ function renderHead() {
 
 function symmetryScore() {
   // A gap inside webcam error (under 6°, or 0.05 for ratios) counts as even, as in the symmetry flags.
-  const gaps = S.session.blocks.flatMap((b) => Object.entries(b.symmetry ?? {}).map(([base, s]) => {
+  const gaps = S.session.blocks.flatMap((b) => Object.entries(b.symmetry ?? {})
+    .filter(([base]) => (SYMMETRY_METRICS[b.drill] ?? []).includes(base)).map(([base, s]) => {
     const minGap = ["overstride", "wrist_height"].includes(base) ? 0.05 : 6;
     return Math.abs((s.L ?? 0) - (s.R ?? 0)) < minGap ? 0 : Math.min(100, s.diffPct ?? 0);
   }));
