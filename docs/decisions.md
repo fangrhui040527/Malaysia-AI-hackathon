@@ -15,4 +15,4 @@ These supplement the supplied PDF's ADRs. They are local handoff notes; the team
 | Public-photo replay and synthetic fixtures are separate | User explicitly deferred webcam testing | Human calibration, repeatability and six real pose recordings remain pending |
 | Local `/debug` harness | User requested human-style function/feature testing | Diagnostic test page, not Manning's production MediaPipe/three.js UI |
 
-No person image is sent to external services by this service. Snapshot/Hi3D work remains outside this implementation.
+No person image is sent to external services by this service. Hi3D is used only to make a generic reference spine model from text-described images; the person's scan only tints and poses that model in the browser.

@@ -64,6 +64,13 @@ Two phone clips of one adult (576×1024 portrait, laptop-height view; kept local
 - Still open: lower-back lateral reads higher from behind (median 7.5°) than from the front (1.9°) for the same standing person. Needs calibration with real people.
 - Not verified: a live webcam session, spoken cues, other body types and camera heights.
 
+## 3D spine viewer and Hi3D, 2026-12-04, Claude
+
+- Hi3D MCP: service connected through OAuth (user signed in on Hi3D), listed tools, ran quote-then-create with the user's approval at each step (8 + 45 + 20 points): spine images, image-to-3D, split into parts. No person image was sent; prompts described a generic adult spine.
+- Viewer in the in-app browser, `spine.html` and the `/scan/` results screen: `models/spine-parts.glb` loaded, all 55 parts rendered in one bone colour. With a display-only test summary (neck "check", lower back "watch") 22 parts were tinted, the caption changed, and **Pose from my scan** toggled. With the clip 2 summary nothing was tinted (all typical) and posing was visibly subtle (small angles).
+- 12 Python tests cover the Hi3D client and routes against a fake MCP server; 4 JS tests cover region bands, levels and the rotation mapping.
+- Not verified: rig axes against the measured angles on a real person, a full scan ending on the results viewer with the webcam, devices without WebGL.
+
 ## Pending human/team acceptance
 
 User explicitly chose public samples now and webcam testing later. Still required:
@@ -74,6 +81,6 @@ User explicitly chose public samples now and webcam testing later. Still require
 - Repeated teammate scans and threshold review; current thresholds remain uncalibrated.
 - Ground-truth held-out keypoint accuracy and any model comparison.
 - Production MediaPipe/three.js integration, render FPS and rig-axis verification.
-- Hi3D snapshot integration and complete team demo rehearsal.
+- Team demo rehearsal; rig-axis check of the 3D spine pose against real scans.
 
 Use `scripts.record_stream`, `scripts.calibrate --compare`, and the integration notes for these checks. No synthetic/public-photo results are used to claim human repeatability.

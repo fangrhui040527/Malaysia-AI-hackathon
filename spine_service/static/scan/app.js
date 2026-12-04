@@ -379,15 +379,15 @@ function showResults(summary, error) {
 let spineViewer = null;
 async function showSpine(summary) {
   spineViewer?.dispose();
+  $("poseToggle").hidden = true;
   const note = $("spine3dNote");
   note.textContent = "Loading 3D spine…";
   try {
-    const { mountSpine } = await import("./spine3d.js");
+    const { mountSpine, spineCaption, wirePoseToggle } = await import("./spine3d.js");
     spineViewer = mountSpine($("spine3d"), summary);
     const info = await spineViewer.ready;
-    note.textContent = info.tinted
-      ? "Drag to turn. Highlighted parts are regions to keep an eye on or check."
-      : "Drag to turn. Reference model of the spine; your measurements are in the cards.";
+    note.textContent = spineCaption(info);
+    wirePoseToggle($("poseToggle"), spineViewer, info);
   } catch (err) {
     note.textContent = `3D spine unavailable: ${err.message}`;
   }

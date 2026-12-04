@@ -26,6 +26,7 @@
       <figure class="spine3d">
         <div class="spine3d-view" id="spine3d" role="img" aria-label="3D model of the spine. Drag to turn it."></div>
         <figcaption id="spine3dNote">Loading 3D spine…</figcaption>
+        <button class="ghost" id="poseToggle" aria-pressed="false" hidden>Pose from my scan</button>
       </figure>
       <div class="regions" id="regionCards"></div>
     </div>
@@ -33,7 +34,7 @@
   </div>
 </main>
 <script type="module">
-  import { mountSpine } from "./spine3d.js";
+  import { mountSpine, spineCaption, wirePoseToggle } from "./spine3d.js";
   import { REGION_NAMES, statusCopy } from "./protocol.js";
 
   // Summary source: ?summary=<url of a SpinalStatus JSON>, else the last scan on this computer.
@@ -62,8 +63,8 @@
   const viewer = mountSpine(document.getElementById("spine3d"), summary);
   window.cuelabSpine = viewer;
   viewer.ready.then((info) => {
-    note.textContent = info.tinted ? "Drag to turn. Highlighted parts are regions to keep an eye on or check."
-      : "Drag to turn. Reference model of the spine; your measurements are in the cards.";
+    note.textContent = spineCaption(info);
+    wirePoseToggle(document.getElementById("poseToggle"), viewer, info);
   }).catch((err) => { note.textContent = `3D spine unavailable: ${err.message}`; });
 </script>
 </body>

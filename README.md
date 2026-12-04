@@ -21,6 +21,14 @@ Open [the guided scan](http://127.0.0.1:8001/scan/), check the setup card, and c
 
 The service binds only to `127.0.0.1:8001`. Use `--device cpu` for explicit CPU operation. CUDA failures are not silently accepted as CPU operation.
 
+## 3D spine and Hi3D
+
+The results screen and [the 3D spine page](http://127.0.0.1:8001/scan/spine.html) show a three.js spine model (three 0.170 from the jsDelivr CDN). Regions marked "keep an eye on" or "check" are tinted; **Pose from my scan** applies the scan's bone rotations to the model. `spine.html` reads `?summary=<SpinalStatus JSON URL>` or the last scan saved in this browser.
+
+- Model files are git-ignored. Put them in `spine_service/static/scan/models/`; the first that exists wins: `spine-parts.glb` (Hi3D split, 55 parts, meshopt-compressed), `spine-hi3d-preview.glb`, `spine-hi3d.glb`. Download them from the Hi3D task outputs (`get_task_outputs`) or the model page. Without any model the cards still show and the viewer says the model is missing.
+- The split parts are not one per vertebra (some merged, discs separate, pelvis in pieces), so parts are mapped to regions and levels by height bands (`spinemap.js`). Posing is illustrative.
+- Hi3D connection: the setup card has **Connect Hi3D**. The service is an MCP client of `https://agent.hi3d.ai/mcp` (OAuth with PKCE; the user signs in on Hi3D). Tokens stay in `.hi3d/session.json` (git-ignored) and are never sent to the page. Routes: `GET /hi3d/status`, `GET /hi3d/connect`, `GET /hi3d/callback`, `GET /hi3d/tools`, `POST /hi3d/call`, `POST /hi3d/disconnect` (the POST routes accept only the page's own origin). Hi3D generation costs points: quote first, then create with `confirmed: true` only after the user approves the amount.
+
 ## Reproduce setup
 
 ```powershell
@@ -38,7 +46,7 @@ SpinePose weights are [CC-BY-NC-4.0](https://huggingface.co/dfki-av/spinepose); 
 
 ```powershell
 uv run pytest -q
-node --test tests/js/protocol.test.mjs
+node --test tests/js/protocol.test.mjs tests/js/spinemap.test.mjs
 uv run python -m scripts.validate_stream 'fixtures/synthetic/*.jsonl'
 uv run python -m scripts.real_model_check
 uv run python -m scripts.bench artifacts/public-samples/000000000785.jpg
@@ -71,4 +79,4 @@ Thresholds remain **uncalibrated demo values** in `config/thresholds.json`. Cali
 - [Progress and plan deviations](docs/progress.md)
 - [Architecture decisions](docs/decisions.md)
 
-The guided `/scan` page is a working reference for the protocol flow; the production three.js UI (posed 3D skeleton), Hi3D snapshot backend, fine-tuning, and gait model are separate workstreams explicitly excluded by the supplied implementation plan. No team messages were sent and nothing was deployed externally.
+The guided `/scan` page is a working reference for the protocol flow; the 3D spine viewer and Hi3D connection are a working reference too; the production team UI, fine-tuning, and gait model remain separate workstreams. No team messages were sent and nothing was deployed externally.

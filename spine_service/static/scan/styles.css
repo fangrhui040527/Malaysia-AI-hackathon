@@ -101,6 +101,8 @@ kbd { font: 600 13px ui-monospace, monospace; border: 1px solid #4b5d7a; border-
 .spine3d-view { height: min(62vh, 560px); border-radius: 16px; background: radial-gradient(circle at 50% 35%, #1b2a42, #0d1626 70%); border: 1px solid var(--line); overflow: hidden; cursor: grab; touch-action: none; }
 .spine3d-view canvas { display: block; width: 100%; height: 100%; }
 .spine3d figcaption { color: var(--muted); font-size: 14px; line-height: 1.45; }
+.spine3d button { justify-self: start; font-size: 16px; padding: 8px 14px; }
+.spine3d button[hidden] { display: none; }
 @media (max-width: 900px) { .result-body { grid-template-columns: 1fr; } }
 
 @media (max-width: 900px) {
