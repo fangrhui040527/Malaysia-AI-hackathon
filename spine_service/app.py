@@ -4,6 +4,7 @@ import base64
 import binascii
 from io import BytesIO
 import logging
+from pathlib import Path
 from typing import Annotated, Literal
 
 import cv2
@@ -11,6 +12,7 @@ import numpy as np
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
@@ -52,6 +54,21 @@ def decode_jpeg(b64: str) -> np.ndarray:
 def create_app(pipeline: Pipeline) -> FastAPI:
     app = FastAPI(title="CueLab spine inference", version="1.0")
     app.add_middleware(CORSMiddleware, allow_origins=UI_ORIGINS, allow_methods=["GET", "POST"], allow_headers=["content-type"])
+
+    @app.get("/debug", include_in_schema=False)
+    def debug_page():
+        return FileResponse(Path(__file__).parent / "static/debug.html")
+
+    @app.get("/debug/sample", include_in_schema=False)
+    def public_sample():
+        path = Path(__file__).resolve().parents[1] / "artifacts/public-samples/000000000785.jpg"
+        if not path.is_file():
+            raise HTTPException(status_code=404, detail="Run python -m scripts.setup_samples first")
+        return FileResponse(path, media_type="image/jpeg")
+
+    @app.get("/schema")
+    def schema():
+        return SpinalStatus.model_json_schema()
 
     @app.get("/health")
     def health():

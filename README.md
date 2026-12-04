@@ -1,0 +1,65 @@
+# CueLab spine inference service
+
+Local GPU inference, six-step posture proxies, quality gates, illustrative bone rotations, WebSocket transport, and scan summaries. Implements the supplied [inference-service plan](../docs/superpowers/plans/2026-12-04-spine-inference-service.md) and [design](../docs/design/cuelab-spine-design.pdf).
+
+## Run in this workspace
+
+```powershell
+cd 'C:\Users\USER\Desktop\Malaysia AI Hackathon\cuelab-spine'
+.venv/Scripts/python.exe -m spine_service.app
+```
+
+Open [the interactive test bench](http://127.0.0.1:8001/debug), click **Load public sample**, **Connect**, then **Run six-step replay**. The test bench does not activate the camera. It exercises real inference on image replay; it does not verify whether the image matches each selected pose.
+
+The service binds only to `127.0.0.1:8001`. Use `--device cpu` for explicit CPU operation. CUDA failures are not silently accepted as CPU operation.
+
+## Reproduce setup
+
+```powershell
+uv sync --python 3.11 --locked
+uv run python -m scripts.setup_model
+uv run python -m scripts.setup_samples
+uv run python -m spine_service.app
+```
+
+Only setup downloads dependencies, a pinned model checkpoint, and optional public samples. Inference has no network calls. The model is kept in `models/`, and its source revision/hash in `config/model.json`. The local Python runtime used during development is in `../.tools/python/`; the project environment is `.venv/`.
+
+SpinePose weights are [CC-BY-NC-4.0](https://huggingface.co/dfki-av/spinepose); this implementation is for the hackathon/research demo. The pinned library is [SpinePose 2.1.0](https://pypi.org/project/spinepose/2.1.0/).
+
+## Verify
+
+```powershell
+uv run pytest -q
+uv run python -m scripts.validate_stream 'fixtures/synthetic/*.jsonl'
+uv run python -m scripts.real_model_check
+uv run python -m scripts.bench artifacts/public-samples/000000000785.jpg
+# With the server running:
+uv run python -m scripts.simulate_client artifacts/public-samples/000000000785.jpg
+```
+
+On this Windows Codex sandbox, Python's asyncio socketpair hangs unless transport tests run with approved loopback access. An ordinary local terminal is unaffected. Test output is recorded in [the testing report](docs/testing.md), with raw JSON reports in `artifacts/`.
+
+## Live recording later
+
+Inputs must contain **one person crop**, with the requested pose, sufficient light, and the relevant landmarks visible. The production browser is responsible for person detection, framing, orientation and gesture checks. The adapter deliberately skips a redundant detector. A raw multi-person camera scene is not a supported input.
+
+```powershell
+uv run python -m scripts.live_debug side_stance
+uv run python -m scripts.record_stream side_stance 100 fixtures/adult-side-run1.jsonl --session adult-run1 --source 0
+uv run python -m scripts.record_stream side_stance 100 fixtures/adult-side-run2.jsonl --session adult-run2 --source 0
+uv run python -m scripts.calibrate fixtures/adult-side-run1.jsonl --compare fixtures/adult-side-run2.jsonl
+```
+
+The recorder writes status JSON only; camera pixels are not saved. A recording refuses to overwrite an existing file. `--source` also accepts an image or video path. Stand alone with the body filling the frame for the simple camera tools; use person crops for production integration.
+
+Thresholds remain **uncalibrated demo values** in `config/thresholds.json`. Calibration tooling reports descriptive variability and does not automatically change thresholds. Human repeatability scans and threshold review are still required. Confidence is a clipped SimCC peak score, not a calibrated probability. These 2D proxies and resampled bone rotations do not establish anatomical or clinical accuracy.
+
+## Integration and remaining work
+
+- [Transport, schema, regions and rig conventions](docs/contract-notes.md)
+- [Testing evidence and limitations](docs/testing.md)
+- [Superpowers selection and execution decisions](docs/skill-routing.md)
+- [Progress and plan deviations](docs/progress.md)
+- [Architecture decisions](docs/decisions.md)
+
+The production MediaPipe/three.js UI, Hi3D snapshot backend, fine-tuning, and gait model are separate workstreams explicitly excluded by the supplied implementation plan. No team messages were sent and nothing was deployed externally.
