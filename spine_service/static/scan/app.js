@@ -40,6 +40,8 @@ const S = {
   force: false, session: "", frames: [], skipped: new Set(), muted: false,
   hint: { text: "", at: 0 }, serverIssue: null, uiKey: "",
 };
+// Read-only handle for monitoring a test run from devtools/automation (phase, step, rep, frames).
+window.cuelabScan = S;
 
 // ---------- setup ----------
 function loadLine(id, text, cls = "") {

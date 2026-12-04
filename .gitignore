@@ -9,3 +9,4 @@ debug_*.png
 fixtures/*.jpg
 
 spine_service/static/scan/vendor/
+spine_service/static/scan/local/
