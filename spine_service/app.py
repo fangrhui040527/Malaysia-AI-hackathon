@@ -4,18 +4,19 @@ import base64
 import binascii
 from io import BytesIO
 import logging
-from typing import Literal
+from typing import Annotated, Literal
 
 import cv2
 import numpy as np
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image, UnidentifiedImageError
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
-from spine_service.contract import SessionId
+from spine_service.contract import SessionId, SpinalStatus
 from spine_service.pipeline import Pipeline
+from spine_service.summary import summarize
 
 UI_ORIGINS = [f"http://{host}:{port}" for host in ("localhost", "127.0.0.1") for port in (5173, 3000, 8001)]
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
@@ -56,6 +57,19 @@ def create_app(pipeline: Pipeline) -> FastAPI:
     def health():
         return {"ok": True, "model": pipeline.model_info.model_dump(),
                 "providers": getattr(pipeline.estimator, "providers", []), "thresholds_calibrated": False}
+
+    @app.post("/summary", response_model=SpinalStatus)
+    async def summary(request: Request):
+        body = bytearray()
+        async for chunk in request.stream():
+            if len(body) + len(chunk) > 8 * 1024 * 1024:
+                raise HTTPException(status_code=413, detail="scan body too large")
+            body.extend(chunk)
+        try:
+            frames = TypeAdapter(Annotated[list[SpinalStatus], Field(min_length=1, max_length=3600)]).validate_json(body)
+            return await run_in_threadpool(summarize, frames, pipeline.thresholds)
+        except ValueError:
+            raise HTTPException(status_code=422, detail="invalid scan: use compatible measurement frames with usable metrics")
 
     @app.websocket("/ws/infer")
     async def infer(ws: WebSocket):

@@ -1,0 +1,94 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from spine_service.app import create_app
+from spine_service.contract import REGION_IDS, ModelInfo, Quality, Region, SpinalStatus
+from spine_service.pipeline import Pipeline
+from spine_service.summary import summarize
+
+# Fixed rules so this test survives Task 12 recalibration.
+TH = {
+    "neck.forward_deg": {"normal": [0, 15], "watch": [15, 25]},
+    "shoulders.height_diff_deg": {"normal": [0, 2], "watch": [2, 4]},
+}
+
+
+def frame(step, angles_by_region, ok=True, bones=None, ts=1):
+    regions = [
+        Region(id=r, angles=angles_by_region.get(r, {}), status="normal" if r in angles_by_region else "unknown",
+               confidence=0.8 if r in angles_by_region else 0.0)
+        for r in REGION_IDS
+    ]
+    return SpinalStatus(session_id="s", step=step, timestamp_ms=ts,
+                        quality=Quality(ok=ok, confidence=0.8 if ok else 0.1, issues=[] if ok else ["x"]),
+                        model=ModelInfo(name="m", version="v"), regions=regions, bones=bones or {})
+
+
+def test_median_and_reclassify():
+    frames = [
+        frame("side_stance", {"neck": {"forward_deg": 10.0}}, bones={"L5": (2.0, 0, 0)}),
+        frame("side_stance", {"neck": {"forward_deg": 30.0}}, bones={"L5": (4.0, 0, 0)}),
+        frame("front_stance", {"shoulders": {"height_diff_deg": 3.0}}, bones={"L5": (0, 0, 6.0)}),
+        frame("side_stance", {"neck": {"forward_deg": 99.0}}, ok=False),
+    ]
+    s = summarize(frames, TH)
+    r = {x.id: x for x in s.regions}
+    assert s.step == "summary"
+    assert r["neck"].angles["forward_deg"] == pytest.approx(20.0)
+    assert r["neck"].status == "watch"
+    assert r["shoulders"].status == "watch"
+    assert r["pelvis"].status == "unknown"
+    assert s.bones["L5"] == pytest.approx((3.0, 0.0, 6.0))
+
+
+def test_no_usable_frames():
+    with pytest.raises(ValueError):
+        summarize([frame("side_stance", {}, ok=False)], TH)
+
+
+def test_summary_endpoint():
+    app = create_app(Pipeline(lambda img: None, TH))
+    c = TestClient(app)
+    body = [frame("side_stance", {"neck": {"forward_deg": 5.0}}).model_dump(mode="json")]
+    r = c.post("/summary", json=body)
+    assert r.status_code == 200 and r.json()["step"] == "summary"
+    bad = [frame("side_stance", {}, ok=False).model_dump(mode="json")]
+    assert c.post("/summary", json=bad).status_code == 422
+
+
+@pytest.mark.parametrize("change", ["session", "model", "summary"])
+def test_incompatible_scan_frames_rejected(change):
+    a = frame("side_stance", {"neck": {"forward_deg": 5}})
+    b = a.model_copy(deep=True)
+    if change == "session": b.session_id = "someone-else"
+    if change == "model": b.model.version = "different"
+    if change == "summary": b.step = "summary"
+    with pytest.raises(ValueError): summarize([a, b], TH)
+
+
+def test_unknown_measurements_do_not_pollute_median():
+    a = frame("side_stance", {"neck": {"forward_deg": 10}})
+    b = frame("side_stance", {"neck": {"forward_deg": 99}})
+    b.regions[0].status = "unknown"
+    assert summarize([a, b], TH).regions[0].angles["forward_deg"] == 10
+
+
+def test_summary_timestamp_is_latest_valid_frame_not_list_order():
+    a = frame("side_stance", {"neck": {"forward_deg": 10}}, ts=100)
+    b = frame("side_stance", {"neck": {"forward_deg": 20}}, ts=1)
+    assert summarize([a, b], TH).timestamp_ms == 100
+
+
+def test_quality_ok_without_any_measurement_is_not_success():
+    with pytest.raises(ValueError): summarize([frame("side_stance", {})], TH)
+
+
+def test_unexpected_metrics_return_validation_error_not_server_error():
+    c = TestClient(create_app(Pipeline(lambda _: None, TH)))
+    body = [frame("side_stance", {"neck": {"invented_metric": 5}}).model_dump(mode="json")]
+    assert c.post("/summary", json=body).status_code == 422
+
+
+def test_partial_scan_marked_in_quality_issues():
+    result = summarize([frame("side_stance", {"neck": {"forward_deg": 5}})], TH)
+    assert "incomplete_scan" in result.quality.issues
