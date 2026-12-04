@@ -1,0 +1,599 @@
+// CueLab body check: start screen -> live session (capture.js) or demo (demo.js) -> results.
+// Rule flags come from rules.js on this device. Only flags and answers go to /coach; no video, no landmarks.
+import { MODES, PAIN_REGIONS, boneName } from "./contract.js";
+import {
+  allowedExercises, boneHighlights, evaluateSession, fatigueFlag, loadTables, mergeFlags, readMetric, symmetryFlags,
+} from "./rules.js";
+import { mountPainMap } from "./painmap.js";
+import { mountBones2D } from "./bones2d.js";
+import { demoSession } from "./demo.js";
+import { makeShareCard, saveHistory, summarize } from "./share.js";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const MODE_INFO = {
+  badminton: { what: "Lunges: knee and ankle control", bones: "Knees, ankles" },
+  tennis: { what: "Shadow serves: back arch and shoulder", bones: "Lower back, shoulder" },
+  basketball: { what: "Jump and land", bones: "Knees, shins" },
+  running: { what: "Jog on the spot: stride and step rate", bones: "Shins, knees" },
+  swimming: { what: "Overhead reach, left against right", bones: "Shoulders" },
+  pickleball: { what: "Lunges and one-leg balance", bones: "Knees, hips" },
+  posture: { what: "Standing posture, side and front", bones: "Neck, shoulders, hips" },
+  kids: { what: "Standing posture for ages 6 to 17, with a parent", bones: "Neck, shoulders, knees" },
+};
+const FLAG_KEYS = ["rule", "level", "side", "bones", "metric", "value", "threshold", "count", "outOf", "unit", "title", "cue",
+  "evidence", "outlook", "confidence", "band", "extrapolated", "fromRep"];
+const QUESTIONS = ["Why does this bone take the load?", "What in my sport causes this?", "How long until it improves?"];
+
+const S = {
+  tables: null, mode: null, pain: [], session: null, flags: [], coach: null, prev: null,
+  viewer: null, viewerKind: null, bone: null, replayStop: null, busy: false,
+};
+window.cuelabBody = S; // read-only handle for checking a run from devtools
+
+// ---------- start screen ----------
+let painMap = null;
+
+function age() {
+  const n = parseInt($("age").value, 10);
+  return Number.isFinite(n) && n >= 3 && n <= 120 ? n : null;
+}
+function hours() {
+  const n = parseFloat($("hours").value);
+  return Number.isFinite(n) && n >= 0 && n <= 60 ? n : null;
+}
+const simple = () => $("simple").checked;
+const minor = () => S.mode === "kids" || (age() !== null && age() < 18);
+const ctx = () => ({ mode: S.mode, age: age(), simple: simple(), tables: S.tables });
+
+function buildModes() {
+  const box = $("modes");
+  box.innerHTML = Object.entries(MODES).map(([id, m]) => `
+    <button class="mode" role="radio" aria-checked="false" data-mode="${id}">
+      <strong>${esc(m.label)}</strong>
+      <span class="what">${esc(MODE_INFO[id].what)}</span>
+      <span class="bones">${esc(MODE_INFO[id].bones)}</span>
+    </button>`).join("");
+  box.addEventListener("click", (e) => {
+    const b = e.target.closest(".mode");
+    if (!b) return;
+    S.mode = b.dataset.mode;
+    for (const x of box.querySelectorAll(".mode")) x.setAttribute("aria-checked", String(x === b));
+    if (S.mode === "kids") $("simple").checked = true;
+    refreshGo();
+  });
+}
+
+function buildSafety() {
+  const ex = S.tables.exercises;
+  const row = (prefix, key, label) => `<label><input type="checkbox" id="${prefix}_${key}" data-key="${key}">${esc(label)}</label>`;
+  $("redFlags").innerHTML = Object.entries(ex.red_flags).map(([k, v]) => row("rf", k, v)).join("");
+  $("conditions").innerHTML = Object.entries(ex.conditions).map(([k, v]) => row("cd", k, v)).join("");
+}
+
+function safety() {
+  const read = (box) => Object.fromEntries([...$(box).querySelectorAll("input")].map((i) => [i.dataset.key, i.checked]));
+  return { red_flags: read("redFlags"), conditions: read("conditions") };
+}
+
+function renderPainList() {
+  $("painList").textContent = S.pain.length ? `Marked: ${S.pain.map((p) => PAIN_REGIONS[p].label).join(", ")}.` : "Nothing marked.";
+}
+
+function refreshGo() {
+  const kid = minor();
+  $("consentRow").hidden = !kid;
+  let msg = "", ok = true;
+  if (!S.tables) { ok = false; msg = "Loading…"; }
+  else if (!S.mode) { ok = false; msg = "Choose what to check first."; }
+  else if (S.mode === "kids" && (age() === null || age() < 6 || age() > 17)) { ok = false; msg = "Kids posture is for ages 6 to 17. Enter the child's age."; }
+  else if (kid && !$("consent").checked) { ok = false; msg = "A parent or guardian needs to tick the box above."; }
+  else {
+    const drills = MODES[S.mode].drills.length;
+    msg = `${drills === 1 ? "One drill" : `${drills} drills`}, about ${drills} minute${drills > 1 ? "s" : ""}. Stand about 2.5 m from the laptop.`;
+  }
+  $("startLive").disabled = !ok;
+  $("startDemo").disabled = !ok;
+  note(msg, false);
+}
+
+function note(msg, bad) {
+  $("goNote").textContent = msg;
+  $("goNote").classList.toggle("bad", !!bad);
+}
+
+function show(screen) {
+  for (const id of ["start", "live", "results"]) $(id).hidden = id !== screen;
+  window.scrollTo(0, 0);
+}
+
+// ---------- session start ----------
+async function startDemo() {
+  S.session = demoSession(S.mode);
+  await showResults();
+}
+
+async function startLive() {
+  if (S.busy) return;
+  S.busy = true;
+  let capture;
+  try {
+    capture = await import("./capture.js");
+  } catch {
+    note("The live camera engine isn't installed yet. Try the demo for now.", true);
+    S.busy = false;
+    return;
+  }
+  show("live");
+  try {
+    const session = await capture.runLive({ mode: S.mode, ctx: ctx(), ui: liveUI() });
+    if (!session) { show("start"); return; } // cancelled
+    S.session = session;
+    await showResults();
+  } catch (err) {
+    show("start");
+    note(err?.message || String(err), true);
+  } finally {
+    S.busy = false;
+  }
+}
+
+function liveUI() {
+  const ids = ["video", "overlay", "guide", "count", "cue", "liveTitle", "liveMeta", "liveInstruction", "repNum", "repOf",
+    "symMeter", "symFill", "fatigueNote", "liveNext", "mute", "liveCancel"];
+  return Object.fromEntries(ids.map((id) => [id, $(id)]));
+}
+
+// ---------- results ----------
+function computeFlags() {
+  const c = ctx();
+  const rule = S.session.blocks.flatMap((b) => evaluateSession(b.reps, c));
+  const extra = S.session.blocks.flatMap((b) => [...symmetryFlags(b.symmetry, c), fatigueFlag(b.fatigue, b.drill, c)]);
+  S.flags = mergeFlags(rule, extra);
+}
+
+async function showResults() {
+  show("results");
+  computeFlags();
+  const now = summarize(S.mode, S.flags);
+  S.prev = S.session.demo ? null : saveHistory(now);
+  renderHead();
+  renderStats();
+  renderFlags();
+  renderOutlook(null);
+  $("exList").innerHTML = `<p class="muted">Asking the coach…</p>`;
+  $("refer").hidden = true;
+  await ensureViewer();
+  S.viewer.setHighlights(boneHighlights(S.flags));
+  await setupPoses();
+  renderReplay();
+  const top = S.flags.find((f) => f.bones.length);
+  selectBone(top ? top.bones[0] : null);
+  await refreshCoach();
+}
+
+function renderHead() {
+  const date = new Date().toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  const reps = S.session.blocks.reduce((n, b) => n + b.reps.length, 0);
+  const what = S.session.blocks.every((b) => b.reps.length < 3) ? "posture holds" : "reps";
+  $("resMeta").textContent = `${MODES[S.mode].label} · ${date} · ${reps} ${what} checked`;
+  $("resHeadline").textContent = S.flags.length ? S.flags[0].title : "No repeated risk patterns";
+  $("demoBadge").hidden = !S.session.demo;
+  $("simple2").checked = simple();
+}
+
+function symmetryScore() {
+  // A gap inside webcam error (under 6°, or 0.05 for ratios) counts as even, as in the symmetry flags.
+  const gaps = S.session.blocks.flatMap((b) => Object.entries(b.symmetry ?? {}).map(([base, s]) => {
+    const minGap = ["overstride", "wrist_height"].includes(base) ? 0.05 : 6;
+    return Math.abs((s.L ?? 0) - (s.R ?? 0)) < minGap ? 0 : Math.min(100, s.diffPct ?? 0);
+  }));
+  if (!gaps.length) return null;
+  return Math.max(0, Math.round(100 - gaps.reduce((a, v) => a + v, 0) / gaps.length));
+}
+
+/** Rep where the top rule flag was furthest past its limit. */
+function worstRep(flag) {
+  const rule = flag && S.tables.rules.rules.find((r) => r.id === flag.rule);
+  if (!rule) return null;
+  const block = S.session.blocks.find((b) => b.drill === rule.drill);
+  let best = null;
+  for (const rep of block?.reps ?? []) {
+    const ev = rep.events?.[rule.event];
+    if (!ev || rep.quality?.ok === false) continue;
+    const hit = readMetric(rule, ev.metrics, rep.side).find((x) => (x.side ?? null) === (flag.side ?? null));
+    if (!hit) continue;
+    const score = rule.op === ">" ? hit.value : -hit.value;
+    if (!best || score > best.score) best = { rep, value: hit.value, score, event: rule.event, unit: rule.unit ?? "" };
+  }
+  return best;
+}
+
+function fmt(v, unit = "") {
+  const n = Math.abs(v) < 2 ? Math.round(v * 100) / 100 : Math.round(v);
+  if (!unit) return String(n);
+  return /^[°%]/.test(unit) ? `${n}${unit}` : `${n} ${unit}`;
+}
+
+function renderStats() {
+  const reps = S.session.blocks.reduce((n, b) => n + b.reps.length, 0);
+  const holdsOnly = S.session.blocks.every((b) => b.reps.length < 3);
+  const sym = symmetryScore();
+  const fat = S.flags.find((f) => f.rule.startsWith("fatigue."));
+  const canFatigue = S.session.blocks.some((b) => b.reps.length >= 6);
+  const ruleFlag = S.flags.find((f) => !f.rule.startsWith("fatigue.") && !f.rule.startsWith("symmetry."));
+  const worst = worstRep(ruleFlag);
+  const side = (s) => (s === "L" ? "left" : s === "R" ? "right" : "");
+  const stat = (big, small) => `<div class="stat"><b>${esc(big)}</b><span>${esc(small)}</span></div>`;
+  $("stats").innerHTML = [
+    stat(reps, holdsOnly ? "posture holds checked" : "reps checked"),
+    sym === null ? "" : stat(`${sym}/100`, "left/right symmetry"),
+    !canFatigue ? "" : stat(fat ? (Number.isFinite(fat.fromRep) ? `From rep ${fat.fromRep}` : "Fading") : "Steady",
+      fat ? "form faded with fatigue" : "no fatigue drift"),
+    worst && !holdsOnly ? stat(`Rep ${worst.rep.index}`, `worst ${[side(worst.rep.side), "rep"].filter(Boolean).join(" ")} · ${fmt(worst.value, worst.unit)}`) : "",
+  ].join("");
+}
+
+function flagNumbers(f) {
+  if (f.rule.startsWith("fatigue.")) return `${Math.round(f.value)}% worse from the first reps to the last (flag from ${f.threshold}%)`;
+  if (f.rule.startsWith("symmetry.")) return `${Math.round(f.value)}% gap between left and right (flag from ${f.threshold}%)`;
+  return `${fmt(f.value, f.unit)} against a limit of ${fmt(f.threshold, f.unit)}`;
+}
+
+function flagNotes(f) {
+  const out = [];
+  if (f.confidence === "low") out.push("The camera estimates this angle roughly, so treat it as a hint.");
+  if (f.band) out.push(`Compared with the normal range for ages in the ${f.band} group${f.extrapolated ? " (estimated from nearby ages)" : ""}.`);
+  if (f.rule.startsWith("fatigue.") && Number.isFinite(f.fromRep)) out.push(`It started around rep ${f.fromRep}.`);
+  return out;
+}
+
+function renderFlags() {
+  const box = $("flags");
+  if (!S.flags.length) {
+    box.innerHTML = `<div class="allgood"><h3>${simple() ? "Great moving!" : "No repeated risk patterns"}</h3>
+      <p>${simple() ? "Nothing to fix today. Keep playing lots of different games." : "Nothing crossed a limit on repeated reps. Keep building training gradually."}</p></div>`;
+    return;
+  }
+  box.innerHTML = S.flags.map((f, i) => {
+    const level = f.level === "check" ? "Check" : "Watch";
+    const sideTxt = f.side === "L" ? " · left side" : f.side === "R" ? " · right side" : "";
+    const reps = f.outOf > 1 ? ` · ${f.count} of ${f.outOf} reps` : "";
+    const ev = f.evidence?.length ? `<button class="linkbtn" data-ev="${i}">Why? ${f.evidence.length} source${f.evidence.length > 1 ? "s" : ""}</button>` : "";
+    return `<article class="flag ${f.level}">
+      <header><h3>${esc(f.title)}</h3><span class="lvl">${level}</span></header>
+      <p class="nums">${esc(flagNumbers(f))}${reps}${sideTxt}</p>
+      ${f.cue ? `<p class="cue ${f.level}">${esc(f.cue)}</p>` : ""}
+      ${flagNotes(f).map((n) => `<p class="note muted">${esc(n)}</p>`).join("")}
+      <div class="row">${f.bones.map((b) => `<button class="bonechip" data-bone="${b}">${esc(boneName(b))}</button>`).join("")}${ev}</div>
+    </article>`;
+  }).join("");
+}
+
+function openEvidence(f) {
+  const ev = S.tables.evidence;
+  $("evTitle").textContent = `Why we flag: ${f.title}`;
+  $("evBody").innerHTML = f.evidence.filter((id) => ev[id]).map((id) => `
+    <div class="ev">
+      <strong>${esc(ev[id].title)}</strong>
+      <p>${esc(ev[id].finding)}</p>
+      <p class="strength">Strength of evidence: ${esc(ev[id].strength)}${ev[id].url ? ` · <a href="${esc(ev[id].url)}" target="_blank" rel="noopener noreferrer">Open source</a>` : ""}</p>
+    </div>`).join("") || "<p>No sources listed.</p>";
+  $("evidenceDlg").showModal();
+}
+
+// ---------- viewer ----------
+async function ensureViewer() {
+  if (S.viewer) return;
+  const el = $("viewer");
+  try {
+    if (new URLSearchParams(location.search).has("2d")) throw new Error("2D requested");
+    const mod = await import("./skeleton3d.js");
+    S.viewer = mod.mountSkeleton(el, { model: "models/skeleton.glb" });
+    S.viewerKind = (await S.viewer.ready)?.source ?? "3d";
+  } catch {
+    try { S.viewer?.dispose?.(); } catch { /* ignore */ }
+    el.innerHTML = "";
+    S.viewer = mountBones2D(el);
+    S.viewerKind = "2d";
+  }
+  S.viewer.onBoneClick((id) => selectBone(id));
+  const twoD = S.viewerKind === "2d";
+  $("viewBtns").classList.toggle("off", twoD);
+  $("scaleBtns").classList.toggle("off", twoD);
+  $("viewerSource").textContent = twoD ? "· 2D bone map" : S.viewerKind === "procedural" ? "· simplified 3D skeleton" : "· 3D bones";
+}
+
+async function setupPoses() {
+  const top = S.flags.find((f) => !f.rule.startsWith("fatigue.") && !f.rule.startsWith("symmetry."));
+  const worst = worstRep(top);
+  const metrics = worst ? { ...worst.rep.peak, ...worst.rep.events[worst.event].metrics }
+    : { ...(S.session.blocks[0]?.reps[0]?.peak ?? {}) };
+  try {
+    const pose = await import("./skeleton-pose.js");
+    const now = pose.poseFromMetrics(metrics);
+    S.viewer.setPoses({ now, fixed: pose.correctedPose(now, S.flags) });
+    S.viewer.setMorph(0);
+  } catch { /* 2D map or no pose module: the slider still switches the outlook */ }
+  $("morph").value = 0;
+}
+
+function selectBone(id) {
+  S.bone = id;
+  if (id) S.viewer?.focus(id);
+  renderBoneCard();
+}
+
+function renderBoneCard() {
+  const card = $("boneCard");
+  const id = S.bone;
+  if (!id) { card.hidden = true; return; }
+  const flags = S.flags.filter((f) => f.bones.includes(id));
+  const coachNote = S.coach?.bones?.find((b) => b.bone === id);
+  card.hidden = false;
+  card.innerHTML = `
+    <h3>${esc(boneName(id))}</h3>
+    ${coachNote ? `<p class="why">${esc(coachNote.why)}</p>` : ""}
+    ${flags.length ? `<ul>${flags.map((f) => `<li>${esc(f.title)} <span class="muted">(${f.level})</span></li>`).join("")}</ul>`
+      : `<p class="muted">Not loaded by anything we flagged this session.</p>`}
+    <div class="chips">${QUESTIONS.map((q) => `<button type="button" class="chip">${esc(q)}</button>`).join("")}</div>
+    <form class="ask"><input name="q" maxlength="500" placeholder="Ask the coach about this bone" aria-label="Question about this bone">
+      <button class="primary">Ask</button></form>
+    <div class="answer" hidden></div>`;
+  const form = card.querySelector("form");
+  form.onsubmit = (e) => { e.preventDefault(); ask(form.q.value.trim()); };
+  for (const c of card.querySelectorAll(".chip")) c.onclick = () => { form.q.value = c.textContent; ask(c.textContent); };
+}
+
+async function ask(question) {
+  if (!question) return;
+  const box = $("boneCard").querySelector(".answer");
+  box.hidden = false;
+  box.classList.add("loading");
+  box.textContent = "Thinking…";
+  const body = { question, bone: S.bone, mode: S.mode, age: age(), simple: simple(), lang: $("lang").value, flags: S.flags.map(cleanFlag) };
+  let answer;
+  try {
+    const r = await fetch("/coach/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(String(r.status));
+    answer = (await r.json()).answer;
+  } catch {
+    const flagged = S.flags.filter((f) => !S.bone || f.bones.includes(S.bone));
+    answer = `The coach isn't reachable right now. What the scan found: ${flagged.map((f) => `${f.title} (${f.count} of ${f.outOf})`).join("; ") || "no repeated patterns"}. For pain or an injury, please ask a physiotherapist.`;
+  }
+  box.classList.remove("loading");
+  box.textContent = answer;
+}
+
+// ---------- coach ----------
+function cleanFlag(f) {
+  const out = {};
+  for (const k of FLAG_KEYS) if (f[k] !== undefined && f[k] !== null) out[k] = f[k];
+  out.side = f.side === "L" || f.side === "R" ? f.side : null;
+  out.title = String(out.title ?? "").slice(0, 120);
+  if (out.cue) out.cue = String(out.cue).slice(0, 120);
+  out.value = Number.isFinite(f.value) ? f.value : 0;
+  out.threshold = Number.isFinite(f.threshold) ? f.threshold : 0;
+  if (out.fromRep !== undefined && !Number.isInteger(out.fromRep)) delete out.fromRep;
+  return out;
+}
+
+async function refreshCoach() {
+  const body = {
+    mode: S.mode, age: age(), simple: simple(), lang: $("lang").value, flags: S.flags.slice(0, 30).map(cleanFlag),
+    pain: S.pain, safety: safety(), training_hours: hours(),
+  };
+  try {
+    const r = await fetch("/coach", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(String(r.status));
+    S.coach = await r.json();
+  } catch {
+    S.coach = localCoach();
+  }
+  renderCoach();
+}
+
+/** Same idea as the server's template: used when the page has no server (static hosting, wrong port). */
+function localCoach() {
+  const t = S.tables, kids = minor(), simpleWords = simple() || kids;
+  const red = Object.values(safety().red_flags).some(Boolean);
+  const keys = [...new Set(S.flags.map((f) => f.outlook).filter((k) => k && t.outlook.items[k]))].slice(0, 2);
+  const picks = red ? [] : allowedExercises(S.flags, safety(), t, { kids }).slice(0, 4)
+    .map((e) => ({ id: e.id, why: "Fits the pattern we flagged." }));
+  return {
+    headline: S.flags.length ? S.flags[0].title : "No repeated risk patterns in this session.",
+    bones: [], exercises: picks, red_flag: red, source: "offline",
+    refer_text: red ? "You answered yes to a warning sign. Please see a doctor or physiotherapist before doing new exercises." : "",
+    outlook: {
+      keep: keys.flatMap((k) => t.outlook.items[k].keep).slice(0, 4),
+      fix: keys.flatMap((k) => t.outlook.items[k].fix).slice(0, 4),
+      caveat: t.outlook[simpleWords ? "caveat_simple" : "caveat"],
+    },
+  };
+}
+
+function renderCoach() {
+  const c = S.coach;
+  if (!c) return;
+  $("resHeadline").textContent = c.headline || $("resHeadline").textContent;
+  const badge = $("srcBadge");
+  badge.textContent = c.source === "claude" ? "Coach: Claude" : "Coach: offline";
+  badge.classList.toggle("offline", c.source !== "claude");
+  badge.title = c.source === "claude" ? `Written by ${c.model ?? "Claude"} from the flags only` : "Written from CueLab's tables (Claude not connected)";
+  renderOutlook(c.outlook);
+  renderExercises(c);
+  renderBoneCard();
+}
+
+function renderOutlook(o) {
+  const list = (items) => (items?.length ? items.map((x) => `<li>${esc(x)}</li>`).join("") : `<li class="muted">Nothing to add.</li>`);
+  $("outKeep").querySelector("ul").innerHTML = o ? list(o.keep) : `<li class="muted">Loading…</li>`;
+  $("outFix").querySelector("ul").innerHTML = o ? list(o.fix) : `<li class="muted">Loading…</li>`;
+  $("caveat").textContent = o?.caveat ?? "";
+  syncMorph();
+}
+
+function renderExercises(c) {
+  const refer = $("refer");
+  refer.hidden = !c.refer_text;
+  refer.className = c.red_flag ? "refer" : "painnote";
+  refer.textContent = c.refer_text || "";
+  const byId = Object.fromEntries(S.tables.exercises.exercises.map((e) => [e.id, e]));
+  const ev = S.tables.evidence;
+  const picks = (c.exercises ?? []).filter((p) => byId[p.id]);
+  if (c.red_flag) { $("exList").innerHTML = ""; return; }
+  if (!picks.length) {
+    $("exList").innerHTML = `<p class="muted">${S.flags.length ? "No exercises fit your safety answers. A physiotherapist can suggest some." : "No corrective exercises needed. Keep mixing your training."}</p>`;
+    return;
+  }
+  const words = simple() || minor();
+  $("exList").innerHTML = picks.map((p) => {
+    const e = byId[p.id];
+    const sources = e.evidence.filter((id) => ev[id]).map((id) => ev[id].url
+      ? `<a href="${esc(ev[id].url)}" target="_blank" rel="noopener noreferrer">${esc(id)}</a>` : esc(id)).join(", ");
+    return `<article class="ex">
+      <h3>${esc(words ? e.simple : e.name)}</h3>
+      <span class="dose">${esc(e.dose)}</span>
+      <p class="why">${esc(p.why)}</p>
+      <ol>${e.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
+      <p class="cam">${esc(e.camera_check)}${sources ? ` · Based on: ${sources}` : ""}</p>
+    </article>`;
+  }).join("");
+}
+
+function syncMorph() {
+  const t = Number($("morph").value) / 100;
+  S.viewer?.setMorph?.(t);
+  $("outKeep").classList.toggle("dim", t > 0.5);
+  $("outFix").classList.toggle("dim", t <= 0.5);
+  $("outKeep").classList.toggle("lit", t <= 0.5);
+  $("outFix").classList.toggle("lit", t > 0.5);
+}
+
+// ---------- replay (live sessions only) ----------
+function renderReplay() {
+  S.replayStop?.();
+  S.replayStop = null;
+  const r = S.session.replay;
+  $("replayBox").hidden = !r;
+  if (!r) return;
+  const player = r.play($("replayCanvas"));
+  S.replayStop = () => player?.stop?.();
+  $("replayNote").textContent = r.note ?? "";
+}
+
+// ---------- share, print, data ----------
+async function share() {
+  const btn = $("shareBtn");
+  btn.disabled = true;
+  try {
+    const snapshot = await S.viewer?.snapshot?.({ view: "front", width: 520, height: 1000 }).catch(() => null);
+    const byId = Object.fromEntries(S.tables.exercises.exercises.map((e) => [e.id, e]));
+    const exercises = (S.coach?.exercises ?? []).filter((p) => byId[p.id]).map((p) => ({ name: byId[p.id].name }));
+    const blob = await makeShareCard({ now: summarize(S.mode, S.flags), prev: S.prev, snapshot, exercises, demo: !!S.session.demo });
+    const url = URL.createObjectURL(blob);
+    const img = Object.assign(document.createElement("img"), { src: url, alt: "Share card with today's results" });
+    $("shareImgWrap").replaceChildren(img);
+    const name = `cuelab-${S.mode}-${new Date().toLocaleDateString("en-CA")}.png`;
+    Object.assign($("shareDownload"), { href: url, download: name });
+    const file = new File([blob], name, { type: "image/png" });
+    const canShare = !!navigator.canShare?.({ files: [file] });
+    $("shareNative").hidden = !canShare;
+    $("shareNative").onclick = () => navigator.share({ files: [file], title: "My CueLab check" }).catch(() => {});
+    $("shareDlg").showModal();
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function downloadData() {
+  const data = {
+    app: "CueLab body check", date: new Date().toISOString(), mode: S.mode, demo: !!S.session.demo,
+    note: "Joint angles and flags only. No video or images.",
+    flags: S.flags.map(cleanFlag),
+    blocks: S.session.blocks.map((b) => ({ drill: b.drill, symmetry: b.symmetry, fatigue: b.fatigue,
+      reps: b.reps.map((r) => ({ index: r.index, side: r.side, events: r.events, quality: r.quality })) })),
+    coach: S.coach,
+  };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: `cuelab-${S.mode}.json` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function again() {
+  S.replayStop?.();
+  S.replayStop = null;
+  S.session?.replay?.close?.();
+  S.session = null;
+  S.coach = null;
+  show("start");
+  refreshGo();
+}
+
+// ---------- wiring ----------
+function wire() {
+  for (const id of ["age", "consent"]) $(id).addEventListener("input", refreshGo);
+  $("simple").addEventListener("change", refreshGo);
+  $("startDemo").onclick = () => startDemo();
+  $("startLive").onclick = () => startLive();
+  $("flags").addEventListener("click", (e) => {
+    const bone = e.target.closest("[data-bone]")?.dataset.bone;
+    if (bone) { selectBone(bone); $("viewer").scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
+    const ev = e.target.closest("[data-ev]")?.dataset.ev;
+    if (ev !== undefined) openEvidence(S.flags[Number(ev)]);
+  });
+  $("simple2").addEventListener("change", async () => {
+    $("simple").checked = $("simple2").checked;
+    computeFlags();
+    renderHead();
+    renderStats();
+    renderFlags();
+    S.viewer.setHighlights(boneHighlights(S.flags));
+    await refreshCoach();
+  });
+  $("morph").addEventListener("input", syncMorph);
+  $("viewBtns").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-view]");
+    if (!b) return;
+    for (const x of $("viewBtns").children) x.setAttribute("aria-pressed", String(x === b));
+    S.viewer?.setView(b.dataset.view);
+  });
+  $("scaleBtns").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-scale]");
+    if (!b) return;
+    for (const x of $("scaleBtns").children) x.setAttribute("aria-pressed", String(x === b));
+    S.viewer?.setScale(Number(b.dataset.scale));
+  });
+  $("replayClose").onclick = () => { S.replayStop?.(); $("replayBox").hidden = true; };
+  $("shareBtn").onclick = () => share();
+  $("printBtn").onclick = () => window.print();
+  $("jsonBtn").onclick = () => downloadData();
+  $("againBtn").onclick = () => again();
+}
+
+async function init() {
+  buildModes();
+  painMap = mountPainMap($("painmap"), { onChange: (ids) => { S.pain = ids; renderPainList(); } });
+  wire();
+  refreshGo();
+  try {
+    S.tables = await loadTables("data");
+  } catch {
+    note("Could not load the rule tables. Start the server: python -m spine_service.app", true);
+    return;
+  }
+  buildSafety();
+  refreshGo();
+  // ?demo=<mode> opens a demo result straight away (rehearsal and judging).
+  const demo = new URLSearchParams(location.search).get("demo");
+  if (demo && MODES[demo]) {
+    S.mode = demo;
+    $("modes").querySelector(`[data-mode="${demo}"]`)?.setAttribute("aria-checked", "true");
+    if (demo === "kids") { $("age").value = 10; $("consent").checked = true; $("simple").checked = true; }
+    await startDemo();
+  }
+}
+
+init();

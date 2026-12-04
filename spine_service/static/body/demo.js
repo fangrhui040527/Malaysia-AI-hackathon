@@ -24,7 +24,7 @@ const SCRIPTS = {
     side: (i) => (i % 2 ? "L" : "R"),
     events: (side, i, k, n) => ({
       bottom: side === "R"
-        ? { knee_flex_R: n(96, 5), knee_valgus_R: n(10 + 10 * k, 1), ankle_roll_R: n(8, 3), hip_flex_R: n(88, 5), trunk_lat: n(4, 2) }
+        ? { knee_flex_R: n(96, 5), knee_valgus_R: n(11 + 10 * k, 1), ankle_roll_R: n(8, 3), hip_flex_R: n(88, 5), trunk_lat: n(4, 2) }
         : { knee_flex_L: n(94, 5), knee_valgus_L: n(4, 1.5), ankle_roll_L: n(7, 2), hip_flex_L: n(86, 5), trunk_lat: n(-2, 2) },
     }),
   },
@@ -40,7 +40,7 @@ const SCRIPTS = {
     reps: 12,
     side: () => "R",
     events: (_s, i, k, n) => ({
-      trophy: { trunk_ext: n(24 + 10 * k, 3), trunk_lat: n(14, 3), shoulder_elev_R: n(120, 6) },
+      trophy: { trunk_ext: n(26 + 12 * k, 2), trunk_lat: n(14, 3), shoulder_elev_R: n(120, 6) },
       contact: { shoulder_elev_R: n(138, 6), elbow_flex_R: n(18, 5), wrist_height_R: n(1.35, 0.05, 2), trunk_ext: n(12, 3) },
     }),
   },
@@ -119,7 +119,7 @@ function fatigue(drill, reps) {
   const firstAvg = mean(values.slice(0, 3)), lastAvg = mean(values.slice(-3));
   const drift = (key.higherWorse ? lastAvg - firstAvg : firstAvg - lastAvg) / Math.max(Math.abs(firstAvg), 1e-6);
   const level = drift >= 0.5 ? "check" : drift >= 0.3 ? "watch" : "ok";
-  const repIndex = lead.findIndex((r) => r.events[key.event].metrics[target] > firstAvg * 1.3);
+  const repIndex = lead.find((r) => r.events[key.event].metrics[target] > firstAvg * 1.3)?.index ?? null;
   return { metric: target, firstAvg: round(firstAvg), lastAvg: round(lastAvg), drift: round(drift, 2), repIndex, level };
 }
 
@@ -148,7 +148,7 @@ export function demoReps(drill, seed = 7) {
         if (!(m in peak) || Math.abs(v) > Math.abs(peak[m])) peak[m] = v;
       }
     });
-    reps.push({ drill, index: i, side, tStart: t, tEnd: t + dur, events, peak, quality: { view: DRILLS[drill].view, visibility: 0.93, ok: true } });
+    reps.push({ drill, index: i + 1, side, tStart: t, tEnd: t + dur, events, peak, quality: { view: DRILLS[drill].view, visibility: 0.93, ok: true } });
     t += dur + 300;
   }
   return reps;

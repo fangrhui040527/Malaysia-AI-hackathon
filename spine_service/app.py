@@ -69,6 +69,10 @@ def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None, coach: Coach 
     def debug_page():
         return FileResponse(Path(__file__).parent / "static/debug.html")
 
+    @app.get("/", include_in_schema=False)
+    def root_redirect():
+        return RedirectResponse("/body/")
+
     @app.get("/scan", include_in_schema=False)
     def scan_redirect():
         return RedirectResponse("/scan/")

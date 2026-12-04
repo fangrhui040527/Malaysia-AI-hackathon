@@ -214,8 +214,12 @@ export function mergeFlags(ruleFlags, extraFlags = []) {
   return sortFlags([...ruleFlags, ...extra]);
 }
 
+// Order: level, then measured-well before rough estimates, then rule flags before symmetry/fatigue, then how often.
 export function sortFlags(flags) {
-  return [...flags].sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level] || b.count / b.outOf - a.count / a.outOf);
+  const derived = (f) => (f.rule.startsWith("symmetry.") || f.rule.startsWith("fatigue.") ? 1 : 0);
+  const rough = (f) => (f.confidence === "low" ? 1 : 0);
+  return [...flags].sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level] || rough(a) - rough(b)
+    || derived(a) - derived(b) || b.count / b.outOf - a.count / a.outOf);
 }
 
 /** Highest level per bone across flags: what the 3D viewer lights up. */

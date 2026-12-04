@@ -204,3 +204,9 @@ def test_modes_and_pain_regions_match_contract():
 def test_system_prompt_has_tables():
     p = coach_mod.system_prompt()
     assert "EVIDENCE" in p and "ISB2005" in p and "lateral_band_walk" in p and "lunge.knee_valgus" in p
+
+
+def test_root_opens_body_check():
+    with make_app() as c:
+        r = c.get("/", follow_redirects=False)
+        assert r.status_code in (302, 307) and r.headers["location"] == "/body/"

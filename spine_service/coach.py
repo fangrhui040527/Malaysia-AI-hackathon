@@ -29,6 +29,12 @@ PAIN_REGIONS = (
 LANGS = {"en": "English", "ms": "Bahasa Melayu", "zh": "Simplified Chinese"}
 REFER = ("You answered yes to a warning sign. Please see a doctor or physiotherapist before doing new "
          "exercises. CueLab is a wellness check, not a diagnosis.")
+OUTLOOK_WORDS = {
+    "knee_valgus": "knees caving in", "ankle_roll": "ankle control", "lumbar_extension": "lower-back arching",
+    "serve_shoulder": "shoulder load on the serve", "stiff_landing": "stiff landings", "overstride": "overstriding",
+    "swim_shoulder": "overhead shoulder reach", "fall_risk": "balance and falls", "forward_head": "forward head posture",
+    "asymmetry": "left/right balance",
+}
 REFER_SIMPLE = "Please ask a grown-up to take you to a doctor or physio before trying new exercises."
 
 
@@ -205,10 +211,12 @@ def template_advice(req: CoachRequest) -> CoachResponse:
             why += " This camera estimate is rough."
         bone_notes.append(BoneNote(bone=bone, why=why, evidence_ids=[e for e in f.evidence if e in t["evidence"]]))
     picks: list[ExercisePick] = []
+    flagged = {f.outlook for f in req.flags if f.outlook} | ({"asymmetry"} if any(f.rule.startswith("symmetry.") for f in req.flags) else set())
     for e in allowed_exercises(req):
         if len(picks) >= 4:
             break
-        picks.append(ExercisePick(id=e["id"], why=f"{e['dose']}. Targets {', '.join(e['targets'])}."))
+        words = [OUTLOOK_WORDS.get(t, t.replace("_", " ")) for t in e["targets"] if t in flagged]
+        picks.append(ExercisePick(id=e["id"], why=f"Helps with {' and '.join(words)}." if words else "General strength for your sport."))
     refer = (REFER_SIMPLE if simple else REFER) if red else _pain_text(req)
     return CoachResponse(headline=headline, bones=bone_notes, outlook=Outlook(keep=keep, fix=fix, caveat=caveat),
                          exercises=picks, red_flag=red, refer_text=refer, source="template")

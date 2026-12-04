@@ -57,7 +57,7 @@ Contract: `spine_service/static/body/contract.js` defines `BONE_IDS`, `METRICS`,
 |---|---|
 | Codex A | `static/body/skeleton3d.js`, `static/body/skeleton-pose.js`, `static/body/skeleton.html`, `static/body/models/skeleton.glb`, `static/body/models/skeleton.manifest.json`, `scripts/build_skeleton.py` (plus helper scripts under `scripts/skeleton/`), `tests/js/skeleton.test.mjs`, `tests/test_skeleton_asset.py` |
 | Codex B | `static/body/angles.js`, `static/body/session.js`, `static/body/drills.js`, `static/body/camera.js`, `static/body/replay.js`, `static/body/voice.js`, `static/body/live.html`, `tests/js/angles.test.mjs`, `tests/js/session.test.mjs`, `tests/js/fixtures/body/*` |
-| Claude | `static/body/contract.js`, `static/body/index.html`, `static/body/app.js`, `static/body/body.css`, `static/body/rules.js`, `static/body/painmap.js`, `static/body/share.js`, `static/body/data/*.json`, `spine_service/coach.py`, route changes in `spine_service/app.py`, `tests/test_coach.py`, `tests/js/rules.test.mjs`, README and docs |
+| Claude | `static/body/contract.js`, `static/body/index.html`, `static/body/app.js`, `static/body/body.css`, `static/body/rules.js`, `static/body/painmap.js`, `static/body/share.js`, `static/body/demo.js` (synthetic sessions for every mode), `static/body/bones2d.js` (2D fallback with the viewer API), `static/body/capture.js` (camera → Codex B engine wiring for the main app), `static/body/data/*.json`, `spine_service/coach.py`, route changes in `spine_service/app.py`, `tests/test_coach.py`, `tests/js/rules.test.mjs`, `tests/js/demo.test.mjs`, README and docs |
 
 Codex never edits `contract.js`. If a Codex task needs a new constant, it writes it in its handoff note and Claude adds it.
 

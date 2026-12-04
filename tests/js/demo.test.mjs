@@ -53,6 +53,12 @@ test("badminton demo: right knee flagged, fatigue fires, duplicate symmetry flag
   assert.ok(!flags.some((f) => f.rule === "symmetry.knee_valgus"), "rule flag already covers those bones");
 });
 
+test("flag order: level, then well-measured, then rule flags before fatigue", () => {
+  assert.equal(flagsFor("tennis")[0].rule, "serve.lumbar_extension");
+  const order = flagsFor("basketball").map((f) => f.rule);
+  assert.ok(order.indexOf("fatigue.jump_land") > order.indexOf("jump.stiff_landing"));
+});
+
 test("symmetry flags on low-confidence metrics stay at watch", () => {
   const ctx = { mode: "badminton", simple: false, tables };
   const [f] = symmetryFlags({ ankle_roll: { L: 3, R: 12, diffPct: 75, level: "check" } }, ctx);
