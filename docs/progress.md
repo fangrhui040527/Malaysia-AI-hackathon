@@ -32,3 +32,4 @@ writing-plans/brainstorming: existing supplied plan and design are the starting 
 - Task 3: complete — 17 geometry cases, 36 total tests pass. Coincident, nonfinite and degenerate geometry rejected; duplicate interior points supported.
 - Task 4: complete — 55 tests pass. Verified 7-point neck-to-hip chain; step-specific confidence. Ruling: straight-line float32 fixture tolerance relaxed to 0.0001 degrees after observed 0.0000073-degree quantization, far below 0.01-degree output precision.
 - Task 5: complete — 68 tests pass. Invalid measurements classify unknown, config validated at startup, side-view ears included in quality gate. Thresholds remain explicitly uncalibrated (user deferred webcam scans).
+- Task 6: complete — 80 tests pass. Ruling: added skull and sagittal pelvis rotation required by design scope; omit unmeasured spine/pelvis on other steps. Cost: UI needs additive skull/pelvis mappings; rig remains illustrative, not anatomical reconstruction.
