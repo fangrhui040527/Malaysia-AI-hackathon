@@ -1,0 +1,13 @@
+{
+  "source": "deterministic synthetic keypoints",
+  "purpose": "UI replay and transport only; not measured people or model accuracy evidence",
+  "frames_per_step": 100,
+  "playback_fps": 15,
+  "quality_loss_frames": [
+    40,
+    41,
+    42,
+    43,
+    44
+  ]
+}
