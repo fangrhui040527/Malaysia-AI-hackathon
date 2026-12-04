@@ -73,6 +73,12 @@ def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None) -> FastAPI:
 
     app.mount("/scan", StaticFiles(directory=Path(__file__).parent / "static/scan", html=True), name="scan")
 
+    @app.get("/body", include_in_schema=False)
+    def body_redirect():
+        return RedirectResponse("/body/")
+
+    app.mount("/body", StaticFiles(directory=Path(__file__).parent / "static/body", html=True), name="body")
+
     @app.get("/debug/sample", include_in_schema=False)
     def public_sample():
         path = Path(__file__).resolve().parents[1] / "artifacts/public-samples/000000000785.jpg"

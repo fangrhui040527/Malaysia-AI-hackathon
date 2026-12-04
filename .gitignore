@@ -14,3 +14,5 @@ spine_service/static/scan/local/
 # Hi3D spine models: only the split web model is committed (37.7 MB); originals stay local.
 spine_service/static/scan/models/*
 !spine_service/static/scan/models/spine-parts.glb
+# Downloaded source data (BodyParts3D etc.): never committed.
+.cache/

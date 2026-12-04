@@ -24,6 +24,14 @@ def test_scan_page_and_assets_served():
             assert c.get(f"/scan/{asset}").status_code == 200, asset
 
 
+def test_body_contract_served():
+    with client() as c:
+        r = c.get("/body", follow_redirects=False)
+        assert r.status_code in (302, 307) and r.headers["location"] == "/body/"
+        js = c.get("/body/contract.js")
+        assert js.status_code == 200 and "export const BONE_IDS" in js.text
+
+
 def test_protocol_step_ids_match_frame_contract():
     allowed = set(FrameIn.model_fields["step"].annotation.__args__)
     ids = re.findall(r'id: "([a-z_]+)", short:', (SCAN / "protocol.js").read_text(encoding="utf-8"))
