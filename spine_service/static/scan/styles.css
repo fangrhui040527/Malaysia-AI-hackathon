@@ -96,6 +96,12 @@ kbd { font: 600 13px ui-monospace, monospace; border: 1px solid #4b5d7a; border-
 .region.check { --tone: var(--bad); } .region.check .chip { color: var(--bad); }
 .region.unknown .chip { color: var(--muted); }
 .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+.result-body { display: grid; grid-template-columns: minmax(260px, 2fr) 3fr; gap: 18px; align-items: start; }
+.spine3d { margin: 0; display: grid; gap: 8px; }
+.spine3d-view { height: min(62vh, 560px); border-radius: 16px; background: radial-gradient(circle at 50% 35%, #1b2a42, #0d1626 70%); border: 1px solid var(--line); overflow: hidden; cursor: grab; touch-action: none; }
+.spine3d-view canvas { display: block; width: 100%; height: 100%; }
+.spine3d figcaption { color: var(--muted); font-size: 14px; line-height: 1.45; }
+@media (max-width: 900px) { .result-body { grid-template-columns: 1fr; } }
 
 @media (max-width: 900px) {
   body { overflow: auto; }

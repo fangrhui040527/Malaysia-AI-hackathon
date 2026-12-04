@@ -20,7 +20,7 @@ def test_scan_page_and_assets_served():
         assert r.status_code in (302, 307) and r.headers["location"] == "/scan/"
         page = c.get("/scan/")
         assert page.status_code == 200 and "Posture scan" in page.text
-        for asset in ("app.js", "protocol.js", "figures.js", "styles.css"):
+        for asset in ("app.js", "protocol.js", "figures.js", "styles.css", "spine3d.js", "spinemap.js", "spine.html"):
             assert c.get(f"/scan/{asset}").status_code == 200, asset
 
 

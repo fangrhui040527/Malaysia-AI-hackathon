@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CueLab · Posture scan</title>
 <link rel="stylesheet" href="styles.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
 </head>
 <body>
 <header class="top">
@@ -70,7 +76,13 @@
   <div class="card wide">
     <p class="kicker">Scan complete</p>
     <h1>Your posture snapshot</h1>
-    <div class="regions" id="regionCards"></div>
+    <div class="result-body">
+      <figure class="spine3d">
+        <div class="spine3d-view" id="spine3d" role="img" aria-label="3D model of the spine. Drag to turn it."></div>
+        <figcaption id="spine3dNote">Loading 3D spine…</figcaption>
+      </figure>
+      <div class="regions" id="regionCards"></div>
+    </div>
     <p class="note" id="resultNote"></p>
     <div class="actions">
       <button class="primary" id="again">Scan again</button>

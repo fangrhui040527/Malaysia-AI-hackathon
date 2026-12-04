@@ -371,6 +371,26 @@ function showResults(summary, error) {
   $("resultNote").textContent = notes.join(" ");
   $("results").hidden = false;
   S.lastSummary = summary;
+  if (summary) try { localStorage.setItem("cuelab.lastSummary", JSON.stringify(summary)); } catch { /* private mode */ }
+  showSpine(summary);
+}
+
+// three.js loads only when results appear, so the scan itself stays light.
+let spineViewer = null;
+async function showSpine(summary) {
+  spineViewer?.dispose();
+  const note = $("spine3dNote");
+  note.textContent = "Loading 3D spine…";
+  try {
+    const { mountSpine } = await import("./spine3d.js");
+    spineViewer = mountSpine($("spine3d"), summary);
+    const info = await spineViewer.ready;
+    note.textContent = info.tinted
+      ? "Drag to turn. Highlighted parts are regions to keep an eye on or check."
+      : "Drag to turn. Reference model of the spine; your measurements are in the cards.";
+  } catch (err) {
+    note.textContent = `3D spine unavailable: ${err.message}`;
+  }
 }
 
 // ---------- voice & sound ----------

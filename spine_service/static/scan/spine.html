@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CueLab · 3D spine</title>
+<link rel="stylesheet" href="styles.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+  body { overflow: auto; }
+  .spine-page { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+  .spine-page .spine3d-view { height: min(78vh, 760px); }
+</style>
+</head>
+<body>
+<main class="spine-page">
+  <div class="card wide">
+    <p class="kicker">Posture snapshot</p>
+    <h1>Your spine in 3D</h1>
+    <div class="result-body">
+      <figure class="spine3d">
+        <div class="spine3d-view" id="spine3d" role="img" aria-label="3D model of the spine. Drag to turn it."></div>
+        <figcaption id="spine3dNote">Loading 3D spine…</figcaption>
+      </figure>
+      <div class="regions" id="regionCards"></div>
+    </div>
+    <p class="note">Screening flags only. This is not a medical diagnosis. <a href="./">Start a new scan</a></p>
+  </div>
+</main>
+<script type="module">
+  import { mountSpine } from "./spine3d.js";
+  import { REGION_NAMES, statusCopy } from "./protocol.js";
+
+  // Summary source: ?summary=<url of a SpinalStatus JSON>, else the last scan on this computer.
+  async function loadSummary() {
+    const url = new URLSearchParams(location.search).get("summary");
+    if (url) return (await fetch(url)).json();
+    try { return JSON.parse(localStorage.getItem("cuelab.lastSummary")); } catch { return null; }
+  }
+
+  const summary = await loadSummary().catch(() => null);
+  const cards = document.getElementById("regionCards");
+  for (const region of summary?.regions ?? []) {
+    const copy = statusCopy(region.status);
+    const card = document.createElement("article");
+    card.className = "region " + region.status;
+    card.innerHTML = "<h3></h3><span class=chip></span><p></p><small></small>";
+    card.querySelector("h3").textContent = REGION_NAMES[region.id] ?? region.id;
+    card.querySelector(".chip").textContent = copy.label;
+    card.querySelector("p").textContent = copy.line;
+    card.querySelector("small").textContent = Object.entries(region.angles).map(([k, v]) => `${k.replace(/_deg$/, "").replace("_", " ")} ${v.toFixed(1)}°`).join(" · ");
+    cards.append(card);
+  }
+  if (!summary) cards.innerHTML = "<p class=note>No scan yet. Finish a scan to see your results next to the model.</p>";
+
+  const note = document.getElementById("spine3dNote");
+  const viewer = mountSpine(document.getElementById("spine3d"), summary);
+  window.cuelabSpine = viewer;
+  viewer.ready.then((info) => {
+    note.textContent = info.tinted ? "Drag to turn. Highlighted parts are regions to keep an eye on or check."
+      : "Drag to turn. Reference model of the spine; your measurements are in the cards.";
+  }).catch((err) => { note.textContent = `3D spine unavailable: ${err.message}`; });
+</script>
+</body>
+</html>
