@@ -1,4 +1,4 @@
-﻿// Pure event detectors. All thresholds here segment movements, not injury risk.
+// Pure event detectors. All thresholds here segment movements, not injury risk.
 import { DRILLS } from "./contract.js";
 import { Steadiness } from "../scan/protocol.js";
 const finite=Number.isFinite, mean=(a,b)=>(a+b)/2;
@@ -62,7 +62,7 @@ export function createDrillTracker(drill){
           cycle.aboveHead ||= !!head.length && w.y<Math.min(...head);
           if(m["wrist_height_"+cycle.side]>0)updatePeak(m.trunk_ext,p=>p.metrics.trunk_ext);
           if(w.y<cycle.contact.lm[index].y)cycle.contact=s;
-          if(!cycle.emitted.has("trophy")&&m.trunk_ext<cycle.peak.metrics.trunk_ext-2)event("trophy",cycle.peak);
+          if(cycle.aboveHead&&!cycle.emitted.has("trophy")&&m.trunk_ext<cycle.peak.metrics.trunk_ext-2)event("trophy",cycle.peak);
           if(cycle.aboveHead&&!cycle.emitted.has("contact")&&w.y>cycle.contact.lm[index].y+.01)event("contact",cycle.contact);
           if(visible(hip)&&w.y>hip.y){
             if(cycle.aboveHead){event("trophy",cycle.peak,!cycle.emitted.has("trophy"));event("contact",cycle.contact,!cycle.emitted.has("contact"));finish();}

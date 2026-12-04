@@ -72,3 +72,39 @@ test("good-form side outline reaches trunk target",()=>{
   close(computeMetrics(fixed,null,1).trunk_ext,5,1);
 });
 
+test("good-form outline supports shoulder and pelvis levelling",()=>{
+  const lm=front();lm[11].y-=.04;lm[23].y+=.03;
+  const fixed=correctedLandmarks(lm,{shoulder_tilt:0,pelvis_drop:0});
+  const m=computeMetrics(fixed,null,1);
+  close(m.shoulder_tilt,0,1);close(m.pelvis_drop,0,1);
+});
+
+test("overhead outline rotates each arm about its shoulder",()=>{
+  const lm=front(),fixed=correctedLandmarks(lm,{shoulder_elev_L:150,shoulder_elev_R:150});
+  for(const [sh,el,hip] of [[11,13,23],[12,14,24]]){
+    const a={x:fixed[el].x-fixed[sh].x,y:fixed[el].y-fixed[sh].y};
+    const b={x:fixed[hip].x-fixed[sh].x,y:fixed[hip].y-fixed[sh].y};
+    close(Math.acos((a.x*b.x+a.y*b.y)/(Math.hypot(a.x,a.y)*Math.hypot(b.x,b.y)))*180/Math.PI,150,1);
+  }
+});
+
+test("overstride outline places visible heels under hips without changing the input",()=>{
+  const lm=front();lm[0].x=.6;lm[29].x=.7;lm[30].x=.7;
+  const fixed=correctedLandmarks(lm,{overstride:0});
+  close(fixed[29].x,fixed[23].x);close(fixed[30].x,fixed[24].x);
+  assert.equal(lm[29].x,.7);
+});
+
+test("unavailable camera planes never produce misleading image angles",()=>{
+  const lm=front();
+  const frontal=computeMetrics(lm,null,1);
+  assert.equal(frontal.cva,undefined);assert.equal(frontal.trunk_ext,undefined);
+  for(const i of [11,23])lm[i].x=.505;
+  for(const i of [12,24])lm[i].x=.495;
+  lm[0].x=.55;lm[7].x=lm[8].x=.5;
+  const side=computeMetrics(lm,null,1);
+  for(const metric of ["knee_valgus_L","knee_valgus_R","ankle_roll_L","shoulder_tilt","pelvis_drop","trunk_lat"])
+    assert.equal(side[metric],undefined,metric);
+  assert.ok(Number.isFinite(side.cva));
+});
+

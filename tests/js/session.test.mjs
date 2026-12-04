@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { performance } from "node:perf_hooks";
 import { createSession } from "../../spine_service/static/body/session.js";
 import { lunges, jumps, serves, gait, reaches, balances, hold, frame } from "./fixtures/body/motions.mjs";
+import "./fixtures/body/browser.test.mjs";
 const run=(drill,frames,options={})=>{const s=createSession({mode:"test",drill,aspect:1,...options});for(const f of frames)s.push(f);return s;};
 test("ten lunges: alternating lead legs, correct bottom and live confirmation",()=>{
   const events=[],s=run("lunge",lunges(),{evaluate:()=>[{cue:"Knee in!",level:"check",bones:["patella_R"]}],
@@ -62,5 +63,21 @@ test("tracking gaps, duplicate timestamps and end do not manufacture reps",()=>{
 test("core engine stays below 2ms per frame on deterministic motions",()=>{
   const frames=gait(),start=performance.now();run("gait",frames);
   assert.ok((performance.now()-start)/frames.length<2);
+});
+
+
+test("serve preparation without a wrist above the head is not scored",()=>{
+  let calls=0;
+  const frames=serves(1).map(f=>{f.lm[16].y=Math.max(.18,f.lm[16].y);return f;});
+  const s=run("serve",frames,{evaluate:()=>{calls++;return [];}});
+  assert.equal(s.reps.length,0);assert.equal(calls,0);
+});
+test("jump peak includes take-off height and partial events are immutable",()=>{
+  const events=[],s=run("jump_land",jumps(1),{onEvent:(name,rep)=>events.push(rep)});
+  assert.ok(s.reps[0].peak.hip_height>.15,s.reps[0].peak.hip_height);
+  assert.equal(Object.keys(events[0].events).length,1);
+});
+test("standing still never manufactures gait strikes",()=>{
+  const s=run("gait",hold("side"));assert.equal(s.reps.length,0);
 });
 

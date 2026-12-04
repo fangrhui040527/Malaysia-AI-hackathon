@@ -1,6 +1,7 @@
 ﻿// MediaPipe RAW image coordinates: anatomical left is on image right in a front view.
 // World angles use 3D vectors; planar proxies use aspect-corrected image coordinates.
 // Metrics with missing, occluded or degenerate inputs are omitted, never guessed as zero.
+import { analyzePose } from "../scan/protocol.js";
 const DEG = 180 / Math.PI, EPS = 1e-8;
 export const SIDES = { L: { sh:11, el:13, wr:15, hip:23, knee:25, ank:27, heel:29, toe:31, ear:7 },
                        R: { sh:12, el:14, wr:16, hip:24, knee:26, ank:28, heel:30, toe:32, ear:8 } };
@@ -22,10 +23,11 @@ function face(lm) {
 export function computeMetrics(lm, world, aspect=4/3) {
   if(!Array.isArray(lm)||lm.length<33||!Number.isFinite(aspect)||aspect<=0)return {};
   const p=lm.map(v=>v?{...v,x:v.x*aspect,z:0}:v), out={};
+  const view=analyzePose(lm.map(v=>usable(v)?v:{x:0,y:0,visibility:0}),aspect);
   const put=(k,v)=>{if(Number.isFinite(v))out[k]=v;};
   for(const [side,s] of Object.entries(SIDES)){
     const other=SIDES[side==="L"?"R":"L"];
-    if(valid(p,[s.hip,s.knee,s.ank,other.hip])){
+    if(view.front&&valid(p,[s.hip,s.knee,s.ank,other.hip])){
       const h=p[s.hip],k=p[s.knee],a=p[s.ank],bend=angle(sub(h,k),sub(a,k));
       if(bend!==undefined && Math.abs(a.y-h.y)>EPS) {
         const lineX=h.x+(a.x-h.x)*(k.y-h.y)/(a.y-h.y);
@@ -46,7 +48,7 @@ export function computeMetrics(lm, world, aspect=4/3) {
       const torso=norm(sub(p[s.sh],p[s.hip]));
       if(torso>EPS)put("wrist_height_"+side,(p[s.sh].y-p[s.wr].y)/torso);
     }
-    if(valid(p,[s.knee,s.ank,s.heel,s.toe,other.hip,s.hip])){
+    if(view.front&&valid(p,[s.knee,s.ank,s.heel,s.toe,other.hip,s.hip])){
       // Frontal heel-to-forefoot deviation from the shin axis: only an inversion proxy.
       // A monocular pose model cannot measure the sole's true roll; rules cap confidence.
       const foot=sub(p[s.toe],p[s.heel]),shin=sub(p[s.ank],p[s.knee]);
@@ -62,8 +64,8 @@ export function computeMetrics(lm, world, aspect=4/3) {
     const anatomicalLeft=Math.sign(p[23].x-p[24].x);
     const torso=norm(sub(sh,hip)),facing=face(p);
     if(torso>EPS){
-      if(anatomicalLeft)put("trunk_lat",anatomicalLeft*Math.atan2(sh.x-hip.x,hip.y-sh.y)*DEG);
-      if(facing){
+      if(view.front&&anatomicalLeft)put("trunk_lat",anatomicalLeft*Math.atan2(sh.x-hip.x,hip.y-sh.y)*DEG);
+      if(view.side&&view.headAhead&&facing){
         put("trunk_ext",-facing.sign*Math.atan2(sh.x-hip.x,hip.y-sh.y)*DEG);
         const neck=sub(facing.ear,sh);
         if(norm(neck)>EPS){
@@ -73,8 +75,8 @@ export function computeMetrics(lm, world, aspect=4/3) {
       }
     }
     const sw=Math.abs(p[11].x-p[12].x),hw=Math.abs(p[23].x-p[24].x);
-    if(sw>EPS)put("shoulder_tilt",Math.atan2(p[12].y-p[11].y,sw)*DEG);
-    if(hw>EPS)put("pelvis_drop",Math.atan2(p[23].y-p[24].y,hw)*DEG);
+    if(view.front&&sw>EPS)put("shoulder_tilt",Math.atan2(p[12].y-p[11].y,sw)*DEG);
+    if(view.front&&hw>EPS)put("pelvis_drop",Math.atan2(p[23].y-p[24].y,hw)*DEG);
   }
   return out;
 }
@@ -92,7 +94,23 @@ export function correctedLandmarks(lm,targets={},aspect=1){
       out[i].x=(pivot.x+dx*c-dy*s)/aspect;out[i].y=pivot.y+dx*s+dy*c;
     }
   };
+  for(const [metric,left,right,ids,dySign] of [
+    ["shoulder_tilt",11,12,Array.from({length:23},(_,i)=>i),-1],
+    ["pelvis_drop",23,24,Array.from({length:10},(_,i)=>i+23),1]
+  ]){
+    if(!Number.isFinite(targets[metric])||!valid(out,[left,right]))continue;
+    const l=point(left),r=point(right),a=targets[metric]/DEG;
+    const desired=Math.atan2(dySign*Math.sin(a),Math.sign(l.x-r.x)*Math.cos(a));
+    rotate(ids,midpoint(l,r),desired-Math.atan2(l.y-r.y,l.x-r.x));
+  }
   for(const [side,s] of Object.entries(SIDES)){
+    const elevation=targets["shoulder_elev_"+side];
+    if(Number.isFinite(elevation)&&valid(out,[s.sh,s.el,s.hip])){
+      const sh=point(s.sh),el=point(s.el),hip=point(s.hip),other=SIDES[side==="L"?"R":"L"];
+      const sign=Math.sign(out[s.hip].x-out[other.hip]?.x)||(side==="L"?1:-1);
+      rotate([s.el,s.wr,s.wr+2,s.wr+4,s.wr+6],sh,
+        Math.atan2(hip.y-sh.y,hip.x-sh.x)-sign*Math.max(0,Math.min(180,elevation))/DEG-Math.atan2(el.y-sh.y,el.x-sh.x));
+    }
     const value=targets["knee_valgus_"+side],other=SIDES[side==="L"?"R":"L"];
     if(!Number.isFinite(value)||!valid(out,[s.hip,s.knee,s.ank,other.hip]))continue;
     const h=point(s.hip),k=point(s.knee),a=point(s.ank);
@@ -113,6 +131,14 @@ export function correctedLandmarks(lm,targets={},aspect=1){
       const ear={x:f.ear.x*aspect,y:f.ear.y};
       rotate(Array.from({length:11},(_,i)=>i),sh,
         Math.atan2(-Math.cos(neck/DEG),f.sign*Math.sin(neck/DEG))-Math.atan2(ear.y-sh.y,ear.x-sh.x));
+    }
+  }
+  if(Number.isFinite(targets.overstride)&&valid(out,[23,24,27,28])){
+    const f=face(out),hip=midpoint(point(23),point(24)),ank=midpoint(point(27),point(28));
+    const leg=Math.hypot(hip.x-ank.x,hip.y-ank.y);
+    if(f&&leg>EPS)for(const s of Object.values(SIDES))if(valid(out,[s.heel,s.hip])){
+      const dx=(point(s.hip).x+f.sign*targets.overstride*leg-point(s.heel).x)/aspect;
+      for(const i of [s.ank,s.heel,s.toe])if(usable(out[i]))out[i].x+=dx;
     }
   }
   return out;

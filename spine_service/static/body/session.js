@@ -1,4 +1,4 @@
-﻿// Stateless input frames -> bounded detector state and derived Rep records. No images are retained.
+// Stateless input frames -> bounded detector state and derived Rep records. No images are retained.
 import { DRILLS } from "./contract.js";
 import { computeMetrics } from "./angles.js";
 import { createDrillTracker } from "./drills.js";
@@ -84,6 +84,7 @@ export function createSession({mode,drill,evaluate=()=>[],onEvent=()=>{},onRep=(
     const viewOK=Boolean(analysis[required]&&analysis.present&&feet);
     const visibility=mean(lm.map(p=>visible(p)?Math.min(1,p.visibility??1):0));
     const s={t:frame.t,lm,metrics,analysis,visibility,viewOK,aspect:ratio};lastSample=s;
+    const actions=detector.push(s);
     if(active)record(active,s);
     if(viewOK&&!active&&s.t>=restUntil)state("ready");
     if(!viewOK&&!active)state("setup");
@@ -94,7 +95,7 @@ export function createSession({mode,drill,evaluate=()=>[],onEvent=()=>{},onRep=(
         const p=pairs.get(base)??{L:0,R:0,n:0};p.L+=L;p.R+=R;p.n++;pairs.set(base,p);
       }
     }
-    process(detector.push(s),s);
+    process(actions,s);
   }
   function symmetry(){
     const values=new Map();
