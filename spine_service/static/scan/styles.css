@@ -40,13 +40,13 @@ kbd { font: 600 13px ui-monospace, monospace; border: 1px solid #4b5d7a; border-
 .banner.bad { border-color: var(--bad); }
 .splash { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba(6,11,22,.78); text-align: center; padding: 24px; animation: fade .35s ease; }
 .splash span { color: var(--accent); font-size: clamp(18px, 2vw, 26px); font-weight: 700; letter-spacing: 3px; text-transform: uppercase; }
-.splash strong { font-size: clamp(40px, 6vw, 84px); letter-spacing: -2px; line-height: 1; }
+.splash strong { font-size: clamp(40px, 6vw, 84px); letter-spacing: -.02em; line-height: 1; }
 @keyframes fade { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: none; } }
 
 /* Instruction panel */
 .panel { display: flex; flex-direction: column; gap: 14px; padding: 26px 30px; border-left: 1px solid var(--line); background: var(--panel); overflow-y: auto; }
 .kicker { margin: 0; color: var(--accent); font-weight: 700; font-size: 16px; letter-spacing: 3px; text-transform: uppercase; }
-.panel h1 { margin: 0; font-size: clamp(34px, 3.4vw, 54px); line-height: 1.02; letter-spacing: -1.5px; }
+.panel h1 { margin: 0; font-size: clamp(34px, 3.4vw, 54px); line-height: 1.02; letter-spacing: -.02em; }
 .figure { color: var(--text); height: clamp(130px, 22vh, 220px); }
 .figure svg { height: 100%; width: auto; display: block; }
 .instruction { margin: 0; font-size: clamp(20px, 1.7vw, 27px); line-height: 1.35; color: #d8e3f1; }
@@ -73,7 +73,7 @@ kbd { font: 600 13px ui-monospace, monospace; border: 1px solid #4b5d7a; border-
 .screen[hidden], .splash[hidden], .help[hidden] { display: none; }
 .card { width: min(720px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 24px; padding: 36px 40px; display: grid; gap: 18px; }
 .card.wide { width: min(1080px, 100%); }
-.card h1 { margin: 0; font-size: clamp(32px, 3.5vw, 48px); letter-spacing: -1.2px; }
+.card h1 { margin: 0; font-size: clamp(32px, 3.5vw, 48px); letter-spacing: -.02em; }
 .setup { margin: 0; padding-left: 26px; display: grid; gap: 10px; font-size: 20px; line-height: 1.4; color: #d8e3f1; }
 .note { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.55; }
 .load { display: grid; gap: 6px; font-size: 16px; color: var(--muted); min-height: 24px; }
