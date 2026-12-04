@@ -10,6 +10,16 @@ FRONTAL_STEPS = {"front_stance", "back_stance"}
 SHOULDER_STEPS = {"front_stance", "back_stance", "forward_bend", "shoulder_abduction", "walking"}
 PELVIS_LEVEL_STEPS = {"front_stance", "back_stance", "walking"}
 
+# Shared protocol applicability for live measurements and uploaded scan summaries.
+METRICS_BY_STEP = {
+    step: (set(["neck.forward_deg", "upper_back.kyphosis_deg", "lower_back.lordosis_deg", "pelvis.tilt_deg"])
+           if step in SIDE_STEPS else set())
+          | ({"upper_back.lateral_deg", "lower_back.lateral_deg"} if step in FRONTAL_STEPS else set())
+          | ({"shoulders.height_diff_deg"} if step in SHOULDER_STEPS else set())
+          | ({"pelvis.obliquity_deg"} if step in PELVIS_LEVEL_STEPS else set())
+    for step in MEASURE_STEPS
+}
+
 
 def _halves(spine):
     mid = len(spine) // 2

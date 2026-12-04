@@ -74,3 +74,14 @@ def test_missing_ears_do_not_produce_confident_head_angle():
     s[BODY_INDEX["ear_l"]] = s[BODY_INDEX["ear_r"]] = .05
     result = Pipeline(lambda _: (k, s), TH).process(IMG, "s", "side_stance", 0)
     assert not result.quality.ok and all(r.status == "unknown" for r in result.regions)
+
+
+def test_occluded_nose_cannot_reverse_signed_side_pose():
+    from spine_service.keypoints import BODY_INDEX
+    k, s = make_raw({**upright_body(), "nose": (20, 50)}, straight_spine(bottom=(130, 300)))
+    s[BODY_INDEX["nose"]] = 0
+    pipeline = Pipeline(lambda _: (k, s), TH)
+    result = pipeline.process(IMG, "s", "side_stance", 0)
+    assert not result.quality.ok and "low_confidence:nose" in result.quality.issues
+    assert not result.bones and all(not r.angles for r in result.regions)
+    assert pipeline.process(IMG, "s", "front_stance", 1).quality.ok

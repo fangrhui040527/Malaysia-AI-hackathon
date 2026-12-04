@@ -92,3 +92,12 @@ def test_unexpected_metrics_return_validation_error_not_server_error():
 def test_partial_scan_marked_in_quality_issues():
     result = summarize([frame("side_stance", {"neck": {"forward_deg": 5}})], TH)
     assert "incomplete_scan" in result.quality.issues
+
+
+@pytest.mark.parametrize("step,value", [("walking", 5), ("front_stance", 5),
+                                          ("side_stance", -1), ("side_stance", 181)])
+def test_wrong_view_or_out_of_range_measurement_rejected(step, value):
+    valid = frame("side_stance", {"neck": {"forward_deg": 10}})
+    invalid = frame(step, {"neck": {"forward_deg": value}})
+    with pytest.raises(ValueError):
+        summarize([valid, invalid], TH)

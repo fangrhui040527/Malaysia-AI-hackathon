@@ -72,6 +72,9 @@ def quality_gate(kp: NamedKeypoints, step: Step | None = None) -> Quality:
             issues.append(f"low_confidence:{name}")
     if step == "side_stance" and max(kp.scores["ear_l"], kp.scores["ear_r"]) < MIN_KP_SCORE:
         issues.append("low_confidence:ear")
+    # Side-view signs come from nose-vs-ear facing; an occluded nose could flip every sagittal rotation.
+    if step == "side_stance" and kp.scores["nose"] < MIN_KP_SCORE:
+        issues.append("low_confidence:nose")
     if mean < MIN_MEAN_SCORE:
         issues.append("low_mean_confidence")
     return Quality(ok=not issues, confidence=round(min(max(mean, 0.0), 1.0), 3), issues=issues)

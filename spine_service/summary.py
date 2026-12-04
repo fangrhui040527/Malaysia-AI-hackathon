@@ -1,6 +1,7 @@
 from collections import defaultdict
 from statistics import median
 
+from spine_service.angles import METRICS_BY_STEP
 from spine_service.contract import MEASURE_STEPS, REGION_IDS, Quality, Region, SpinalStatus
 from spine_service.status import Thresholds, region_status
 
@@ -34,8 +35,11 @@ def summarize(frames: list[SpinalStatus], thresholds: Thresholds) -> SpinalStatu
             if r.status == "unknown":
                 continue
             for m, v in r.angles.items():
-                if f"{r.id}.{m}" not in thresholds:
-                    raise ValueError(f"unsupported metric: {r.id}.{m}")
+                metric = f"{r.id}.{m}"
+                if metric not in thresholds or metric not in METRICS_BY_STEP[f.step]:
+                    raise ValueError(f"unsupported metric for {f.step}: {metric}")
+                if not 0 <= v <= 180:
+                    raise ValueError(f"invalid measurement: {metric}")
                 values[r.id][m].append(v)
             if r.angles:
                 confs[r.id].append(r.confidence)
