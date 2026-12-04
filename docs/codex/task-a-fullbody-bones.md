@@ -86,8 +86,20 @@ Standalone test page with the same import map as `scan/spine.html` (three 0.170 
 2. All tests pass.
 3. The handoff note at the bottom of this file is filled in: what is done, what is not, the triangle count and file size, the exact download used (name, size, date), and any contract additions you need.
 
-## Handoff note (fill in)
-- Status:
-- glb: tris / MB / source archive:
-- Contract additions requested:
-- Known issues:
+## Handoff note · 5 Dec 2026 (MYT)
+
+- Status — A1–A5 implemented on `codex/fullbody-bones`. Open `/body/skeleton.html` for the anatomical mesh and `/body/skeleton.html?procedural=1` for the procedural rig. Both expose all 55 contract bone IDs. Both support click/focus, highlights and labels, views, scale, spine angles, pose morphing, a neutral ghost and PNG snapshots.
+- Asset — 245,002 triangles, 1,155,804 bytes (1.156 MB), 1.75 m standing height and feet at y = 0. Final GLB SHA-256 `73b4cb18b2b9bf1cbf52ea72701beee638849159ed03b06cf1e53ee2fb4d2019`. The approved meshes account for 54 selectable groups. The separate coccyx is a 200-triangle procedural proxy. The IS-A table has no separately named coccyx, and the sacrum OBJ has one main connected body plus tiny surface fragments. The manifest records this exception and lists the actual OBJ English names for every sourced group.
+- Coordinates — Source left femur and patella have positive x and the right pair negative x. The right patella lies anterior to the right tibia at a more negative source y. Source z increases from the feet to the skull. Conversion to viewer coordinates is (x, z, −y), followed by uniform scaling and recentering relative to the feet and pelvis. Joint pivots use the transformed bones’ centres and proximal/distal bounds.
+- Download — DBCLS BodyParts3D IS-A release 4.0, approved and fetched on 5 Dec 2026 MYT. Total 143,987,512 bytes. The following raw files stay under the ignored `.cache/bodyparts3d/`. [Source README and CC BY 4.0 terms](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/README_e.html).
+
+| Source file | Bytes | SHA-256 |
+|---|---:|---|
+| [isa_BP3D_4.0_obj_99.zip](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/isa_BP3D_4.0_obj_99.zip) | 142,717,267 | `ac7d9ab0b3d75b4c75445f0f39e3782f309bbb321d2191f449773107ae504793` |
+| [isa_parts_list_e.txt](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/isa_parts_list_e.txt) | 128,086 | `ab7796deedd49205e77f3609a1cb8c53e2bbee14ecb5c9a6ca05227469780513` |
+| [isa_element_parts.txt](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/isa_element_parts.txt) | 1,142,159 | `a3de74423f943b0d724ae8f59b3a817f87c423a544f8db98113b1980817cbeaf` |
+
+- Rebuild — From the repository root, run `uv run --script scripts/build_skeleton.py` with the three files in the cache and Node 18+ / npm available. The script verifies their SHA-256 hashes, joins the English name list and element membership table, simplifies and rigs the meshes, and runs gltfpack 1.0.0. uv provisions isolated, version-pinned NumPy, SciPy, trimesh and fast-simplification via the script's metadata. npm retrieves the pinned compressor on first use or the script uses the existing local cache. Two builds produced the same GLB hash and triangle count.
+- Verification — All 170 Python tests and 44 Node tests passed on this branch. Headless Chrome with WebGL2 loaded both models, tested all seven mode controls, identified a mesh by raycast, morphed and exaggerated the pose, changed views, kept a long label inside a 215 × 220 px viewer, disposed the renderer and downloaded a 600 × 900 PNG. The anatomical run checked exact highlight names and preservation of the mounted canvas dimensions during snapshot export. Both sources completed without console errors.
+- Performance and environment — The anatomical demo became usable in 0.60–1.31 s on localhost. The procedural demo became usable in 0.64 s. A 90-frame animation sample averaged 60 fps with pulsing enabled on the host NVIDIA GeForce RTX 4060 via ANGLE/D3D11. Laptop integrated-GPU performance remains unmeasured. The test server ran the Task A FastAPI app on port 5173 using the original checkout’s existing CPU checkpoint and Python environment.
+- Contract additions requested — None. Cadence, timing and other non-angle metrics have no unique skeletal pose. Their flags can still highlight bones. The corrected pose uses the numerical boundary supplied by each angular flag; inference of clinical joint targets is outside this viewer.
