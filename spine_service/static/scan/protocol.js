@@ -1,9 +1,9 @@
-// Pure scan-protocol logic: no DOM, no camera. Unit-tested with `node --test tests/js`.
+// Pure scan-protocol logic: no DOM, no camera. Unit-tested with `node --test tests/js/protocol.test.mjs`.
 // Landmarks follow MediaPipe Pose (33 points, normalized 0..1, raw = unmirrored camera image).
 
 export const LM = {
   NOSE: 0, L_EAR: 7, R_EAR: 8, L_SH: 11, R_SH: 12, L_WR: 15, R_WR: 16,
-  L_HIP: 23, R_HIP: 24, L_ANK: 27, R_ANK: 28,
+  L_HIP: 23, R_HIP: 24, L_KNEE: 25, R_KNEE: 26, L_ANK: 27, R_ANK: 28,
 };
 
 export const HOLD_MS = 2000;      // steady time per repeat
@@ -54,7 +54,7 @@ export const STEPS = [
 
 export const CHECK_LABELS = {
   present: "You are in the picture",
-  body: "Head to feet in view",
+  body: "Head to knees in view",
   distance: "Good distance",
   front: "Facing the camera",
   side: "Side-on to the camera",
@@ -66,7 +66,7 @@ export const CHECK_LABELS = {
 
 const HINTS = {
   present: "Step into the picture",
-  body: "Step back until your head and feet are both in the picture",
+  body: "Step back until your head and knees are both in the picture",
   far: "Come a little closer",
   near: "Step back a little",
   front: "Turn to face the camera",
@@ -92,15 +92,16 @@ export function analyzePose(lm, aspect = 4 / 3) {
   const torso = Math.hypot(shoulderMid.x - hipMid.x, shoulderMid.y - hipMid.y);
   const shoulderW = Math.abs(P(LM.L_SH).x - P(LM.R_SH).x);
   const head = [LM.NOSE, LM.L_EAR, LM.R_EAR];
-  const feet = [LM.L_ANK, LM.R_ANK];
+  // The spine model needs neck to hips; knees in view keeps the hips well inside the frame.
+  const legs = [LM.L_KNEE, LM.R_KNEE];
 
   const body = present
-    && [...core, ...feet].every((i) => vis(lm, i) > 0.5 && inside(lm[i]))
+    && [...core, ...legs].every((i) => vis(lm, i) > 0.5 && inside(lm[i]))
     && head.some((i) => vis(lm, i) > 0.3 && inside(lm[i]));
   const top = Math.min(...head.map((i) => lm[i].y));
-  const bottom = Math.max(lm[LM.L_ANK].y, lm[LM.R_ANK].y);
-  const height = bottom - top;
-  const distance = height < 0.5 ? "far" : height > 0.93 ? "near" : "ok";
+  // Head-to-hip span (about half of standing height) works even when the feet are out of frame.
+  const height = (lm[LM.L_HIP].y + lm[LM.R_HIP].y) / 2 - top;
+  const distance = height < 0.22 ? "far" : height > 0.55 ? "near" : "ok";
 
   const ratio = torso > 0 ? shoulderW / torso : 0;
   // Unmirrored image: facing the camera puts the person's LEFT shoulder on the image RIGHT.

@@ -1,4 +1,4 @@
-// Run: node --test tests/js
+// Run: node --test tests/js/protocol.test.mjs
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -63,8 +63,12 @@ test("arms out and forward bend", () => {
 
 test("hints: not present, cut-off feet, too far, not still", () => {
   assert.equal(evaluateStep(step("front_stance"), analyzePose(null), true).message, "Step into the picture");
-  const cut = analyzePose(pose({ ...FRONT, [LM.L_ANK]: [0.55, 1.05], [LM.R_ANK]: [0.45, 1.05] }), 1);
+  const cut = analyzePose(pose({ ...FRONT, [LM.L_KNEE]: [0.55, 1.05], [LM.R_KNEE]: [0.45, 1.05] }), 1);
   assert.equal(evaluateStep(step("front_stance"), cut, true).failing, "body");
+  const feetOut = analyzePose(pose({ ...FRONT, [LM.L_ANK]: [0.55, 1.05, 0.1], [LM.R_ANK]: [0.45, 1.05, 0.1] }), 1);
+  assert.equal(evaluateStep(step("front_stance"), feetOut, true).ok, true);
+  const close = analyzePose(pose({ ...FRONT, [LM.L_HIP]: [0.55, 0.8], [LM.R_HIP]: [0.45, 0.8] }), 1);
+  assert.equal(close.distance, "near");
   const small = Object.fromEntries(Object.entries(FRONT).map(([i, [x, y]]) => [i, [x, 0.4 + y * 0.4]]));
   const far = analyzePose(pose(small), 1);
   assert.equal(far.distance, "far");
