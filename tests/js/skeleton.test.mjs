@@ -27,6 +27,20 @@ test("only a flagged component is corrected to its screening boundary", () => {
   assert.deepEqual(p.knee_R, [50,14,0]);
 });
 
+
+test("rule-table absolute and side-gap flags preserve direction and ignore fatigue percentages", () => {
+  const p = poseFromMetrics({pelvis_drop:-12,shoulder_elev_L:125,shoulder_elev_R:155,knee_valgus_R:14});
+  const fixed = correctedPose(p, [
+    {metric:"abs:pelvis_drop",value:12,threshold:5},
+    {metric:"diff:shoulder_elev",side:"L",value:30,threshold:10},
+    {rule:"fatigue.lunge",metric:"knee_valgus_R",value:60,threshold:30,unit:"% drift"},
+  ]);
+  assert.deepEqual(fixed.pelvis,[0,0,-5]);
+  assert.deepEqual(fixed.shoulder_L,[0,145,0]);
+  assert.deepEqual(fixed.shoulder_R,p.shoulder_R);
+  assert.deepEqual(fixed.knee_R,p.knee_R);
+});
+
 test("pose interpolation preserves endpoints and interpolates absent joints from neutral", () => {
   const a = { knee_L: [30,0,0] }, b = { elbow_R: [80,0,0] };
   assert.deepEqual(lerpPose(a,b,0), a);
@@ -56,4 +70,3 @@ test("visual knee bend goes back, hip flexion goes forward, valgus is mirrored a
   assert.equal(rotationDegrees("hip_L",[40,0,0],1)[0], -40);
   assert.ok(rotationDegrees("knee_L",[90,30,0],3)[0] < 160);
 });
-

@@ -42,8 +42,22 @@ export function poseFromMetrics(metrics = {}) {
 
 export function correctedPose(pose = {}, flags = []) {
   const out = copy(pose);
-  for (const { metric, value, threshold } of flags) {
-    if (!Number.isFinite(value) || !Number.isFinite(threshold)) continue;
+  for (const { metric, value, threshold, side, unit } of flags) {
+    if (!Number.isFinite(value) || !Number.isFinite(threshold) || unit?.includes("%")) continue;
+    if (metric?.startsWith("abs:")) {
+      for (const [id,axis,angle] of mapped(metric.slice(4),threshold)) {
+        if (out[id]) out[id][axis] = clamp(out[id][axis],-Math.abs(angle),Math.abs(angle));
+      }
+      continue;
+    }
+    if (metric?.startsWith("diff:")) {
+      const base = metric.slice(5);
+      if (!Object.hasOwn(axes,base) || !["L","R"].includes(side)) continue;
+      const [joint,axis] = axes[base], lower = out[joint+"_"+side];
+      const other = out[joint+"_"+(side==="L"?"R":"L")];
+      if (other && lower) lower[axis] = Math.max(lower[axis],other[axis]-threshold);
+      continue;
+    }
     // Absolute-magnitude screens retain the measured direction on correction.
     const bound = value < 0 && threshold > 0 ? -threshold : threshold;
     for (const [id,axis,angle] of mapped(metric,bound)) if (out[id]) out[id][axis] = angle;
@@ -169,4 +183,3 @@ export function proceduralRig() {
   }
   return {joints,parts};
 }
-
