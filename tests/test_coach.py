@@ -206,6 +206,11 @@ def test_system_prompt_has_tables():
     assert "EVIDENCE" in p and "ISB2005" in p and "lateral_band_walk" in p and "lunge.knee_valgus" in p
 
 
+def test_ui_files_revalidate():
+    with make_app() as c:
+        assert c.get("/body/app.js").headers["cache-control"] == "no-cache"
+
+
 def test_root_opens_body_check():
     with make_app() as c:
         r = c.get("/", follow_redirects=False)

@@ -170,7 +170,7 @@ async function showResults() {
   await setupPoses();
   renderReplay();
   const top = S.flags.find((f) => f.bones.length);
-  selectBone(top ? top.bones[0] : null);
+  selectBone(top ? top.bones[0] : null, { focus: false }); // open on the whole body; tapping a bone zooms in
   await refreshCoach();
 }
 
@@ -321,9 +321,9 @@ async function setupPoses() {
   $("morph").value = 0;
 }
 
-function selectBone(id) {
+function selectBone(id, { focus = true } = {}) {
   S.bone = id;
-  if (id) S.viewer?.focus(id);
+  if (id && focus) S.viewer?.focus(id);
   renderBoneCard();
 }
 

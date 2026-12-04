@@ -65,6 +65,14 @@ def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None, coach: Coach 
     coach = coach or Coach()
     app.add_middleware(CORSMiddleware, allow_origins=UI_ORIGINS, allow_methods=["GET", "POST"], allow_headers=["content-type"])
 
+    @app.middleware("http")
+    async def revalidate_ui_files(request: Request, call_next):
+        # ES modules are cached hard by browsers; an old rules.js next to a new app.js breaks the page.
+        response = await call_next(request)
+        if request.url.path.startswith(("/body/", "/scan/")):
+            response.headers.setdefault("Cache-Control", "no-cache")
+        return response
+
     @app.get("/debug", include_in_schema=False)
     def debug_page():
         return FileResponse(Path(__file__).parent / "static/debug.html")
