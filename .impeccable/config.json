@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-04T12:54:46.076Z",
+        "reason": "Claude: matches the existing /debug bench font stack in this project (Inter, Segoe UI fallback); kept for consistency"
+      }
+    ]
+  }
+}
