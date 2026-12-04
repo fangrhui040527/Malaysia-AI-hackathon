@@ -12,7 +12,8 @@ import numpy as np
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
@@ -58,6 +59,12 @@ def create_app(pipeline: Pipeline) -> FastAPI:
     @app.get("/debug", include_in_schema=False)
     def debug_page():
         return FileResponse(Path(__file__).parent / "static/debug.html")
+
+    @app.get("/scan", include_in_schema=False)
+    def scan_redirect():
+        return RedirectResponse("/scan/")
+
+    app.mount("/scan", StaticFiles(directory=Path(__file__).parent / "static/scan", html=True), name="scan")
 
     @app.get("/debug/sample", include_in_schema=False)
     def public_sample():

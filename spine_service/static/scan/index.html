@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CueLab · Posture scan</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="mark" aria-hidden="true"></span>CueLab<span class="sub">Posture scan</span></div>
+  <ol class="progress" id="progress" aria-label="Scan steps"></ol>
+  <button class="ghost" id="mute" aria-pressed="false">Voice on</button>
+</header>
+
+<main class="stage">
+  <section class="camera" aria-label="Camera view">
+    <video id="video" playsinline muted></video>
+    <canvas id="overlay" aria-hidden="true"></canvas>
+    <div class="guide" aria-hidden="true"></div>
+    <div class="splash" id="splash" hidden><span id="splashKicker"></span><strong id="splashTitle"></strong></div>
+    <div class="banner" id="banner" role="status" aria-live="polite"></div>
+  </section>
+
+  <aside class="panel">
+    <p class="kicker" id="kicker">Getting ready</p>
+    <h1 id="title">Posture scan</h1>
+    <div class="figure" id="figure"></div>
+    <p class="instruction" id="instruction"></p>
+    <ul class="checks" id="checks"></ul>
+    <div class="holdrow">
+      <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+        <circle cx="60" cy="60" r="52" class="ring-bg"/>
+        <circle cx="60" cy="60" r="52" class="ring-fg" id="ringFg"/>
+      </svg>
+      <div>
+        <div class="reps" id="reps" aria-label="Repeats"></div>
+        <div class="hold-label" id="holdLabel"></div>
+      </div>
+    </div>
+    <div class="help" id="help" hidden>
+      <span>Having trouble?</span>
+      <button id="force">Capture anyway <kbd>Space</kbd></button>
+      <button class="ghost" id="skip">Skip step <kbd>S</kbd></button>
+    </div>
+  </aside>
+</main>
+
+<section class="screen" id="intro">
+  <div class="card">
+    <p class="kicker">Before you start</p>
+    <h1>Set up in 30 seconds</h1>
+    <ol class="setup">
+      <li><strong>Laptop at waist height</strong>, about 2.5 metres (3 big steps) away.</li>
+      <li><strong>Fitted top</strong>, hair tied up, so the back is easy to see.</li>
+      <li><strong>Clear space</strong> to walk two steps toward the camera.</li>
+      <li><strong>Good light</strong> in front of you, not a bright window behind.</li>
+    </ol>
+    <p class="note">You will be asked to do six simple poses. The scan moves on by itself once you hold each pose still. Video stays on this laptop.</p>
+    <div class="load" id="loadStatus" role="status" aria-live="polite"></div>
+    <button class="primary" id="start" disabled>Start scan</button>
+  </div>
+</section>
+
+<section class="screen" id="results" hidden>
+  <div class="card wide">
+    <p class="kicker">Scan complete</p>
+    <h1>Your posture snapshot</h1>
+    <div class="regions" id="regionCards"></div>
+    <p class="note" id="resultNote"></p>
+    <div class="actions">
+      <button class="primary" id="again">Scan again</button>
+      <button class="ghost" id="download">Download data</button>
+    </div>
+  </div>
+</section>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

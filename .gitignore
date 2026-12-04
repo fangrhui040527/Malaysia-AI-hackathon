@@ -7,3 +7,5 @@ models/
 artifacts/
 debug_*.png
 fixtures/*.jpg
+
+spine_service/static/scan/vendor/
