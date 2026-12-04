@@ -1,0 +1,11 @@
+{
+  "_note": "UNCALIBRATED demo values. Replaced in Task 12 from team scans. Owner: Allen.",
+  "neck.forward_deg":          {"normal": [0, 15], "watch": [15, 25]},
+  "upper_back.kyphosis_deg":   {"normal": [0, 25], "watch": [25, 40]},
+  "upper_back.lateral_deg":    {"normal": [0, 4],  "watch": [4, 8]},
+  "lower_back.lordosis_deg":   {"normal": [0, 25], "watch": [25, 40]},
+  "lower_back.lateral_deg":    {"normal": [0, 4],  "watch": [4, 8]},
+  "pelvis.tilt_deg":           {"normal": [0, 15], "watch": [15, 25]},
+  "pelvis.obliquity_deg":      {"normal": [0, 2],  "watch": [2, 4]},
+  "shoulders.height_diff_deg": {"normal": [0, 2],  "watch": [2, 4]}
+}
