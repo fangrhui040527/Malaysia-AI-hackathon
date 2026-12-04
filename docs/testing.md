@@ -71,6 +71,12 @@ Two phone clips of one adult (576×1024 portrait, laptop-height view; kept local
 - 12 Python tests cover the Hi3D client and routes against a fake MCP server; 4 JS tests cover region bands, levels and the rotation mapping.
 - Not verified: rig axes against the measured angles on a real person, a full scan ending on the results viewer with the webcam, devices without WebGL.
 
+## Clearer 3D angles, 2026-12-04, Claude
+
+- Third clip (46 s): 5 of 6 steps (no arms-out pose in the clip), 594/594 frames quality-ok, neck 24.7° (watch), pelvis obliquity 3.2° (watch). A side frame shows the head looking ahead, so the neck reading is not the head-turn artefact.
+- Posed viewer in the browser with clip 2 and clip 3: neck line measured 24.6° at Real, 49.3° at ×2 and 74.0° at ×3 for a 24.7° reading; 17.7° at ×2 for clip 2 (8.9°). Turning posing off restores the model (-13.4°). Labels for off-screen pieces hide in the neck close-up. Same controls on the `/scan/` results screen.
+- 5 new JS tests (neck spread, scaling, label text, colour levels, label layout).
+
 ## Pending human/team acceptance
 
 User explicitly chose public samples now and webcam testing later. Still required:

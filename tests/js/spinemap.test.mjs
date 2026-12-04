@@ -46,3 +46,41 @@ test("bone degrees convert to three.js radians for a model facing +Z", () => {
   assert.equal(ry, 0);
   assert.ok(Math.abs(rz + (5 * Math.PI) / 180) < 1e-12); // -Z rotation tips +Y toward +X (viewer's right)
 });
+
+import { describeAngle, heatLevel, layoutLabels, poseAngles, scaleAngles } from "../../spine_service/static/scan/spinemap.js";
+
+test("measured neck lean beyond the model's own lean bends the neck forward, spread over C1-C7", () => {
+  const summary = { regions: [{ id: "neck", angles: { forward_deg: 24 } }], bones: { C3: [1, 0, 0.5], L5: [6, 0, -1], skull: [15, 0, 0] } };
+  const a = poseAngles(summary, 10); // model already leans 10 deg -> 14 deg more, 2 per level
+  for (const id of ["C1", "C2", "C4", "C5", "C6", "C7"]) assert.deepEqual(a[id], [2, 0, 0], id);
+  assert.deepEqual(a.C3, [3, 0, 0.5]);
+  assert.deepEqual(a.L5, [6, 0, -1]);
+  assert.equal(a.skull, undefined); // no skull in the model; the neck carries the head position
+  assert.deepEqual(poseAngles({ bones: { L5: [1, 0, 0] } }, 10), { L5: [1, 0, 0] }); // no neck reading: untouched
+  assert.deepEqual(poseAngles(null), {});
+});
+
+test("exaggeration multiplies every angle", () => {
+  assert.deepEqual(scaleAngles({ L5: [2, 0, -1], pelvis: [1, 0, 3] }, 3), { L5: [6, 0, -3], pelvis: [3, 0, 9] });
+});
+
+test("angle labels use plain directions and skip tiny angles", () => {
+  assert.equal(describeAngle([6.28, 0, -1.03]), "6.3° forward · 1.0° to their right");
+  assert.equal(describeAngle([-2.54, 0, 0.2]), "2.5° back");
+  assert.equal(describeAngle([0.2, 0, 0.89]), "0.9° to their left");
+  assert.equal(describeAngle([0.1, 0, -0.3]), "");
+  assert.equal(describeAngle(undefined), "");
+});
+
+test("heat level grows with the size of the angle", () => {
+  assert.equal(heatLevel([0.5, 0, 0.5]), 0);
+  assert.equal(heatLevel([2, 0, 0]), 1);
+  assert.equal(heatLevel([-4, 0, 1]), 2);
+  assert.equal(heatLevel([6.28, 0, -1.03]), 3);
+});
+
+test("labels keep their order and a minimum gap, inside the view", () => {
+  assert.deepEqual(layoutLabels([50, 52, 120], 16, 0, 200), [50, 66, 120]);
+  assert.deepEqual(layoutLabels([190, 195], 16, 0, 200), [176, 192]); // pushed back up from the bottom edge
+  assert.deepEqual(layoutLabels([], 16, 0, 200), []);
+});

@@ -96,13 +96,27 @@ kbd { font: 600 13px ui-monospace, monospace; border: 1px solid #4b5d7a; border-
 .region.check { --tone: var(--bad); } .region.check .chip { color: var(--bad); }
 .region.unknown .chip { color: var(--muted); }
 .actions { display: flex; gap: 12px; flex-wrap: wrap; }
-.result-body { display: grid; grid-template-columns: minmax(260px, 2fr) 3fr; gap: 18px; align-items: start; }
+.result-body { display: grid; grid-template-columns: minmax(320px, 1fr) 1fr; gap: 18px; align-items: start; }
 .spine3d { margin: 0; display: grid; gap: 8px; }
 .spine3d-view { height: min(62vh, 560px); border-radius: 16px; background: radial-gradient(circle at 50% 35%, #1b2a42, #0d1626 70%); border: 1px solid var(--line); overflow: hidden; cursor: grab; touch-action: none; }
 .spine3d-view canvas { display: block; width: 100%; height: 100%; }
 .spine3d figcaption { color: var(--muted); font-size: 14px; line-height: 1.45; }
 .spine3d button { justify-self: start; font-size: 16px; padding: 8px 14px; }
 .spine3d button[hidden] { display: none; }
+.spine3d-view { position: relative; }
+.spine3d-overlay { position: absolute; inset: 0; pointer-events: none; }
+.spine3d-overlay[hidden] { display: none; }
+.spine3d-overlay svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.spine3d-overlay line { stroke-width: 1.5; opacity: .85; }
+.spine3d-label { position: absolute; transform: translateY(-50%); white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 1; padding: 4px 8px; border-radius: 7px; background: rgb(9 16 29 / .86); border: 1px solid var(--tone); color: var(--text); font-variant-numeric: tabular-nums; }
+.spine3d-label.strong { font-size: 14px; padding: 6px 10px; background: var(--tone); color: #1a0d06; border-color: transparent; }
+.spine3d-tools { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.spine3d-tools .seg { display: flex; align-items: center; gap: 4px; }
+.spine3d-tools .seg[hidden], .spine3d-hint[hidden] { display: none; }
+.spine3d-tools .seg span { color: var(--muted); font-size: 13px; margin-right: 4px; }
+.spine3d .spine3d-tools button { font-size: 14px; padding: 6px 11px; border-radius: 9px; }
+.spine3d-tools button[aria-pressed="true"] { background: #29415e; border-color: var(--accent); }
+.spine3d-hint { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
 @media (max-width: 900px) { .result-body { grid-template-columns: 1fr; } }
 
 @media (max-width: 900px) {
