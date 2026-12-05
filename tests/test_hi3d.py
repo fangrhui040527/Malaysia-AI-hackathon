@@ -81,6 +81,17 @@ def make(tmp_path, fake):
     return Hi3DClient(MCP, store=tmp_path / "hi3d.json", transport=httpx.MockTransport(fake.handler))
 
 
+def test_saved_skeleton_is_local_read_only_and_optional(tmp_path):
+    fake = FakeHi3D()
+    client = make(tmp_path, fake)
+    args = {"path": "hi3d.json"}
+    assert client.call_tool("cuelab_saved_skeleton", args)["structuredContent"]["replay"] is None
+    replay = {"label": "Example", "gif": "data:image/gif;base64,R0lGODlh"}
+    (tmp_path / "saved-skeleton.json").write_text(json.dumps(replay))
+    assert client.call_tool("cuelab_saved_skeleton", args)["structuredContent"]["replay"] == replay
+    assert not fake.calls and not (tmp_path / "pose-credits.db").exists()
+
+
 def test_webcam_budget_survives_restarts_and_concurrent_requests(tmp_path):
     from concurrent.futures import ThreadPoolExecutor
 

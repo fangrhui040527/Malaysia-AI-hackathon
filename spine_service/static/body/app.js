@@ -9,7 +9,7 @@ import { mountPainMap } from "./painmap.js";
 import { mountBones2D } from "./bones2d.js";
 import { demoSession } from "./demo.js";
 import { demoMovement, movementHighlight, movementTable, positionHighlight } from "./movement.js";
-import { checkBudget, gifCost, reviewPoses } from "./hi3d-poses.js";
+import { checkBudget, gifCost, reviewPoses, showSavedSkeleton } from "./hi3d-poses.js";
 import { makeShareCard, saveHistory, summarize } from "./share.js";
 import { api, mountPicker } from "/history/profiles.js";
 
@@ -26,7 +26,7 @@ async function refreshGifBudget() {
     autoGif = remaining >= gifCost;
     $("gifBudget").textContent = autoGif
       ? "Starting approves 3 Hi3D skeleton images at 10 credits each and 3 private models at 5 each. Only pose descriptions leave this device. Keep this tab open while your GIF is made."
-      : `Tracking is free. The GIF needs ${gifCost} credits and ${remaining} remain in this test budget.`;
+      : `No new Hi3D model for this check. A three-pose GIF needs ${gifCost} credits and ${remaining} remain in the test budget.`;
   } catch {
     $("gifBudget").textContent = "Couldn’t check the Hi3D budget. Tracking is free.";
   }
@@ -686,7 +686,20 @@ function wire() {
 }
 
 async function init() {
+  if (motionTest && new URLSearchParams(location.search).get("saved") === "1") {
+    $("start").hidden = true;
+    $("savedAnalysis").hidden = false;
+    $("savedResult").append($("motionStatus"), $("motionPreview"));
+    $("motionStatus").textContent = "Opening the saved Hi3D skeleton…";
+    try {
+      $("motionStatus").textContent = await showSavedSkeleton() ? "" : "No saved skeleton on this device.";
+    } catch (err) {
+      $("motionStatus").textContent = err.message;
+    }
+    return;
+  }
   $("motionTest").hidden = $("testMode").hidden = !motionTest;
+  $("motionModel").hidden = $("trackingTitle").hidden = !motionTest;
   buildModes();
   painMap = mountPainMap($("painmap"), { onChange: (ids) => { S.pain = ids; renderPainList(); } });
   wire();

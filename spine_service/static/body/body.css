@@ -123,7 +123,7 @@ input, select {
 
 /* Free movement */
 #movementResults { max-width: 860px; }
-#movementResults:has(#motionTest:not([hidden])) { max-width: 1064px; }
+#savedAnalysis, #movementResults:has(#motionTest:not([hidden])) { max-width: 1064px; }
 #motionControls label, .frame-control { display: flex; align-items: center; gap: 8px; font-size: 15px; }
 #motionCards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin: 16px 0; }
 #motionCards > div { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; text-align: center; overflow: hidden; padding-top: 8px; }
@@ -136,11 +136,14 @@ input, select {
 .frame-control input { flex: 1; accent-color: var(--watch); padding: 0; }
 #movementResults h1 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 #movementInsight { font-size: 19px; }
-#motionGif { display: block; max-width: 100%; height: auto; border-radius: 12px; margin: 12px auto; }
-#motionPreview .actions { justify-content: center; }
+#motionModel { margin-top: 16px; }
+#motionStatus + #motionPreview { margin-top: 12px; }
+#motionPreview { text-align: center; }
+#motionGif { display: block; max-width: 100%; max-height: max(360px, 55vh); border-radius: 12px; margin: 12px auto; }
+#motionPreview .actions, #modelLinks { display: flex; justify-content: center; flex-wrap: wrap; align-items: center; gap: 14px; margin: 12px 0; }
 #motionTest details { margin-top: 16px; }
 #motionTest summary { cursor: pointer; color: var(--accent); }
-@media print { #motionTest { display: none; } }
+@media print { #motionTest, #motionModel, #trackingTitle { display: none; } }
 .angle-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .angle-table th, .angle-table td { padding: 8px 4px; text-align: center; border-bottom: 1px solid var(--line); }
 .angle-table th:first-child { text-align: left; }

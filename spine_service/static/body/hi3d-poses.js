@@ -99,21 +99,44 @@ export async function generateSkeletons(poses, request, progress, record) {
   return models;
 }
 
+// Keep the last finished GIF available for another check in this tab.
+let latest;
+function showSkeleton({gif,stills,models,label}, earlier) {
+  const img = $("motionGif"), play = $("motionPlay"), scrub = $("motionFrame");
+  $("skeletonTitle").textContent = earlier
+    ? `Hi3D skeleton · Earlier recording · ${label}` : "Hi3D skeleton · This recording";
+  $("modelLinks").replaceChildren("Inspect in Hi3D", ...models.map((href,i) =>
+    Object.assign(document.createElement("a"),{href:https(href),target:"_blank",
+      rel:"noreferrer",textContent:`Pose ${i+1}`})));
+  $("motionDownload").href = gif;
+  scrub.value = 0;
+  function playback(playing) {
+    img.src = playing ? gif : stills[scrub.value];
+    play.textContent = playing ? "Stop GIF" : "Play GIF";
+  }
+  scrub.oninput = () => playback(false);
+  play.onclick = () => playback(img.src !== gif);
+  playback(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+  $("motionPreview").hidden = false;
+}
+
+export async function showSavedSkeleton(signal) {
+  const saved = latest ?? (await call("cuelab_saved_skeleton",{},signal)).replay;
+  if (!saved) return false;
+  showSkeleton(saved,true);
+  return true;
+}
+
 export function reviewPoses({clip,demo}, approved) {
   const status = $("motionStatus"), focus = $("motionFocus");
   const poses = keyPoses(clip);
   $("motionControls").hidden = !poses.length;
-  if (!poses.length) {
-    status.textContent = "Too few visible poses. No credits spent. Try again with the moving parts in view.";
-    return;
-  }
   const controller = new AbortController(), signal = controller.signal;
-  const cards = $("motionCards"), preview = $("motionPreview"), img = $("motionGif"), play = $("motionPlay");
-  const scrub = $("motionFrame"), download = $("motionDownload");
-  let url, models;
+  const cards = $("motionCards");
+  let models;
   const progress = message => { status.textContent = message; };
   cards.replaceChildren();
-  focus.value = initialFocus(clip);
+  if (poses.length) focus.value = initialFocus(clip);
   const rows = poses.map((p,i) => {
     const card = document.createElement("div"), canvas = document.createElement("canvas");
     canvas.width = 360;
@@ -135,7 +158,7 @@ export function reviewPoses({clip,demo}, approved) {
       row.image.alt = "Hi3D skeleton for pose " + (i+1);
       row.image.referrerPolicy = "no-referrer";
       row.image.src = https(task.assets[0].url);
-      row.card.append(row.image);
+      row.canvas.before(row.image);
     } else if (!image && !row.link) {
       row.link = Object.assign(document.createElement("a"),{href:https(task.model_page_url),
         target:"_blank",rel:"noreferrer",textContent:"Inspect 3D model"});
@@ -157,17 +180,10 @@ export function reviewPoses({clip,demo}, approved) {
       }
       const {blob,stills} = await motionGif(poses,urls,focus.value,signal);
       signal.throwIfAborted();
-      if (url) URL.revokeObjectURL(url);
-      download.href = url = URL.createObjectURL(blob);
-      scrub.value = 0;
-      function playback(playing) {
-        img.src = playing ? url : stills[scrub.value];
-        play.textContent = playing ? "Stop GIF" : "Play GIF";
-      }
-      scrub.oninput = () => playback(false);
-      play.onclick = () => playback(img.src !== url);
-      playback(!matchMedia("(prefers-reduced-motion: reduce)").matches);
-      preview.hidden = false;
+      if (latest) URL.revokeObjectURL(latest.gif);
+      latest = {gif:URL.createObjectURL(blob),stills,models:models.map(m => m.model_page_url),
+        label:"Previous webcam check"};
+      showSkeleton(latest,false);
       progress("Your three-second skeleton GIF is ready.");
     } catch (err) {
       if (!signal.aborted) progress(err.message + " Change the highlight to retry assembly at no charge.");
@@ -179,8 +195,14 @@ export function reviewPoses({clip,demo}, approved) {
   redraw();
   if (demo || new URLSearchParams(location.search).has("video")) {
     progress("Rehearsal only. No credits spent.");
-  } else if (!approved) {
-    progress("Tracking only. No credits spent.");
+  } else if (!approved || !poses.length) {
+    const reason = !poses.length
+      ? "Too few visible poses for a new Hi3D model. Try again with the moving parts in view."
+      : $("gifBudget").textContent || "No new Hi3D model for this check.";
+    progress(reason + " No credits spent.");
+    showSavedSkeleton(signal).catch(err => {
+      if (!signal.aborted) progress(status.textContent + " " + err.message);
+    });
   } else {
     generateSkeletons(poses,request,progress,record).then(results => {
       if (signal.aborted) return;
@@ -192,12 +214,12 @@ export function reviewPoses({clip,demo}, approved) {
   }
   return () => {
     controller.abort();
-    if (url) URL.revokeObjectURL(url);
-    focus.onchange = play.onclick = scrub.oninput = null;
+    focus.onchange = $("motionPlay").onclick = $("motionFrame").oninput = null;
     focus.disabled = false;
-    preview.hidden = true;
-    img.removeAttribute("src");
-    download.removeAttribute("href");
+    $("motionPreview").hidden = true;
+    $("motionGif").removeAttribute("src");
+    $("motionDownload").removeAttribute("href");
+    $("modelLinks").replaceChildren();
     cards.replaceChildren();
   };
 }
