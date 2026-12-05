@@ -134,7 +134,8 @@ function refreshGo() {
   $("startLive").disabled = !ok;
   $("startLive").textContent = general && motionTest ? "Check camera framing" : "Start with camera";
   $("startDemo").disabled = !ok;
-  $("startUpload").hidden = S.mode !== "badminton";
+  // Video upload checks badminton lunges. The general view (guided checks are hidden on the website) offers it too.
+  $("startUpload").hidden = !(general || S.mode === "badminton");
   $("startUpload").disabled = !ok;
   note(msg, false);
 }
@@ -653,8 +654,16 @@ function again() {
   S.session?.replay?.close?.();
   S.session = null;
   S.coach = null;
+  leaveUpload();
   show("start");
   refreshGo();
+}
+
+// Upload always analyses badminton lunges; remember the check the person came from and go back to it.
+let modeBeforeUpload = null;
+function leaveUpload() {
+  if (modeBeforeUpload) S.mode = modeBeforeUpload;
+  modeBeforeUpload = null;
 }
 
 // ---------- wiring ----------
@@ -662,14 +671,17 @@ function wire() {
   const upload = mountUpload({
     ui: Object.fromEntries(["video", "overlay", "file", "start", "pause", "reset", "back", "status"].map(k => [k, $("upload" + k[0].toUpperCase() + k.slice(1))])),
     context: ctx,
-    back: () => show("start"),
+    back: () => { leaveUpload(); show("start"); refreshGo(); },
     complete: async session => {
       S.session = session;
       try { await showResults(); }
       catch (err) { $("savedNote").textContent = `Result display failed: ${err.message}`; }
     },
   });
-  $("startUpload").onclick = () => { upload.reset(); show("upload"); };
+  $("startUpload").onclick = () => {
+    if (S.mode !== "badminton") { modeBeforeUpload = S.mode; S.mode = "badminton"; }
+    upload.reset(); show("upload");
+  };
   window.addEventListener("pagehide", () => { if (S.session?.coverage) { S.replayStop?.(); S.session.replay?.close?.(); } });
 
   for (const id of ["age", "height", "weight", "consent"]) $(id).addEventListener("input", refreshGo);

@@ -186,7 +186,9 @@ body:has(.bs-scan) { display: block; overflow: auto; font-size: 15px; }
 .bs-scan header.top { display: flex; background: none; border: 0; padding: 4px 32px 10px; gap: 16px; color: var(--cb-ink); }
 .bs-scan header.top .brand { display: none; }
 .bs-scan:has(#intro:not([hidden])) .stage, .bs-scan:has(#results:not([hidden])) .stage,
-.bs-scan:has(#intro:not([hidden])) header.top, .bs-scan:has(#results:not([hidden])) header.top { display: none; }
+.bs-scan:has(#uploadScreen:not([hidden])) .stage,
+.bs-scan:has(#intro:not([hidden])) header.top, .bs-scan:has(#results:not([hidden])) header.top,
+.bs-scan:has(#uploadScreen:not([hidden])) header.top { display: none; }
 .bs-scan .stage { height: calc(100dvh - 150px); min-height: 420px; margin: 0 20px 20px; border-radius: 24px; overflow: hidden; box-shadow: var(--cb-shadow); background: #fff; }
 .bs-scan .camera { background: #0d1633; }
 .bs-scan .panel { background: #fff; border-left: 1px solid var(--cb-line); color: var(--cb-ink); }

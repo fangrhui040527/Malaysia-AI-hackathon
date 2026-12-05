@@ -23,6 +23,7 @@ const PAGES = {
       ["movementResults", "Body check · results", "Your results"],
       ["results", "Body check · results", "Your movement report"],
       ["live", "Body check · live", "Do the drill in front of your camera", "full"],
+      ["upload", "Body check · video upload", "Upload a badminton lunge video"],
       ["start", "Body check", "General body check"],
     ],
   },
@@ -30,6 +31,7 @@ const PAGES = {
     href: "/scan/",
     screens: [
       ["results", "Spine scan · results", "Your posture snapshot"],
+      ["uploadScreen", "Spine scan · video upload", "Upload a spine scan video"],
       ["intro", "Spine scan", "Posture scan"],
       [null, "Spine scan · live", "Hold each pose until it moves on", "full"],
     ],
