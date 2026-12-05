@@ -9,12 +9,29 @@ import { mountPainMap } from "./painmap.js";
 import { mountBones2D } from "./bones2d.js";
 import { demoSession } from "./demo.js";
 import { demoMovement, movementHighlight, movementTable, positionHighlight } from "./movement.js";
-import { reviewPoses } from "./hi3d-poses.js";
+import { checkBudget, gifCost, reviewPoses } from "./hi3d-poses.js";
 import { makeShareCard, saveHistory, summarize } from "./share.js";
 import { api, mountPicker } from "/history/profiles.js";
 
 const $ = (id) => document.getElementById(id);
 const motionTest = new URLSearchParams(location.search).get("preview") === "motion";
+let autoGif = false;
+
+async function refreshGifBudget() {
+  if (!motionTest || new URLSearchParams(location.search).has("video")) return;
+  autoGif = false;
+  refreshGo();
+  try {
+    const remaining = await checkBudget();
+    autoGif = remaining >= gifCost;
+    $("gifBudget").textContent = autoGif
+      ? "Starting approves 3 Hi3D skeleton images at 10 credits each and 3 private models at 5 each. Only pose descriptions leave this device. Keep this tab open while your GIF is made."
+      : `Tracking is free. The GIF needs ${gifCost} credits and ${remaining} remain in this test budget.`;
+  } catch {
+    $("gifBudget").textContent = "Couldn’t check the Hi3D budget. Tracking is free.";
+  }
+  refreshGo();
+}
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const MODE_INFO = {
@@ -125,7 +142,8 @@ function refreshGo() {
     msg = `${task} Start about ${distance.toFixed(1)} m from the laptop.`;
   }
   $("startLive").disabled = !ok;
-  $("startLive").textContent = general && motionTest ? "Start countdown" : "Start with camera";
+  $("startLive").textContent = general && motionTest
+    ? (autoGif ? `Start countdown & approve ${gifCost} credits` : "Start countdown") : "Start with camera";
   $("startDemo").disabled = !ok;
   note(msg, false);
 }
@@ -148,6 +166,7 @@ async function startDemo() {
 
 async function startLive() {
   if (S.busy) return;
+  const approved = autoGif && S.mode === "general";
   S.busy = true;
   $("start").inert = true;
   let capture;
@@ -165,7 +184,7 @@ async function startLive() {
     const session = await capture.runLive({ mode: S.mode, ctx: ctx(), ui: liveUI(), motionTest });
     if (!session) { show("start"); return; } // cancelled
     S.session = session;
-    await showResults();
+    await showResults(approved);
   } catch (err) {
     show("start");
     note(err?.message || String(err), true);
@@ -188,7 +207,7 @@ function computeFlags() {
   S.flags = mergeFlags(rule, extra);
 }
 
-async function showResults() {
+async function showResults(approved = false) {
   if (S.mode === "general") {
     S.flags = [];
     const { demo, ranges } = S.session;
@@ -201,7 +220,7 @@ async function showResults() {
     show("movementResults");
     if (motionTest) {
       $("projectedRanges").innerHTML = movementTable(S.session.projected, true);
-      S.replayStop = reviewPoses(S.session);
+      S.replayStop = reviewPoses(S.session, approved);
     }
     return;
   }
@@ -622,6 +641,7 @@ function again() {
   S.coach = null;
   show("start");
   refreshGo();
+  refreshGifBudget();
 }
 
 // ---------- wiring ----------
@@ -678,6 +698,7 @@ async function init() {
     return;
   }
   buildSafety();
+  await refreshGifBudget();
   refreshGo();
   mountPicker($("profilePicker"), {
     onChange: (p) => { // fill the age from the profile when it is blank
