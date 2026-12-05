@@ -14,7 +14,17 @@
   .filters { display: flex; gap: 6px; background: var(--cb-card); border: 1px solid var(--cb-line); border-radius: 999px; padding: 4px; }
   .filters button { flex: 1; font: 600 12.5px var(--cb-font); border: 0; background: none; color: var(--cb-muted); padding: 8px 10px; border-radius: 999px; cursor: pointer; }
   .filters button[aria-pressed="true"] { background: var(--cb-primary); color: #fff; }
-  .side .list { max-height: calc(100dvh - 210px); overflow-y: auto; padding: 2px; }
+  .search { position: relative; }
+  .search svg { position: absolute; left: 14px; top: 50%; width: 17px; height: 17px; transform: translateY(-50%); color: var(--cb-muted); pointer-events: none; }
+  .cb .search input { width: 100%; padding: 12px 38px 12px 40px; border-radius: 999px; box-sizing: border-box; }
+  .search .clear { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; border: 0; border-radius: 50%; background: #e9eef6; color: var(--cb-muted); cursor: pointer; display: grid; place-items: center; padding: 0; }
+  .search .clear svg { position: static; transform: none; width: 14px; height: 14px; }
+  .search .clear[hidden] { display: none; }
+  .count { margin: -4px 4px 0; font-size: 12px; color: var(--cb-muted); }
+  .count:empty { display: none; }
+  .hit { display: block; margin-top: 2px; font-size: 12px; color: var(--cb-plum); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  mark { background: #ffe9a8; color: inherit; border-radius: 3px; padding: 0 1px; }
+  .side .list { max-height: calc(100dvh - 290px); overflow-y: auto; padding: 2px; }
   .detail { background: var(--cb-detail); border-radius: 28px 28px 28px 28px; padding: 20px; display: grid; gap: 16px; min-height: 420px; }
   .send { display: grid; gap: 10px; }
   @media (max-width: 900px) { .split { grid-template-columns: 1fr; } .side .list { max-height: 320px; } .detail { padding: 14px; border-radius: 24px; } }
@@ -24,9 +34,15 @@
 <main class="content">
   <div class="split">
     <aside class="side" aria-label="Saved reports">
+      <div class="search" role="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" id="q" placeholder="Search: knee, spine, badminton, June…" aria-label="Search reports" autocomplete="off">
+        <button class="clear" id="qClear" type="button" aria-label="Clear search" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
       <div class="filters" role="group" aria-label="Filter">
         <button data-f="all" aria-pressed="true">All</button><button data-f="body" aria-pressed="false">Full body</button><button data-f="spine" aria-pressed="false">Spine</button>
       </div>
+      <p class="count" id="count" role="status" aria-live="polite"></p>
       <div class="list" id="list"></div>
     </aside>
     <section class="detail" id="detail" aria-live="polite"></section>
@@ -34,28 +50,54 @@
 </main>
 
 <script type="module">
-  import { requireUser, reports, report, deleteReport, appointments, shareReport, DOCTORS, CARE_TYPES, fmtDate, fmtWhen, levelPill, esc } from "/app/store.js";
+  import { requireUser, reports, report, findings, deleteReport, appointments, shareReport, DOCTORS, CARE_TYPES, fmtDate, fmtWhen, levelPill, esc } from "/app/store.js";
   import { mountShell, ICON, toast } from "/app/shell.js";
   import { renderReport } from "/app/report-view.js";
   const user = requireUser("user");
   let filter = "all";
+  let query = "";
+
+  // Search: every word must appear somewhere in the report's name, type, findings, result or date.
+  const KIND_WORDS = { body: "full body movement check", spine: "spine posture scan back" };
+  const words = (q) => q.toLowerCase().split(/\s+/).filter(Boolean);
+  function searchable(r) {
+    const f = findings(r).map((x) => x.text);
+    const d = new Date(r.date);
+    const date = [fmtDate(r.date), d.toLocaleDateString("en-MY", { month: "long" }), d.toLocaleDateString("en-MY", { weekday: "long" })].join(" ");
+    return { f, all: [r.title, KIND_WORDS[r.kind] || r.kind, levelPill(r.level)[1], r.level, ...f, date, r.sample ? "sample demo" : ""].join(" ").toLowerCase() };
+  }
+  const matches = (r, ws) => { const s = searchable(r).all; return ws.every((w) => s.includes(w)); };
+  const highlight = (text, ws) => {
+    let out = esc(text);
+    const safe = (w) => esc(w).replace(/[.*+?^$()|[\]{}\\]/g, "\\$&");
+    for (const w of ws) out = out.replace(new RegExp("(" + safe(w) + ")", "gi"), "<mark>$1</mark>");
+    return out;
+  };
 
   function drawList() {
     const sel = location.hash.slice(1);
-    const rs = reports(user.id).filter((r) => filter === "all" || r.kind === filter);
+    const ws = words(query);
+    const byKind = reports(user.id).filter((r) => filter === "all" || r.kind === filter);
+    const rs = ws.length ? byKind.filter((r) => matches(r, ws)) : byKind;
+    document.getElementById("count").textContent = ws.length ? `${rs.length} of ${byKind.length} report${byKind.length === 1 ? "" : "s"} match` : "";
     document.getElementById("list").innerHTML = rs.map((r) => {
       const [cls, label] = levelPill(r.level);
+      const hit = ws.length ? searchable(r).f.find((t) => ws.some((w) => t.toLowerCase().includes(w))) : null;
       return `<a class="row selectable" href="#${r.id}" ${r.id === sel ? 'aria-current="true"' : ""} style="text-decoration:none;color:inherit">
         <span class="ico">${r.kind === "body" ? ICON.run : ICON.spine}</span>
-        <span class="grow"><b>${esc(r.title)}</b><small>${fmtDate(r.date)}${r.sample ? " · sample" : ""}</small></span>
+        <span class="grow"><b>${ws.length ? highlight(r.title, ws) : esc(r.title)}</b><small>${fmtDate(r.date)}${r.sample ? " · sample" : ""}</small>${hit ? `<span class="hit">${highlight(hit, ws)}</span>` : ""}</span>
         <span class="pill ${cls}">${label}</span></a>`;
-    }).join("") || `<div class="empty">Nothing saved yet.<br><a href="/body/">Start a check</a></div>`;
+    }).join("") || (ws.length
+      ? `<div class="empty">No reports match “${esc(query.trim())}”.<br><button class="btn sm soft" type="button" data-clear>Clear search</button></div>`
+      : `<div class="empty">Nothing saved yet.<br><a href="/body/">Start a check</a></div>`);
+    document.querySelector("[data-clear]")?.addEventListener("click", clearSearch);
     return rs;
   }
 
   function drawDetail() {
     const rs = drawList();
-    const r = report(location.hash.slice(1)) || rs[0];
+    const picked = report(location.hash.slice(1));
+    const r = (picked && (!query.trim() || rs.some((x) => x.id === picked.id)) ? picked : null) || rs[0] || (query.trim() ? null : picked);
     const el = document.getElementById("detail");
     if (!r || r.userId !== user.id) { el.innerHTML = `<div class="empty" style="align-self:center">Pick a report on the left.</div>`; return; }
     const accepted = appointments({ userId: user.id }).filter((a) => a.status === "accepted");
@@ -79,6 +121,11 @@
     });
   }
 
+  function clearSearch() {
+    const q = document.getElementById("q");
+    q.value = query = ""; document.getElementById("qClear").hidden = true; q.focus(); drawDetail();
+  }
+
   if (user) {
     mountShell(user, { page: "reports", eyebrow: "Saved after every scan", title: "My reports" });
     document.querySelectorAll(".filters button").forEach((b) => b.addEventListener("click", () => {
@@ -86,6 +133,10 @@
       document.querySelectorAll(".filters button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       drawDetail();
     }));
+    const q = document.getElementById("q"), qClear = document.getElementById("qClear");
+    q.addEventListener("input", () => { query = q.value; qClear.hidden = !query; drawDetail(); });
+    q.addEventListener("keydown", (e) => { if (e.key === "Escape") clearSearch(); });
+    qClear.addEventListener("click", clearSearch);
     addEventListener("hashchange", drawDetail);
     drawDetail();
   }
