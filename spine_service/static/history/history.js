@@ -8,7 +8,7 @@ const el = (tag, props = {}, ...kids) => {
   return node;
 };
 const NAMES = {
-  scoliosis: "Scoliosis", kyphosis: "Rounded upper back", hyperlordosis: "Deep lower-back curve",
+  scoliosis: "Scoliosis", uneven_side_bend: "Uneven side bending", kyphosis: "Rounded upper back", hyperlordosis: "Deep lower-back curve",
   flat_back: "Flat lower back", forward_head: "Forward head", pelvic_tilt: "Pelvic tilt",
 };
 let profiles = [], profile = null, openId = null;
@@ -58,6 +58,7 @@ async function open(id) {
   for (const r of s.reports) {
     parts.push(el("h3", { textContent: r.kind === "coach_answer" ? "Coach answer" : "Report" }), el("pre", { className: "report", textContent: r.text }));
   }
+  if (s.kind === "spine") parts.push(await ownSpine(id));
   if (s.kind === "spine") {
     const similar = el("div", { className: "row" },
       el("button", { textContent: "Similar scans (this profile)", onclick: () => showSimilar(id, "mine", list) }),
@@ -66,6 +67,40 @@ async function open(id) {
     parts.push(el("h3", { textContent: "Similar spine shapes" }), similar, list);
   }
   box.replaceChildren(...parts);
+}
+
+// This scan's own Hi3D 3D spine, when one was made (approved on the scan's results screen).
+let ownViewer = null;
+async function ownSpine(id) {
+  ownViewer?.dispose();
+  ownViewer = null;
+  const box = el("div", { className: "own" }, el("h3", { textContent: "Own 3D spine" }));
+  const row = await api(`/sessions/${id}/personal-spine`).catch(() => null);
+  if (!row || row.status === "none" || row.status === "quoted") {
+    box.append(el("p", { className: "muted", textContent: "None made for this scan." }));
+  } else if (row.status === "running") {
+    box.append(el("p", { className: "muted", textContent: `Hi3D is still making it (${row.progress ?? 0}%).` }));
+  } else if (row.status === "failed") {
+    box.append(el("p", { className: "muted", textContent: row.error || "Hi3D could not make it." }));
+  } else {
+    const view = el("div", { className: "own-view", role: "img", ariaLabel: "This scan's own 3D spine. Drag to turn it." });
+    const show = el("button", { textContent: "Show own 3D spine", onclick: async () => {
+      show.remove();
+      box.insertBefore(view, link);
+      try {
+        const { mountSpine } = await import("/scan/spine3d.js");
+        if (openId !== id) return;
+        ownViewer = mountSpine(view, null, { modelUrl: `/sessions/${id}/personal-spine.glb` });
+        await ownViewer.ready;
+      } catch (err) {
+        view.replaceWith(el("p", { className: "muted", textContent: `3D view unavailable: ${err.message}` }));
+      }
+    } });
+    const link = row.model_page_url ? el("a", { href: row.model_page_url, target: "_blank", rel: "noopener", textContent: "Open on Hi3D" })
+      : el("span");
+    box.append(show, link);
+  }
+  return box;
 }
 
 async function showSimilar(id, scope, list) {

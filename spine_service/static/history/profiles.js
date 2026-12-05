@@ -4,7 +4,7 @@
 
 const KEY = "cuelab.profile";
 const CONDITION_NAMES = {
-  scoliosis: "scoliosis", kyphosis: "rounded upper back", hyperlordosis: "deep lower-back curve",
+  scoliosis: "scoliosis", uneven_side_bend: "uneven side bending", kyphosis: "rounded upper back", hyperlordosis: "deep lower-back curve",
   flat_back: "flat lower back", forward_head: "forward head", pelvic_tilt: "pelvic tilt",
 };
 

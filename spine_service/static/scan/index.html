@@ -58,12 +58,12 @@
     <p class="kicker">Before you start</p>
     <h1>Set up in 30 seconds</h1>
     <ol class="setup">
-      <li><strong>Laptop at waist height</strong>, about 2.5 metres (3 big steps) away. Hip height is best for the forward-bend check.</li>
+      <li><strong>Laptop at waist height</strong>, about 2.5 metres (3 big steps) away.</li>
       <li><strong>Fitted top</strong>, hair tied up, so the back is easy to see.</li>
       <li><strong>Clear space</strong> to walk two steps toward the camera.</li>
       <li><strong>Good light</strong> in front of you, not a bright window behind.</li>
     </ol>
-    <p class="note">You will be asked to do six simple poses. The scan moves on by itself once you hold each pose still. Video stays on this laptop.</p>
+    <p class="note">You will be asked to do seven simple poses, including a gentle bend to each side. The scan moves on by itself once you hold each pose still. Video stays on this laptop.</p>
     <div id="profilePicker" hidden></div>
     <div class="load" id="loadStatus" role="status" aria-live="polite"></div>
     <div class="hi3d" id="hi3d" hidden>
@@ -93,6 +93,18 @@
         <div class="spine3d-view" id="spine3d" role="img" aria-label="3D model of the spine. Drag to turn it."></div>
         <figcaption id="spine3dNote">Loading 3D spine…</figcaption>
         <button class="ghost" id="poseToggle" aria-pressed="false" hidden>Pose from my scan</button>
+        <div class="personal" id="personal" hidden>
+          <div class="seg" id="modelSwitch" role="group" aria-label="Which 3D spine" hidden>
+            <button class="ghost" data-model="standard" aria-pressed="true">Standard spine (bent to your scan)</button>
+            <button class="ghost" data-model="own" aria-pressed="false">Your own 3D spine</button>
+          </div>
+          <p id="personalText" role="status" aria-live="polite"></p>
+          <div class="personal-actions">
+            <button class="primary" id="personalApprove" hidden>Approve</button>
+            <button class="ghost" id="personalDecline" hidden>No thanks</button>
+            <a id="personalLink" target="_blank" rel="noopener" hidden>Open on Hi3D</a>
+          </div>
+        </div>
       </figure>
       <div class="regions" id="regionCards"></div>
     </div>

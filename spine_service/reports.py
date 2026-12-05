@@ -3,7 +3,8 @@ Built only from stored numbers and wording, so the same result always gives the 
 from spine_service.contract import SpinalStatus
 
 CONDITION_TITLES = {
-    "scoliosis": "Scoliosis (sideways curve)", "kyphosis": "Rounded upper back (kyphosis)",
+    "scoliosis": "Scoliosis (sideways curve)", "uneven_side_bend": "Uneven side bending",
+    "kyphosis": "Rounded upper back (kyphosis)",
     "hyperlordosis": "Deep lower-back curve (lordosis)", "flat_back": "Flat lower back",
     "forward_head": "Forward head posture", "pelvic_tilt": "Pelvic tilt",
 }

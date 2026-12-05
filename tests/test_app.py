@@ -45,6 +45,14 @@ def test_ws_forward_bend_carries_the_browser_rib_hump_estimate():
         assert "error" in ws.receive_json()
 
 
+@pytest.mark.parametrize("step", ["side_bend_left", "side_bend_right"])
+def test_ws_side_bend_steps_return_the_lean(step):
+    with client().websocket_connect("/ws/infer") as ws:
+        ws.send_json({"session_id": "s", "step": step, "timestamp_ms": 5, "image_b64": jpeg_b64()})
+        reply = ws.receive_json()
+        assert reply["step"] == step and reply["side_bend_deg"] is not None
+
+
 def test_ws_bad_message_returns_error_and_stays_open():
     with client().websocket_connect("/ws/infer") as ws:
         ws.send_text(json.dumps({"session_id": "s", "step": "nope", "timestamp_ms": 5, "image_b64": ""}))
