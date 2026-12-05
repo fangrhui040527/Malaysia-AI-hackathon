@@ -6,6 +6,7 @@
 <title>CueLab · Body check</title>
 <link rel="stylesheet" href="body.css">
 <link rel="stylesheet" href="/history/profiles.css">
+<link rel="stylesheet" href="/app/body-shell.css">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -25,21 +26,17 @@
 <!-- ============ 1. Start ============ -->
 <main id="start" class="screen-start general">
   <section class="block" aria-labelledby="modeHead">
-    <h1 id="modeHead">Choose what to check</h1>
-    <div class="check-types">
-      <button class="mode" id="general" aria-pressed="true">
-        <strong>General body check</strong>
-        <span class="what">Hold still in view for 5 seconds, then move freely for 4. See your movement on a skeleton. No drills.</span>
-      </button>
-      <button class="mode" id="guided" aria-pressed="false" aria-controls="modes">
-        <strong>Guided checks</strong>
-        <span class="what">Choose a sport or posture drill for step-by-step cues, a bone map and coaching.</span>
-      </button>
+    <h1 id="modeHead">General body check</h1>
+    <p class="what">Hold still in view for 5 seconds, then move freely for 4. See your movement on a skeleton. No drills.</p>
+    <!-- Guided checks are switched off in this view. app.js still looks these buttons up by id, so they stay, hidden. -->
+    <div class="check-types" hidden>
+      <button class="mode" id="general" aria-pressed="true">General body check</button>
+      <button class="mode" id="guided" aria-pressed="false" aria-controls="modes">Guided checks</button>
     </div>
     <div class="modes guided-only" id="modes" role="radiogroup" aria-label="Guided checks"></div>
   </section>
 
-  <div class="two">
+  <div class="two guided-only">
     <section class="block" aria-labelledby="aboutHead">
       <h2 id="aboutHead">About you</h2>
       <div class="fields">
@@ -275,5 +272,6 @@
 </dialog>
 
 <script type="module" src="app.js"></script>
+<script type="module" src="/app/body-shell.js"></script>
 </body>
 </html>
