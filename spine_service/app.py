@@ -35,6 +35,7 @@ class FrameIn(BaseModel):
     step: Literal["front_stance", "side_stance", "back_stance", "forward_bend", "shoulder_abduction", "walking"]
     timestamp_ms: int = Field(ge=0, strict=True)
     image_b64: str = Field(min_length=1, max_length=(MAX_IMAGE_BYTES + 2) // 3 * 4)
+    trunk_rotation_deg: float | None = Field(default=None, ge=-45.0, le=45.0, allow_inf_nan=False)
 
 
 def decode_jpeg(b64: str) -> np.ndarray:
@@ -213,7 +214,8 @@ def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None, coach: Coach 
                     await ws.send_json({"error": "invalid frame: check session, step, timestamp and JPEG"})
                     continue
                 try:
-                    status = await run_in_threadpool(connection.process, image, frame.session_id, frame.step, frame.timestamp_ms)
+                    status = await run_in_threadpool(connection.process, image, frame.session_id, frame.step,
+                                                     frame.timestamp_ms, frame.trunk_rotation_deg)
                 except Exception:
                     connection.smoother.reset(frame.session_id)
                     log.exception("Inference failed")

@@ -8,6 +8,7 @@ from spine_service.angles import compute_angles, region_confidence
 from spine_service.bones import facing_sign, girdle_bones, skull_bone, spine_bone_rotations
 from spine_service.contract import MEASURE_STEPS, REGION_IDS, ModelInfo, Quality, Region, SpinalStatus, Step
 from spine_service.keypoints import to_named
+from spine_service.scoliosis import back_profile
 from spine_service.smoother import AngleSmoother
 from spine_service.status import Thresholds, quality_gate, region_status
 
@@ -36,11 +37,16 @@ class Pipeline:
             bones={},
         )
 
-    def process(self, image_bgr: np.ndarray, session_id: str, step: Step, timestamp_ms: int) -> SpinalStatus:
+    def process(self, image_bgr: np.ndarray, session_id: str, step: Step, timestamp_ms: int,
+                trunk_rotation_deg: float | None = None) -> SpinalStatus:
         if step not in MEASURE_STEPS:
             raise ValueError("invalid measurement step")
         with self._lock:
-            return self._process(image_bgr, session_id, step, timestamp_ms)
+            status = self._process(image_bgr, session_id, step, timestamp_ms)
+        # The browser measures the rib hump from its own body outline, so it stands apart from spine quality.
+        if step == "forward_bend" and trunk_rotation_deg is not None:
+            status.trunk_rotation_deg = round(trunk_rotation_deg, 2)
+        return status
 
     def _process(self, image_bgr, session_id, step, timestamp_ms):
         raw = self.estimator(image_bgr)
@@ -58,6 +64,7 @@ class Pipeline:
         try:
             angles = compute_angles(kp, step)
             bones = spine_bone_rotations(kp.spine, step, facing_sign(kp)) | girdle_bones(kp, step) | skull_bone(kp, step)
+            profile = back_profile(kp.spine) if step == "back_stance" else None
         except ValueError:
             return self._unknown(session_id, step, timestamp_ms,
                 Quality(ok=False, confidence=quality.confidence, issues=["invalid_geometry"]))
@@ -86,5 +93,5 @@ class Pipeline:
         ]
         return SpinalStatus(
             session_id=session_id, step=step, timestamp_ms=timestamp_ms, quality=quality, model=self.model_info,
-            regions=regions, bones={b: tuple(v) for b, v in bones_s.items()},
+            regions=regions, bones={b: tuple(v) for b, v in bones_s.items()}, back_profile=profile,
         )

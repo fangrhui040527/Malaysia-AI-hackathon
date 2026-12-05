@@ -95,6 +95,24 @@ kbd { font: 600 13px ui-monospace, monospace; border: 1px solid #4b5d7a; border-
 .region.watch { --tone: var(--accent-2); } .region.watch .chip { color: var(--accent-2); }
 .region.check { --tone: var(--bad); } .region.check .chip { color: var(--bad); }
 .region.unknown .chip { color: var(--muted); }
+.conditions { display: grid; gap: 12px; }
+.conditions h2 { margin: 0; font-size: 22px; }
+.condition-body { display: grid; grid-template-columns: minmax(200px, 260px) 1fr; gap: 18px; align-items: start; }
+.condition .angle { font-size: 22px; }
+.condition ul { margin: 0; padding-left: 18px; color: var(--text); font-size: 14px; line-height: 1.45; }
+.condition ul:empty { display: none; }
+.curve-diagram { margin: 0; display: grid; gap: 8px; }
+.curve-diagram svg { width: 100%; height: auto; background: #0d1626; border: 1px solid var(--line); border-radius: 16px; }
+.curve-diagram figcaption { color: var(--muted); font-size: 13px; line-height: 1.45; }
+.curve-diagram .torso { fill: #16233a; stroke: var(--line); stroke-width: 2; }
+.curve-diagram .plumb { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 5; }
+.curve-diagram .spine { fill: none; stroke: var(--text); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.curve-diagram .joint { fill: var(--text); }
+.curve-diagram .endplate { stroke: var(--accent-2); stroke-width: 3; stroke-linecap: round; }
+.curve-diagram .apex { fill: var(--bad); }
+.curve-diagram .angle { fill: var(--bad); font: 700 18px Inter, "Segoe UI", system-ui, sans-serif; }
+.curve-diagram .side { fill: var(--muted); font-size: 12px; }
+@media (max-width: 720px) { .condition-body { grid-template-columns: 1fr; } }
 .actions { display: flex; gap: 12px; flex-wrap: wrap; }
 .result-body { display: grid; grid-template-columns: minmax(320px, 1fr) 1fr; gap: 18px; align-items: start; }
 .spine3d { margin: 0; display: grid; gap: 8px; }

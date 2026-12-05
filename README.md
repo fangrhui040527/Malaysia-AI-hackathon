@@ -21,6 +21,16 @@ Open [the guided scan](http://127.0.0.1:8001/scan/), check the setup card, and c
 
 The service binds only to `127.0.0.1:8001`. Use `--device cpu` for explicit CPU operation. CUDA failures are not silently accepted as CPU operation.
 
+## Spinal conditions (camera screening)
+
+The results screen lists named conditions, each with an estimated angle and a level (low / possible / likely / not measured): scoliosis, rounded upper back (kyphosis), deep lower-back curve (lordosis), flat lower back, forward head posture and pelvic tilt. These are camera estimates for screening, not diagnoses; only an X-ray can confirm a curve and its Cobb angle.
+
+- **Scoliosis** (`spine_service/scoliosis.py`): each back-view frame carries `back_profile`, the 7 spine points in the neck-to-hip frame (% of trunk length, x toward the person's right). The summary takes the per-point median, finds curves (offsets beyond 1.5% of trunk length), and reports the pattern (straight, C or S), each curve's direction, apex (upper / mid / lower back) and a Cobb-style angle between the most-tilted segments above and below the apex.
+- **Rib hump**: during the forward bend the page turns on MediaPipe's body mask and measures the tilt of the bent back's top edge (`static/scan/ribhump.js`), a camera stand-in for a scoliosis meter. Only the number (`trunk_rotation_deg`, + = right side higher) is sent; the mask is never sent or kept. Works best with the camera at hip height.
+- **Levels** (`spine_service/conditions.py`, cut-offs in `config/conditions.json`, uncalibrated): scoliosis is possible from 10°, likely above 20°, and at least possible with a rib hump of 7° or more. Side-view conditions use the `config/thresholds.json` bands (normal → low, watch → possible, check → likely); flat back is flagged below 5°.
+- **Display**: condition cards, a back-view diagram of the spine line with apex and end-plate lines (`static/scan/curve-diagram.js`, sideways offsets drawn ×2), and the 3D spine posed with the back-view sideways bend. **Pose from my scan** turns to the back view when scoliosis is flagged.
+- Contract: `back_profile`, `trunk_rotation_deg` and `conditions` are optional additions to SpinalStatus 1.0; frames without them still summarize, with scoliosis marked not measured.
+
 ## 3D spine and Hi3D
 
 The results screen and [the 3D spine page](http://127.0.0.1:8001/scan/spine.html) show a three.js spine model (three 0.170 from the jsDelivr CDN). Regions marked "keep an eye on" or "check" are tinted; **Pose from my scan** applies the scan's bone rotations to the model. `spine.html` reads `?summary=<SpinalStatus JSON URL>` or the last scan saved in this browser.

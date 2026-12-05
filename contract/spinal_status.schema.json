@@ -1,5 +1,139 @@
 {
   "$defs": {
+    "Condition": {
+      "properties": {
+        "id": {
+          "enum": [
+            "scoliosis",
+            "kyphosis",
+            "hyperlordosis",
+            "flat_back",
+            "forward_head",
+            "pelvic_tilt"
+          ],
+          "title": "Id",
+          "type": "string"
+        },
+        "level": {
+          "enum": [
+            "low",
+            "possible",
+            "likely",
+            "unknown"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "angle_deg": {
+          "anyOf": [
+            {
+              "maximum": 180.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Angle Deg"
+        },
+        "pattern": {
+          "anyOf": [
+            {
+              "enum": [
+                "straight",
+                "c_curve",
+                "s_curve"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pattern"
+        },
+        "curves": {
+          "items": {
+            "$ref": "#/$defs/Curve"
+          },
+          "title": "Curves",
+          "type": "array"
+        },
+        "evidence": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "level"
+      ],
+      "title": "Condition",
+      "type": "object"
+    },
+    "Curve": {
+      "description": "One sideways curve seen from behind. Camera estimate, not an X-ray Cobb angle.",
+      "properties": {
+        "apex": {
+          "enum": [
+            "upper_back",
+            "mid_back",
+            "lower_back"
+          ],
+          "title": "Apex",
+          "type": "string"
+        },
+        "direction": {
+          "enum": [
+            "left",
+            "right"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "angle_deg": {
+          "maximum": 180.0,
+          "minimum": 0.0,
+          "title": "Angle Deg",
+          "type": "number"
+        },
+        "apex_index": {
+          "maximum": 6,
+          "minimum": 0,
+          "title": "Apex Index",
+          "type": "integer"
+        },
+        "end_segments": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "End Segments",
+          "type": "array"
+        }
+      },
+      "required": [
+        "apex",
+        "direction",
+        "angle_deg",
+        "apex_index",
+        "end_segments"
+      ],
+      "title": "Curve",
+      "type": "object"
+    },
     "ModelInfo": {
       "properties": {
         "name": {
@@ -155,6 +289,54 @@
       },
       "title": "Bones",
       "type": "object"
+    },
+    "back_profile": {
+      "anyOf": [
+        {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "maxItems": 7,
+          "minItems": 7,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Back Profile"
+    },
+    "trunk_rotation_deg": {
+      "anyOf": [
+        {
+          "maximum": 45.0,
+          "minimum": -45.0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Trunk Rotation Deg"
+    },
+    "conditions": {
+      "items": {
+        "$ref": "#/$defs/Condition"
+      },
+      "title": "Conditions",
+      "type": "array"
     }
   },
   "required": [

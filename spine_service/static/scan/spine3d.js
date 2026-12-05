@@ -445,7 +445,7 @@ function makeLabels(overlay, rig, real, summary) {
 }
 
 /** Pose toggle plus view and angle-size controls, added after `button`. */
-export function wirePoseToggle(button, viewer, info) {
+export function wirePoseToggle(button, viewer, info, posedView = "side") {
   button.parentElement.querySelector(".spine3d-tools")?.remove();
   button.hidden = !info.poseable;
   const tools = document.createElement("div");
@@ -480,7 +480,7 @@ export function wirePoseToggle(button, viewer, info) {
     scales.hidden = hint.hidden = !on;
     tools.querySelectorAll("[data-needs-pose]").forEach((b) => { b.hidden = !on; });
     describe();
-    view(on ? "side" : "front");
+    view(on ? posedView : "front"); // "back" when the scan flags a sideways curve
   };
 }
 

@@ -5,6 +5,9 @@ import {
   Steadiness, analyzePose, cropBox, evaluateStep, statusCopy,
 } from "./protocol.js";
 import { FIGURES } from "./figures.js";
+import { trunkRotationDeg } from "./ribhump.js";
+import { conditionView } from "./conditions.js";
+import { curveDiagram, EXAGGERATE } from "./curve-diagram.js";
 
 const MP_VERSION = "0.10.14";
 const CDN = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
@@ -34,6 +37,7 @@ const cctx = crop.getContext("2d");
 let tracker = null, ws = null, health = null;
 let lm = null, analysis = { present: false }, lastVideoTime = -1;
 let inflight = false, inflightSince = 0, lastSend = 0, pending = null;
+let masksOn = false, hump = null; // body mask only during the forward bend (rib-hump estimate)
 const steady = new Steadiness();
 const S = {
   phase: "intro", step: 0, rep: 0, holdMs: 0, notOkMs: 0, repOk: 0, phaseStart: 0, lastT: 0,
@@ -127,9 +131,16 @@ function begin(t = performance.now()) {
   startStep(t);
 }
 
+function setMasks(on) {
+  if (!tracker || masksOn === on) return;
+  masksOn = on; hump = null;
+  tracker.setOptions({ outputSegmentationMasks: on }).catch(() => { masksOn = false; });
+}
+
 function startStep(t) {
   const step = STEPS[S.step];
   S.rep = 0; S.force = false; S.serverIssue = null;
+  setMasks(step.id === "forward_bend");
   $("kicker").textContent = `Step ${S.step + 1} of ${STEPS.length}`;
   $("title").textContent = step.title;
   $("figure").innerHTML = FIGURES[step.figure];
@@ -227,9 +238,12 @@ function sendFrame(t) {
   cctx.drawImage(video, box.x, box.y, box.w, box.h, 0, 0, crop.width, crop.height); // unmirrored
   inflight = true; inflightSince = t; lastSend = t;
   pending = { step: S.step, rep: S.rep, phase: S.phase };
+  const id = STEPS[S.step].id;
   ws.send(JSON.stringify({
-    session_id: S.session, step: STEPS[S.step].id, timestamp_ms: Date.now(),
+    session_id: S.session, step: id, timestamp_ms: Date.now(),
     image_b64: crop.toDataURL("image/jpeg", 0.85).split(",")[1],
+    // Only the number leaves this page; the body mask itself is never sent or kept.
+    ...(id === "forward_bend" && hump != null ? { trunk_rotation_deg: hump } : {}),
   }));
 }
 
@@ -244,6 +258,7 @@ function onReply(event) {
 
 async function finish() {
   S.phase = "summary";
+  setMasks(false);
   $("banner").textContent = "Putting your results together…";
   $("banner").className = "banner ok";
   buildProgress();
@@ -347,6 +362,7 @@ function showResults(summary, error) {
   S.phase = "results";
   buildProgress();
   $("banner").textContent = "";
+  showConditions(summary);
   const cards = $("regionCards");
   cards.replaceChildren();
   if (summary) {
@@ -375,6 +391,31 @@ function showResults(summary, error) {
   showSpine(summary);
 }
 
+function showConditions(summary) {
+  const box = $("conditionCards");
+  box.replaceChildren();
+  for (const c of summary?.conditions ?? []) {
+    const v = conditionView(c);
+    const card = document.createElement("article");
+    card.className = "region condition " + v.tone;
+    card.innerHTML = "<h3></h3><span class=chip></span><strong class=angle></strong><p></p><ul></ul><small></small>";
+    card.querySelector("h3").textContent = v.title;
+    card.querySelector(".chip").textContent = v.chip;
+    card.querySelector(".angle").textContent = v.angle;
+    card.querySelector("p").textContent = v.line;
+    card.querySelector("ul").replaceChildren(...v.evidence.map((e) => Object.assign(document.createElement("li"), { textContent: e })));
+    card.querySelector("small").textContent = v.footer;
+    box.append(card);
+  }
+  $("conditions").hidden = !box.children.length;
+  const svg = curveDiagram(summary);
+  $("curveDiagram").hidden = !svg;
+  // curveDiagram builds the markup from numbers and fixed strings only.
+  $("curveSvg").innerHTML = svg ?? "";
+  $("curveNote").textContent = `Your spine line from behind. Sideways offsets drawn ×${EXAGGERATE} so they are easy to see; `
+    + "the angle is the measured estimate. Lines across the spine mark the most tilted sections of each curve.";
+}
+
 // three.js loads only when results appear, so the scan itself stays light.
 let spineViewer = null;
 async function showSpine(summary) {
@@ -387,7 +428,8 @@ async function showSpine(summary) {
     spineViewer = mountSpine($("spine3d"), summary);
     const info = await spineViewer.ready;
     note.textContent = spineCaption(info);
-    wirePoseToggle($("poseToggle"), spineViewer, info);
+    const curve = summary?.conditions?.find((c) => c.id === "scoliosis");
+    wirePoseToggle($("poseToggle"), spineViewer, info, ["possible", "likely"].includes(curve?.level) ? "back" : "side");
   } catch (err) {
     note.textContent = `3D spine unavailable: ${err.message}`;
   }
@@ -419,7 +461,13 @@ function loop() {
   const t = performance.now();
   if (!tracker || video.readyState < 2 || video.currentTime === lastVideoTime) return;
   lastVideoTime = video.currentTime;
-  lm = tracker.detectForVideo(video, t).landmarks?.[0] ?? null;
+  const result = tracker.detectForVideo(video, t);
+  lm = result.landmarks?.[0] ?? null;
+  const mask = result.segmentationMasks?.[0];
+  if (mask) {
+    hump = lm ? trunkRotationDeg(mask.getAsFloat32Array(), mask.width, mask.height, lm) : null;
+    mask.close();
+  }
   analysis = analyzePose(lm, video.videoWidth / video.videoHeight);
   steady.push(t, analysis);
   tick(t);

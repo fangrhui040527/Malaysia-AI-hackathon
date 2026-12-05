@@ -41,6 +41,32 @@ def test_median_and_reclassify():
     assert s.bones["L5"] == pytest.approx((3.0, 0.0, 6.0))
 
 
+def test_summary_screens_for_scoliosis_from_back_view_frames():
+    from tests.test_scoliosis import spine_from_tilts
+    from spine_service.scoliosis import back_profile
+    curved = back_profile(spine_from_tilts([12, 7, 2, -2, -7, -12]))
+    straight = back_profile(spine_from_tilts([0] * 6))
+    frames = [frame("back_stance", {"shoulders": {"height_diff_deg": 1.0}}, bones={"T6": (0, 0, -3.0)})
+              for _ in range(3)]
+    for f, p in zip(frames, [curved, curved, straight]):
+        f.back_profile = p
+    bend = frame("forward_bend", {"shoulders": {"height_diff_deg": 1.0}}, ok=False)
+    bend.trunk_rotation_deg = 8.0
+    s = summarize(frames + [bend], TH)
+    sco = next(c for c in s.conditions if c.id == "scoliosis")
+    assert s.back_profile == curved  # median of three frames
+    assert sco.level == "likely" and sco.pattern == "c_curve" and sco.angle_deg == pytest.approx(24.0, abs=0.01)
+    assert s.trunk_rotation_deg == 8.0
+    assert s.bones["T6"] == pytest.approx((0.0, 0.0, -3.0))  # back view now poses the sideways bend
+
+
+def test_frames_without_profiles_still_summarize_with_unknown_scoliosis():
+    s = summarize([frame("side_stance", {"neck": {"forward_deg": 10.0}})], TH)
+    conds = {c.id: c for c in s.conditions}
+    assert conds["scoliosis"].level == "unknown" and conds["forward_head"].level == "low"
+    assert s.back_profile is None and s.trunk_rotation_deg is None
+
+
 def test_no_usable_frames():
     with pytest.raises(ValueError):
         summarize([frame("side_stance", {}, ok=False)], TH)

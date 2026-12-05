@@ -1,14 +1,17 @@
 from collections import defaultdict
+from functools import cache
 from statistics import median
 
 from spine_service.angles import METRICS_BY_STEP
+from spine_service.conditions import DEFAULT_RULES, Rules, assess, load_rules
 from spine_service.contract import MEASURE_STEPS, REGION_IDS, Quality, Region, SpinalStatus
 from spine_service.status import Thresholds, region_status
 
 
 def _median_bones(frames: list[SpinalStatus]) -> dict[str, tuple[float, float, float]]:
     side = [f.bones for f in frames if f.step == "side_stance" and f.bones]
-    front = [f.bones for f in frames if f.step == "front_stance" and f.bones]
+    # Back-view rotations are already in the person's frame (bones.py flips them), so they pool with front.
+    front = [f.bones for f in frames if f.step in ("front_stance", "back_stance") and f.bones]
     names = set().union(*side, *front) if (side or front) else set()
     out = {}
     for n in sorted(names):
@@ -18,7 +21,15 @@ def _median_bones(frames: list[SpinalStatus]) -> dict[str, tuple[float, float, f
     return out
 
 
-def summarize(frames: list[SpinalStatus], thresholds: Thresholds) -> SpinalStatus:
+def _median_profile(frames: list[SpinalStatus]) -> list[tuple[float, float]] | None:
+    profiles = [f.back_profile for f in frames if f.step == "back_stance" and f.back_profile]
+    if not profiles:
+        return None
+    return [(round(median(p[i][0] for p in profiles), 3), round(median(p[i][1] for p in profiles), 3))
+            for i in range(len(profiles[0]))]
+
+
+def summarize(frames: list[SpinalStatus], thresholds: Thresholds, rules: Rules | None = None) -> SpinalStatus:
     if len({f.session_id for f in frames}) > 1:
         raise ValueError("mixed sessions")
     if len({(f.model.name, f.model.version) for f in frames}) > 1:
@@ -51,9 +62,19 @@ def summarize(frames: list[SpinalStatus], thresholds: Thresholds) -> SpinalStatu
             confidence=round(median(confs[rid]), 3) if confs[rid] else 0.0,
         ))
     last = max(ok, key=lambda f: f.timestamp_ms)
+    profile = _median_profile(ok)
+    # Rib-hump readings come from the browser's outline check, valid even when the spine model lost the bend.
+    humps = [f.trunk_rotation_deg for f in frames if f.step == "forward_bend" and f.trunk_rotation_deg is not None]
+    hump = round(median(humps), 2) if humps else None
     return SpinalStatus(
         session_id=last.session_id, step="summary", timestamp_ms=last.timestamp_ms,
         quality=Quality(ok=True, confidence=round(median(f.quality.confidence for f in ok), 3),
                         issues=[] if {f.step for f in ok} == set(MEASURE_STEPS) else ["incomplete_scan"]),
-        model=last.model, regions=regions, bones=_median_bones(ok),
+        model=last.model, regions=regions, bones=_median_bones(ok), back_profile=profile, trunk_rotation_deg=hump,
+        conditions=assess(regions, profile, hump, thresholds, rules or _default_rules()),
     )
+
+
+@cache
+def _default_rules() -> Rules:
+    return load_rules(DEFAULT_RULES)

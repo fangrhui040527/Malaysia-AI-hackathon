@@ -35,6 +35,16 @@ def test_ws_returns_spinal_status():
         assert s.timestamp_ms == 5 and s.quality.ok
 
 
+def test_ws_forward_bend_carries_the_browser_rib_hump_estimate():
+    with client().websocket_connect("/ws/infer") as ws:
+        ws.send_json({"session_id": "s", "step": "forward_bend", "timestamp_ms": 5, "image_b64": jpeg_b64(),
+                      "trunk_rotation_deg": -6.5})
+        assert ws.receive_json()["trunk_rotation_deg"] == -6.5
+        ws.send_json({"session_id": "s", "step": "forward_bend", "timestamp_ms": 6, "image_b64": jpeg_b64(),
+                      "trunk_rotation_deg": 90})
+        assert "error" in ws.receive_json()
+
+
 def test_ws_bad_message_returns_error_and_stays_open():
     with client().websocket_connect("/ws/infer") as ws:
         ws.send_text(json.dumps({"session_id": "s", "step": "nope", "timestamp_ms": 5, "image_b64": ""}))

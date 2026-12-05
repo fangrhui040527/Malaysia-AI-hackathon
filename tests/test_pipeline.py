@@ -25,6 +25,23 @@ def test_upright_side_stance():
     assert "L5" in s.bones and "C1" in s.bones
 
 
+def test_back_stance_reports_the_spine_profile_for_curve_screening():
+    curved = [(100, 100), (106, 133), (110, 167), (111, 200), (110, 233), (106, 267), (100, 300)]
+    p = Pipeline(lambda img: make_raw(upright_body(), curved), TH)
+    s = p.process(IMG, "s1", "back_stance", 1)
+    assert s.back_profile is not None and len(s.back_profile) == 7
+    assert s.back_profile[3][0] > 0  # bulges to image right = the person's right, seen from behind
+    assert p.process(IMG, "s1", "side_stance", 2).back_profile is None
+
+
+def test_rib_hump_estimate_is_kept_on_forward_bend_only():
+    p = Pipeline(lambda img: make_raw(upright_body(), straight_spine()), TH)
+    assert p.process(IMG, "s1", "forward_bend", 1, trunk_rotation_deg=4.0).trunk_rotation_deg == 4.0
+    assert p.process(IMG, "s1", "back_stance", 2, trunk_rotation_deg=4.0).trunk_rotation_deg is None
+    assert Pipeline(lambda img: None, TH).process(IMG, "s1", "forward_bend", 3, trunk_rotation_deg=4.0) \
+        .trunk_rotation_deg == 4.0
+
+
 def test_no_person_all_unknown():
     s = Pipeline(lambda img: None, TH).process(IMG, "s1", "side_stance", 1)
     assert not s.quality.ok and s.quality.issues == ["no_person"]
