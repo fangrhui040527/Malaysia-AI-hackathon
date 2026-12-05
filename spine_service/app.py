@@ -25,6 +25,7 @@ from spine_service.embedder import load_embedder
 from spine_service.history import DEFAULT_DATA_DIR, History, SearchOff
 from spine_service.pipeline import Pipeline
 from spine_service.summary import summarize
+from spine_service.scan_explanation import ScanExplanation, ScanFinding, explain_finding
 
 UI_ORIGINS = [f"http://{host}:{port}" for host in ("localhost", "127.0.0.1") for port in (5173, 3000, 8001)]
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
@@ -182,6 +183,11 @@ def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None, coach: Coach 
             raise HTTPException(status_code=403, detail=f"{what} are only allowed from the local UI")
 
     # ---------- Claude coach (flags and answers only: the request models forbid images and landmarks) ----------
+    @app.post("/coach/scan-explanation", response_model=ScanExplanation)
+    def scan_explanation(finding: ScanFinding, request: Request):
+        require_ui_origin(request, "Scan explanations")
+        return explain_finding(finding, pipeline.thresholds, coach)
+
     @app.get("/coach/status")
     def coach_status():
         return coach.status()
