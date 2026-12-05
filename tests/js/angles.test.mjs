@@ -1,6 +1,7 @@
 ﻿import test from "node:test";
 import assert from "node:assert/strict";
 import { computeMetrics, correctedLandmarks, movementAngles } from "../../spine_service/static/body/angles.js";
+import { drawFraming, framingCountdown, framingIssue } from "../../spine_service/static/body/camera.js";
 import { createMovementCheck, demoMovement, positionHighlight } from "../../spine_service/static/body/movement.js";
 import { initialFocus, keyPoses, viewDirection, frameAt, poseBlends } from "../../spine_service/static/body/motion-clip.js";
 
@@ -13,6 +14,60 @@ function front() {
     [25,.6,.7],[26,.4,.7],[27,.6,.9],[28,.4,.9],[29,.6,.91],[30,.4,.91],[31,.62,.93],[32,.38,.93]]) Object.assign(lm[i],{x,y});
   return lm;
 }
+test("jump setup reserves headroom and capture can use that room", () => {
+  const lm = front().map(p => ({...p,y:.31+.65*p.y}));
+  assert.equal(framingIssue({lm},"jump"),"");
+  const jump = lm.map(p => ({...p,y:p.y-.25}));
+  assert.match(framingIssue({lm:jump},"jump"),/jump space/);
+  assert.equal(framingIssue({lm:jump},"capture"),"");
+  assert.match(framingIssue({lm:[]}),/head/);
+  for (const [id,patch,hint] of [
+    [0,{y:.02},/head/],[23,{visibility:.3},/hips/],[27,{y:1.05},/feet/],
+    [15,{x:-.1},/left wrist/],[14,{x:NaN},/right elbow/],[19,{y:-.1},/top/],
+  ]) {
+    const cropped = lm.map((p,i) => i === id ? {...p,...patch} : p);
+    assert.ok(framingIssue({lm:cropped}));
+    assert.match(framingIssue({lm:cropped},"capture"),hint);
+  }
+  lm[29] = null; // The toe can confirm this foot when the heel is occluded.
+  assert.equal(framingIssue({lm}),"");
+  lm[15].x = .01;
+  assert.match(framingIssue({lm},"jump"),/centre/);
+  assert.equal(framingIssue({lm},"capture"),"");
+});
+
+test("default guide and setup reach all four image edges but still require visible feet", () => {
+  const lm = front();
+  lm[15].x = 1;
+  lm[16].x = 0;
+  lm[19].y = 0;
+  lm[31].y = 1;
+  assert.equal(framingIssue({lm}),"");
+  lm[27].y = 1.01;
+  assert.match(framingIssue({lm}),/Step back/);
+  const boxes = [];
+  const ctx = {save(){},restore(){},setLineDash(){},fillRect(){},strokeRect(...rect){boxes.push(rect);}};
+  const canvas = {width:800,height:500,getContext:() => ctx};
+  drawFraming(canvas,true);
+  drawFraming(canvas,true,"jump");
+  assert.deepEqual(boxes,[[0,0,800,500],[16,100,768,390]]);
+});
+
+test("the countdown restarts on loss of framing or a frozen feed, including at zero", () => {
+  const advance = framingCountdown();
+  function run(from) {
+    for (let t=0;t<5600;t+=100) {
+      const n = advance(from+t,"");
+      assert.equal(n, t < 600 ? null : 5-Math.floor((t-600)/1000));
+    }
+  }
+  run(0);
+  assert.equal(advance(5600,"Feet out"),null);
+  run(5700);
+  run(13000); // 1.8 seconds without a new frame
+  assert.equal(advance(18600,""),0);
+});
+
 test("free movement measures a turned, leaning person independently for each visible joint", () => {
   const lm = front(), world = front();
   lm[11].x = lm[12].x;
