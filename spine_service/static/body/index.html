@@ -117,15 +117,34 @@
 </main>
 
 <!-- ============ 3. Results ============ -->
+<main id="savedAnalysis" class="screen-start" hidden>
+  <h1>Movement summary</h1>
+  <div id="savedResult" class="block"></div>
+  <a class="button" href="?preview=motion">Back to webcam test</a>
+</main>
 <main id="movementResults" class="screen-start" hidden>
   <h1>Movement summary <span id="movementDemo" class="badge demo" hidden>Demo data</span></h1>
   <p class="meta" id="movementMeta"></p>
   <p id="movementReferral" class="refer" hidden>You marked a warning sign. Ask a doctor or physiotherapist before trying new exercises.</p>
+  <section id="motionModel" class="block" aria-label="Hi3D skeleton" hidden>
+    <p id="motionStatus" class="meta" role="status"></p>
+    <div id="motionPreview" hidden>
+      <h2 id="skeletonTitle"></h2>
+      <img id="motionGif" alt="Three Hi3D skeleton poses beside the corresponding mirrored camera points">
+      <div class="actions">
+        <button id="motionPlay"></button>
+        <label class="frame-control">Inspect a pose <input type="range" id="motionFrame" min="0" max="2" step="1" value="0"></label>
+        <a class="button primary" id="motionDownload" download="cuelab-hi3d-poses.gif">Download GIF</a>
+      </div>
+      <nav id="modelLinks" aria-label="Inspect the individual 3D models"></nav>
+      <p class="meta">Hi3D can exaggerate a bend or guess where a hidden limb was. Compare the bones with the points alongside them.</p>
+    </div>
+  </section>
+  <h2 id="trackingTitle" hidden>Camera tracking for this check</h2>
   <p id="movementInsight"></p>
   <p id="positionInsight" class="meta"></p>
   <section id="motionTest" class="block" aria-labelledby="motionTitle" hidden>
-    <h2 id="motionTitle">Tracking test · Three key poses</h2>
-    <p id="motionStatus" class="meta" role="status"></p>
+    <h2 id="motionTitle">Three key poses</h2>
     <div id="motionControls">
       <label>Inspect <select id="motionFocus">
         <option value="">Whole body</option><option value="head">Head</option>
@@ -135,15 +154,6 @@
       </select></label>
       <p class="meta">Gold marks the selected area. The app starts with the area that moved most across the frame. Missing points and blank areas indicate limited visibility.</p>
       <div id="motionCards"></div>
-    </div>
-    <div id="motionPreview" hidden>
-      <img id="motionGif" width="960" height="736" alt="Three Hi3D skeleton poses beside the corresponding mirrored camera points">
-      <label class="frame-control">Inspect a pose <input type="range" id="motionFrame" min="0" max="2" step="1" value="0"></label>
-      <div class="actions">
-        <button id="motionPlay"></button>
-        <a class="button primary" id="motionDownload" download="cuelab-hi3d-poses.gif">Download GIF</a>
-      </div>
-      <p class="meta">Each skeleton appears for one second. Compare it with the camera points. Hi3D can exaggerate a bend or invent a position for a hidden body part.</p>
     </div>
     <details>
       <summary>Compare camera-view angles for the whole check</summary>

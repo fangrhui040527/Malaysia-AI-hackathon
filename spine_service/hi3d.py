@@ -246,6 +246,16 @@ class Hi3DClient:
                     return tools
 
     def call_tool(self, name: str, arguments: dict) -> dict:
+        if name == "cuelab_saved_skeleton":
+            # Optional offline replay. Never forward this request to Hi3D.
+            path = self.store.with_name("saved-skeleton.json")
+            try:
+                replay = json.loads(path.read_text(encoding="utf-8"))
+            except FileNotFoundError:
+                replay = None
+            except (OSError, ValueError) as exc:
+                raise Hi3DError("Couldn't read the saved skeleton on this device.") from exc
+            return {"structuredContent": {"replay": replay}}
         if name in ("cuelab_pose_budget", "cuelab_reserve_pose_gif"):
             return {"structuredContent": self._pose_budget(name == "cuelab_reserve_pose_gif")}
         with self.lock:
