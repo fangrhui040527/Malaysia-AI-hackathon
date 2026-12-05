@@ -29,7 +29,7 @@
     <div class="check-types">
       <button class="mode" id="general" aria-pressed="true">
         <strong>General body check</strong>
-        <span class="what">Move freely and see how your arms, legs and torso move. Finish whenever you're ready.</span>
+        <span class="what">Move freely and see how your body moves. No drills or required poses.</span>
       </button>
       <button class="mode" id="guided" aria-pressed="false" aria-controls="modes">
         <strong>Guided checks</strong>
@@ -52,7 +52,8 @@
         </label>
         <label class="switch guided-only"><input id="simple" type="checkbox"><span class="track" aria-hidden="true"></span>Plain words (good for kids)</label>
       </div>
-      <p class="meta general-only">General checks stay in this tab. You can print your summary when you finish.</p>
+      <p class="meta general-only">Height and weight are optional and don’t affect the angle estimates. Your camera footage isn’t saved or uploaded.</p>
+      <p id="testMode" class="meta general-only" hidden>Tracking test enabled. Compare the camera view and 3D estimate in a 3-second skeleton GIF.</p>
       <div class="guided-only">
         <h3>Does anything hurt? <span class="muted">Tap the spot, optional</span></h3>
         <div id="painmap" class="painwrap"></div>
@@ -120,8 +121,26 @@
   <p class="meta" id="movementMeta"></p>
   <p id="movementReferral" class="refer" hidden>You marked a warning sign. Ask a doctor or physiotherapist before trying new exercises.</p>
   <p id="movementInsight"></p>
+  <p id="positionInsight" class="meta"></p>
+  <section id="motionTest" class="block" aria-labelledby="motionTitle" hidden>
+    <h2 id="motionTitle">Tracking test · 3D movement replay</h2>
+    <p id="motionStatus" class="meta" role="status"></p>
+    <div id="motionPreview" hidden>
+      <img id="motionGif" width="768" height="576" alt="Mirrored skeleton replay beside the tracked camera points">
+      <div class="actions">
+        <button id="motionPlay"></button>
+        <a class="button primary" id="motionDownload" download="cuelab-motion.gif">Download GIF</a>
+      </div>
+      <p class="meta">Both views are mirrored. Compare the 3D estimate with the points tracked in the image. Missing parts indicate limited visibility. The teal Hi3D spine follows the torso and head.</p>
+    </div>
+    <details>
+      <summary>Compare camera-view angles for the whole check</summary>
+      <p class="meta">These 2D angles use the tracked image points. They can help check a movement parallel to the camera. Neither view is an independent measure of accuracy.</p>
+      <div id="projectedRanges"></div>
+    </details>
+  </section>
   <section class="block">
-    <h2>Observed angle ranges</h2>
+    <h2>Estimated 3D angle ranges for the whole check</h2>
     <p class="meta">Each bar runs from 0° to 180°. A range needs at least one second of tracking. Each side may have been visible at different times.</p>
     <div id="movementRanges"></div>
     <p class="meta">Arm lift is relative to your torso. Torso lean is relative to the camera’s vertical. These estimates describe only the movements the camera captured.</p>
