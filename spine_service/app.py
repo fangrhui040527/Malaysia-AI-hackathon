@@ -36,7 +36,8 @@ log = logging.getLogger(__name__)
 
 class FrameIn(BaseModel):
     session_id: SessionId
-    step: Literal["front_stance", "side_stance", "back_stance", "forward_bend", "shoulder_abduction", "walking"]
+    step: Literal["front_stance", "side_stance", "back_stance", "forward_bend", "shoulder_abduction", "walking",
+                  "side_bend_left", "side_bend_right"]
     timestamp_ms: int = Field(ge=0, strict=True)
     image_b64: str = Field(min_length=1, max_length=(MAX_IMAGE_BYTES + 2) // 3 * 4)
     trunk_rotation_deg: float | None = Field(default=None, ge=-45.0, le=45.0, allow_inf_nan=False)

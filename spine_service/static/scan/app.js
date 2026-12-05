@@ -5,7 +5,6 @@ import {
   Steadiness, analyzePose, cropBox, evaluateStep, statusCopy,
 } from "./protocol.js";
 import { FIGURES } from "./figures.js";
-import { trunkRotationDeg } from "./ribhump.js";
 import { conditionView } from "./conditions.js";
 import { curveDiagram, EXAGGERATE } from "./curve-diagram.js";
 import { api, mountPicker } from "/history/profiles.js";
@@ -38,7 +37,6 @@ const cctx = crop.getContext("2d");
 let tracker = null, ws = null, health = null, picker = null;
 let lm = null, analysis = { present: false }, lastVideoTime = -1;
 let inflight = false, inflightSince = 0, lastSend = 0, pending = null;
-let masksOn = false, hump = null; // body mask only during the forward bend (rib-hump estimate)
 const steady = new Steadiness();
 const S = {
   phase: "intro", step: 0, rep: 0, holdMs: 0, notOkMs: 0, repOk: 0, phaseStart: 0, lastT: 0,
@@ -135,16 +133,9 @@ function begin(t = performance.now()) {
   startStep(t);
 }
 
-function setMasks(on) {
-  if (!tracker || masksOn === on) return;
-  masksOn = on; hump = null;
-  tracker.setOptions({ outputSegmentationMasks: on }).catch(() => { masksOn = false; });
-}
-
 function startStep(t) {
   const step = STEPS[S.step];
   S.rep = 0; S.force = false; S.serverIssue = null;
-  setMasks(step.id === "forward_bend");
   $("kicker").textContent = `Step ${S.step + 1} of ${STEPS.length}`;
   $("title").textContent = step.title;
   $("figure").innerHTML = FIGURES[step.figure];
@@ -242,12 +233,9 @@ function sendFrame(t) {
   cctx.drawImage(video, box.x, box.y, box.w, box.h, 0, 0, crop.width, crop.height); // unmirrored
   inflight = true; inflightSince = t; lastSend = t;
   pending = { step: S.step, rep: S.rep, phase: S.phase };
-  const id = STEPS[S.step].id;
   ws.send(JSON.stringify({
-    session_id: S.session, step: id, timestamp_ms: Date.now(),
+    session_id: S.session, step: STEPS[S.step].id, timestamp_ms: Date.now(),
     image_b64: crop.toDataURL("image/jpeg", 0.85).split(",")[1],
-    // Only the number leaves this page; the body mask itself is never sent or kept.
-    ...(id === "forward_bend" && hump != null ? { trunk_rotation_deg: hump } : {}),
   }));
 }
 
@@ -262,7 +250,6 @@ function onReply(event) {
 
 async function finish() {
   S.phase = "summary";
-  setMasks(false);
   $("banner").textContent = "Putting your results together…";
   $("banner").className = "banner ok";
   buildProgress();
@@ -581,13 +568,7 @@ function loop() {
   const t = performance.now();
   if (!tracker || video.readyState < 2 || video.currentTime === lastVideoTime) return;
   lastVideoTime = video.currentTime;
-  const result = tracker.detectForVideo(video, t);
-  lm = result.landmarks?.[0] ?? null;
-  const mask = result.segmentationMasks?.[0];
-  if (mask) {
-    hump = lm ? trunkRotationDeg(mask.getAsFloat32Array(), mask.width, mask.height, lm) : null;
-    mask.close();
-  }
+  lm = tracker.detectForVideo(video, t).landmarks?.[0] ?? null;
   analysis = analyzePose(lm, video.videoWidth / video.videoHeight);
   steady.push(t, analysis);
   tick(t);

@@ -8,7 +8,7 @@ const el = (tag, props = {}, ...kids) => {
   return node;
 };
 const NAMES = {
-  scoliosis: "Scoliosis", kyphosis: "Rounded upper back", hyperlordosis: "Deep lower-back curve",
+  scoliosis: "Scoliosis", uneven_side_bend: "Uneven side bending", kyphosis: "Rounded upper back", hyperlordosis: "Deep lower-back curve",
   flat_back: "Flat lower back", forward_head: "Forward head", pelvic_tilt: "Pelvic tilt",
 };
 let profiles = [], profile = null, openId = null;
