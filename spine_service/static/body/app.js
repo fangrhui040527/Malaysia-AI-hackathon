@@ -246,7 +246,7 @@ async function saveSession() {
   try {
     S.savedId = (await api("/sessions/body", { method: "POST", body })).session_id;
     $("savedNote").replaceChildren(`Saved to ${picker.profile().name}'s history. `,
-      Object.assign(document.createElement("a"), { href: "/history/", textContent: "View history" }));
+      Object.assign(document.createElement("a"), { href: "/app/reports.html", textContent: "View history" }));
   } catch (err) {
     $("savedNote").textContent = `Not saved to history: ${err.message}`;
   }

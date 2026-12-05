@@ -6,6 +6,7 @@
 <title>CueLab · Posture scan</title>
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="/history/profiles.css">
+<link rel="stylesheet" href="/app/body-shell.css">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -50,6 +51,7 @@
       <button id="force">Capture anyway <kbd>Space</kbd></button>
       <button class="ghost" id="skip">Skip step <kbd>S</kbd></button>
     </div>
+    <button class="ghost cancel-scan" id="scanCancel" type="button">Cancel scan</button>
   </aside>
 </main>
 
@@ -119,5 +121,6 @@
 </section>
 
 <script type="module" src="app.js"></script>
+<script type="module" src="/app/body-shell.js"></script>
 </body>
 </html>

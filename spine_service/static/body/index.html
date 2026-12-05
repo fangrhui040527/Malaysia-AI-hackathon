@@ -6,6 +6,7 @@
 <title>CueLab · Body check</title>
 <link rel="stylesheet" href="body.css">
 <link rel="stylesheet" href="/history/profiles.css">
+<link rel="stylesheet" href="/app/body-shell.css">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -25,21 +26,17 @@
 <!-- ============ 1. Start ============ -->
 <main id="start" class="screen-start general">
   <section class="block" aria-labelledby="modeHead">
-    <h1 id="modeHead">Choose what to check</h1>
-    <div class="check-types">
-      <button class="mode" id="general" aria-pressed="true">
-        <strong>General body check</strong>
-        <span class="what">Hold still in view for 5 seconds, then move freely for 4. See your movement on a skeleton. No drills.</span>
-      </button>
-      <button class="mode" id="guided" aria-pressed="false" aria-controls="modes">
-        <strong>Guided checks</strong>
-        <span class="what">Choose a sport or posture drill for step-by-step cues, a bone map and coaching.</span>
-      </button>
+    <h1 id="modeHead">General body check</h1>
+    <p class="what">Hold still in view for 5 seconds, then move freely for 4. See your movement on a skeleton. No drills.</p>
+    <!-- Guided checks are switched off in this view. app.js still looks these buttons up by id, so they stay, hidden. -->
+    <div class="check-types" hidden>
+      <button class="mode" id="general" aria-pressed="true">General body check</button>
+      <button class="mode" id="guided" aria-pressed="false" aria-controls="modes">Guided checks</button>
     </div>
     <div class="modes guided-only" id="modes" role="radiogroup" aria-label="Guided checks"></div>
   </section>
 
-  <div class="two">
+  <div class="two guided-only">
     <section class="block" aria-labelledby="aboutHead">
       <h2 id="aboutHead">About you</h2>
       <div class="fields">
@@ -123,66 +120,88 @@
 </main>
 
 <!-- ============ 3. Results ============ -->
-<main id="movementResults" class="screen-start" hidden>
-  <h1>Movement summary <span id="movementDemo" class="badge demo" hidden>Demo data</span></h1>
-  <p class="meta" id="movementMeta"></p>
+<main id="movementResults" class="screen-start mr" hidden>
+  <div class="mr-head">
+    <div>
+      <h1>Movement summary <span id="movementDemo" class="badge demo" hidden>Demo data</span></h1>
+      <p class="meta" id="movementMeta"></p>
+    </div>
+    <div class="actions">
+      <button class="primary" id="movementAgain">Check again</button>
+      <button id="movementPrint">Print</button>
+    </div>
+  </div>
   <p id="movementReferral" class="refer" hidden>You marked a warning sign. Ask a doctor or physiotherapist before trying new exercises.</p>
   <section id="partialCapture" class="block" role="status" hidden>
     <h2>Partial capture</h2>
     <p id="framingNote"></p>
     <button id="retryFraming">Retry camera check</button>
   </section>
-  <section id="motionModel" class="block" aria-labelledby="replayHeading" hidden>
-    <h2 id="replayHeading">Skeleton replay</h2>
-    <div id="motionControls" class="replay-options">
-      <label>View <select id="motionView">
-        <option value="full">Full body</option><option value="upper">Upper body</option>
-      </select></label>
-    </div>
-    <p id="motionStatus" class="meta" role="status"></p>
-    <div id="motionPreview" hidden>
-      <canvas id="motionCanvas" width="960" height="714" aria-label="Mirrored skeleton, camera points and estimated hand orientation at the same time"></canvas>
-      <div class="replay-options">
-        <button id="motionPlay">Pause</button>
-        <input id="motionFrame" aria-label="Time in recording" type="range" min="0" step="1" value="0">
-        <button class="primary" id="motionDownload">Download GIF</button>
+
+  <div class="mr-grid">
+    <section id="motionModel" class="block mr-replay" aria-labelledby="replayHeading" hidden>
+      <div class="mr-cardhead">
+        <h2 id="replayHeading">Skeleton replay</h2>
+        <div id="motionControls" class="replay-options">
+          <label>View <select id="motionView">
+            <option value="full">Full body</option><option value="upper">Upper body</option>
+          </select></label>
+        </div>
       </div>
-      <p id="handCoverage" class="meta"></p>
-      <p class="meta"><span class="area-key">Red bones</span> mark a high arm lift or deep knee bend to review. A highlight disappears when the joint can’t be tracked or is outside the selected view. Blue-grey bones have limited tracking. Palm and Back estimate which side faces the camera. Hidden fingers, depth and body proportions are uncertain.</p>
+      <p id="motionStatus" class="meta" role="status"></p>
+      <div id="motionPreview" hidden>
+        <canvas id="motionCanvas" width="960" height="714" aria-label="Mirrored skeleton, camera points and estimated hand orientation at the same time"></canvas>
+        <div class="replay-options">
+          <button id="motionPlay">Pause</button>
+          <input id="motionFrame" aria-label="Time in recording" type="range" min="0" step="1" value="0">
+          <button id="motionDownload">Download GIF</button>
+        </div>
+        <p class="mr-legend"><span><i class="k red"></i>Worth reviewing</span><span><i class="k grey"></i>Limited tracking</span></p>
+        <p id="handCoverage" class="meta"></p>
+      </div>
+    </section>
+
+    <div class="mr-side">
+      <section class="block mr-glance" aria-labelledby="trackingTitle">
+        <h2 id="trackingTitle" hidden>At a glance</h2>
+        <p id="movementInsight" class="mr-big"></p>
+        <p id="positionInsight" class="meta"></p>
+      </section>
+      <section class="block mr-areas" aria-labelledby="areasHeading">
+        <h2 id="areasHeading">Areas to review</h2>
+        <div id="areaNotes"></div>
+      </section>
     </div>
-  </section>
-  <section class="block" aria-labelledby="areasHeading">
-    <h2 id="areasHeading">Areas to be aware of</h2>
-    <p class="meta">A highlight means the camera saw a movement worth reviewing. It cannot detect pain, measure joint load or predict injury.</p>
-    <div id="areaNotes"></div>
-    <p class="meta">If a movement hurts, pause it. Seek advice from a clinician if pain persists or worsens.</p>
-  </section>
-  <h2 id="trackingTitle" hidden>Camera tracking for this check</h2>
-  <p id="movementInsight"></p>
-  <p id="positionInsight" class="meta"></p>
+  </div>
+
   <section id="motionTest" class="block" aria-label="Tracking details" hidden>
     <div id="keyFrames">
-      <h2>Three key poses</h2>
-      <p class="meta">Select a pose to pause the replay there. Gaps show where points were out of view.</p>
+      <h2>Key poses</h2>
+      <p class="meta">Tap a pose to jump the replay there.</p>
       <div id="motionCards"></div>
     </div>
     <details>
-      <summary>Compare camera-view angles for the whole check</summary>
-      <p class="meta">These 2D angles use the tracked image points. They can help check a movement parallel to the camera. Neither view is an independent measure of accuracy.</p>
+      <summary>Camera-view (2D) angles</summary>
       <div id="projectedRanges"></div>
     </details>
   </section>
+
   <section class="block">
-    <h2>Estimated 3D angle ranges for the whole check</h2>
-    <p class="meta">Each bar runs from 0° to 180°. A range needs at least one second of tracking. Each side may have been visible at different times.</p>
+    <h2>Joint angle ranges</h2>
     <div id="movementRanges"></div>
-    <p class="meta">Arm lift is relative to your torso. Torso lean is relative to the camera’s vertical. These estimates describe only the movements the camera captured.</p>
   </section>
-  <div class="actions">
-    <button class="primary" id="movementAgain">Check again</button>
-    <button id="movementPrint">Print summary</button>
-  </div>
-  <footer class="fine">This check measures movement. It cannot determine injury risk or the position of individual vertebrae.</footer>
+
+  <details class="mr-about">
+    <summary>About these results</summary>
+    <ul>
+      <li>A highlight means the camera saw a movement worth reviewing. It can't detect pain, measure joint load or predict injury.</li>
+      <li>Each bar runs from 0° to 180°. A range needs at least one second of tracking, and each side may have been seen at different times.</li>
+      <li>Arm lift is measured against your torso. Torso lean is measured against the camera's vertical.</li>
+      <li>Hidden fingers, depth and body proportions are uncertain. Palm and Back estimate which side faces the camera.</li>
+      <li>If a movement hurts, pause it. See a clinician if pain persists or worsens.</li>
+    </ul>
+  </details>
+  <footer class="fine">Measures movement only. Not a diagnosis.</footer>
 </main>
 
 <main id="results" class="screen-results" hidden>
@@ -275,5 +294,6 @@
 </dialog>
 
 <script type="module" src="app.js"></script>
+<script type="module" src="/app/body-shell.js"></script>
 </body>
 </html>

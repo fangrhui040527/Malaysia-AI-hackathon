@@ -131,7 +131,7 @@ def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None, coach: Coach 
     async def revalidate_ui_files(request: Request, call_next):
         # ES modules are cached hard by browsers; an old rules.js next to a new app.js breaks the page.
         response = await call_next(request)
-        if request.url.path.startswith(("/body/", "/scan/", "/history/")):
+        if request.url.path.startswith(("/body/", "/scan/", "/history/", "/app/")):
             response.headers.setdefault("Cache-Control", "no-cache")
         return response
 
@@ -141,7 +141,13 @@ def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None, coach: Coach 
 
     @app.get("/", include_in_schema=False)
     def root_redirect():
-        return RedirectResponse("/body/")
+        return RedirectResponse("/app/")
+
+    @app.get("/app", include_in_schema=False)
+    def app_redirect():
+        return RedirectResponse("/app/")
+
+    app.mount("/app", StaticFiles(directory=Path(__file__).parent / "static/app", html=True), name="app")
 
     @app.get("/scan", include_in_schema=False)
     def scan_redirect():

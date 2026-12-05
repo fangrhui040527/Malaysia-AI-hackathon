@@ -2,51 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CueLab · History</title>
-<link rel="stylesheet" href="history.css"><script type="importmap">
-{ "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-} }
-</script>
+<title>CueLab · My reports</title>
+<!-- History now lives in My reports. -->
+<meta http-equiv="refresh" content="0; url=/app/reports.html">
+<script>location.replace("/app/reports.html");</script>
 </head>
-<body>
-<header class="top">
-  <strong>CueLab</strong><span class="sub">History</span>
-  <nav><a href="/scan/">Spine scan</a><a href="/body/">Body check</a></nav>
-</header>
-
-<main>
-  <p class="banner" id="off" hidden>History storage is off in this service. Start it with <code>python -m spine_service.app</code>.</p>
-
-  <section class="card" id="who">
-    <label>Profile <select id="profile" aria-label="Profile"></select></label>
-    <p class="muted" id="profileMeta"></p>
-    <button class="danger" id="delete" hidden>Delete profile and all its data</button>
-  </section>
-
-  <section class="card" aria-labelledby="searchHead">
-    <h2 id="searchHead">Search reports</h2>
-    <form id="search" class="row">
-      <input name="q" maxlength="300" placeholder="e.g. curve to the right, knee caving in, forward head" aria-label="Search reports by meaning">
-      <label class="inline"><input type="checkbox" name="everyone"> All profiles</label>
-      <button>Search</button>
-    </form>
-    <p class="muted" id="searchNote"></p>
-    <ol class="hits" id="hits"></ol>
-  </section>
-
-  <div class="cols">
-    <section class="card" aria-labelledby="sessionsHead">
-      <h2 id="sessionsHead">Sessions</h2>
-      <ol class="sessions" id="sessions"></ol>
-      <p class="muted" id="empty" hidden>No saved sessions yet. Pick this profile before a scan to save it.</p>
-    </section>
-    <section class="card detail" id="detail" aria-live="polite" hidden></section>
-  </div>
-  <p class="fine">Stored on this computer only (data/cuelab.db). Camera estimates for screening, not diagnoses.</p>
-</main>
-<script type="module" src="history.js"></script>
-</body>
+<body><p><a href="/app/reports.html">Go to My reports</a></p></body>
 </html>

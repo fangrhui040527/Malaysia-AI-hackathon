@@ -211,7 +211,9 @@ def test_ui_files_revalidate():
         assert c.get("/body/app.js").headers["cache-control"] == "no-cache"
 
 
-def test_root_opens_body_check():
+def test_root_opens_sign_in():
     with make_app() as c:
         r = c.get("/", follow_redirects=False)
-        assert r.status_code in (302, 307) and r.headers["location"] == "/body/"
+        assert r.status_code in (302, 307) and r.headers["location"] == "/app/"
+        page = c.get("/app/")
+        assert page.status_code == 200 and "Sign in" in page.text
