@@ -18,8 +18,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 log = logging.getLogger(__name__)
 
-MODEL = "claude-opus-5-5"
-FALLBACK_BETA = "server-side-fallback-2026-07-01"
+MODEL = "claude-haiku-5-5"
+EFFORT = "medium"  # coach advice and follow-up answers
 DATA = Path(__file__).parent / "static/body/data"
 MODES = ("badminton", "tennis", "basketball", "running", "swimming", "pickleball", "posture", "kids")
 PAIN_REGIONS = (
@@ -295,15 +295,14 @@ class Coach:
     def status(self) -> dict:
         return {"claude": self.enabled, "model": MODEL}
 
-    def _call(self, payload: dict, *, schema: bool, effort: str, max_tokens: int) -> str | None:
-        output_config: dict = {"effort": effort}
+    def _call(self, payload: dict, *, schema: bool, max_tokens: int) -> str | None:
+        # Haiku has no server-side refusal fallback: a refusal returns None and the template answers.
+        output_config: dict = {"effort": EFFORT}
         if schema:
             output_config["format"] = {"type": "json_schema", "schema": _schema()}
-        resp = self.client().beta.messages.create(
+        resp = self.client().messages.create(
             model=MODEL,
             max_tokens=max_tokens,
-            betas=[FALLBACK_BETA],
-            fallbacks="default",
             output_config=output_config,
             system=[{"type": "text", "text": system_prompt(), "cache_control": {"type": "ephemeral"}}],
             messages=[{"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
@@ -327,7 +326,7 @@ class Coach:
         if history:
             payload["history"] = list(history)
         try:
-            text = self._call(payload, schema=True, effort="medium", max_tokens=8000)
+            text = self._call(payload, schema=True, max_tokens=8000)
             if not text:
                 return fallback
             advice = CoachAdvice.model_validate_json(text)
@@ -372,7 +371,7 @@ class Coach:
         if history:
             payload["history"] = list(history)
         try:
-            text = self._call(payload, schema=False, effort="low", max_tokens=2000)
+            text = self._call(payload, schema=False, max_tokens=2000)
         except Exception as exc:
             log.warning("Claude follow-up unavailable (%s); using template", type(exc).__name__)
             return fallback

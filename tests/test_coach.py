@@ -47,7 +47,7 @@ class FakeMessages:
 
 def fake_client(**kw):
     msgs = FakeMessages(**kw)
-    return SimpleNamespace(beta=SimpleNamespace(messages=msgs)), msgs
+    return SimpleNamespace(messages=msgs), msgs
 
 
 def advice_json(**over):
@@ -111,7 +111,8 @@ def test_claude_path_is_sanitized():
     assert out.bones[0].evidence_ids == ["ISB2005"], "unknown evidence ids are dropped"
     assert [e.id for e in out.exercises] == ["glute_bridge"], "exercises outside the allowed list are dropped"
     call = msgs.calls[0]
-    assert call["model"] == MODEL and call["fallbacks"] == "default"
+    assert call["model"] == MODEL == "claude-haiku-5-5" and call["output_config"]["effort"] == "medium"
+    assert "fallbacks" not in call and "betas" not in call
     assert call["output_config"]["format"]["type"] == "json_schema"
     assert call["system"][0]["cache_control"] == {"type": "ephemeral"}
     payload = json.loads(call["messages"][0]["content"])
