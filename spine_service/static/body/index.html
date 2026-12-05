@@ -53,7 +53,7 @@
         <label class="switch guided-only"><input id="simple" type="checkbox"><span class="track" aria-hidden="true"></span>Plain words (good for kids)</label>
       </div>
       <p class="meta general-only">Height and weight are optional and don’t affect the angle estimates. Your camera footage isn’t saved or uploaded.</p>
-      <p id="testMode" class="meta general-only" hidden>Tracking test · 5-second countdown with the camera off, then 4 seconds to move freely. Wait for Move now. The camera stops automatically. Your skeleton replay runs here for free.</p>
+      <p id="testMode" class="meta general-only" hidden>Stand in view from head to feet. Setup uses the full camera frame by default. Choose Jump space in the preview for extra headroom. The 5-second countdown resets if you leave the box. Only the 4 seconds after Move now count toward the replay.</p>
       <div class="guided-only">
         <h3>Does anything hurt? <span class="muted">Tap the spot, optional</span></h3>
         <div id="painmap" class="painwrap"></div>
@@ -102,7 +102,14 @@
   <aside class="livepanel">
     <h1 id="liveTitle">Camera setup</h1>
     <p class="meta" id="liveMeta">Getting ready</p>
+    <label class="field" hidden>Setup area
+      <select id="framingMode">
+        <option value="full">Full frame (maximum)</option>
+        <option value="jump">Jump space (20% above)</option>
+      </select>
+    </label>
     <p class="instruction" id="liveInstruction">Loading the pose tracker…</p>
+    <p class="meta" id="handStatus" hidden></p>
     <div id="liveAngles" hidden></div>
     <div class="repcount"><strong id="repNum">0</strong><span id="repOf">reps</span></div>
     <div class="meter" id="symMeter" hidden><span>Left</span><div class="bar"><i id="symFill"></i></div><span>Right</span></div>
@@ -120,29 +127,35 @@
   <h1>Movement summary <span id="movementDemo" class="badge demo" hidden>Demo data</span></h1>
   <p class="meta" id="movementMeta"></p>
   <p id="movementReferral" class="refer" hidden>You marked a warning sign. Ask a doctor or physiotherapist before trying new exercises.</p>
+  <section id="partialCapture" class="block" role="status" hidden>
+    <h2>Partial capture</h2>
+    <p id="framingNote"></p>
+    <button id="retryFraming">Retry camera check</button>
+  </section>
   <section id="motionModel" class="block" aria-labelledby="replayHeading" hidden>
     <h2 id="replayHeading">Skeleton replay</h2>
     <div id="motionControls" class="replay-options">
-      <label>Inspect <select id="motionFocus">
-        <option value="">Whole body</option><option value="head">Head</option>
-        <option value="torso">Torso and hips</option>
-        <option value="arm_L">Left arm</option><option value="arm_R">Right arm</option>
-        <option value="leg_L">Left leg</option><option value="leg_R">Right leg</option>
-      </select></label>
       <label>View <select id="motionView">
         <option value="full">Full body</option><option value="upper">Upper body</option>
       </select></label>
     </div>
     <p id="motionStatus" class="meta" role="status"></p>
     <div id="motionPreview" hidden>
-      <canvas id="motionCanvas" width="960" height="670" aria-label="Mirrored 3D skeleton and camera points at the same time"></canvas>
+      <canvas id="motionCanvas" width="960" height="714" aria-label="Mirrored skeleton, camera points and estimated hand orientation at the same time"></canvas>
       <div class="replay-options">
         <button id="motionPlay">Pause</button>
         <input id="motionFrame" aria-label="Time in recording" type="range" min="0" step="1" value="0">
         <button class="primary" id="motionDownload">Download GIF</button>
       </div>
-      <p class="meta">The skeleton is smoothed. Camera points and measured angles are unchanged. Gold marks the selected area. Blue-grey bones lack tracking and may briefly hold their last pose before returning to rest. Body proportions are generic. The camera cannot measure individual vertebrae.</p>
+      <p id="handCoverage" class="meta"></p>
+      <p class="meta"><span class="area-key">Red bones</span> mark a high arm lift or deep knee bend to review. A highlight disappears when the joint can’t be tracked or is outside the selected view. Blue-grey bones have limited tracking. Palm and Back estimate which side faces the camera. Hidden fingers, depth and body proportions are uncertain.</p>
     </div>
+  </section>
+  <section class="block" aria-labelledby="areasHeading">
+    <h2 id="areasHeading">Areas to be aware of</h2>
+    <p class="meta">A highlight means the camera saw a movement worth reviewing. It cannot detect pain, measure joint load or predict injury.</p>
+    <div id="areaNotes"></div>
+    <p class="meta">If a movement hurts, pause it. Seek advice from a clinician if pain persists or worsens.</p>
   </section>
   <h2 id="trackingTitle" hidden>Camera tracking for this check</h2>
   <p id="movementInsight"></p>

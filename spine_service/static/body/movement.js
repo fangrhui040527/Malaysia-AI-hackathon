@@ -207,7 +207,7 @@ export function demoMovement(preview = false) {
   const check = createMovementCheck(preview);
   for (let t = 0; t <= 3100; t += 50) {
     const lift = (1 - Math.cos((t - 100) * Math.PI / 1500)) / 2;
-    const world = Array(33);
+    const world = Array(33), hands = [];
     for (const side of [0, 1]) {
       const s = side ? -1 : 1;
       const put = (i, x, y, z) => world[i + side] = { x: s * x, y, z };
@@ -225,9 +225,32 @@ export function demoMovement(preview = false) {
         y += length * Math.cos(angle);
         put(i, x, y, z);
       }
+      // Turn the lifting palm away from the camera and back again.
+      const roll = side ? 0 : Math.PI*lift, wrist = world[15+side];
+      const knuckle = (along,across,curl=0) => {
+        const radial = across*Math.cos(roll)+curl*Math.sin(roll);
+        return {
+          x:.5+.4*(wrist.x+s*(along*Math.sin(forearm)+radial*Math.cos(forearm))),
+          y:.53+.4*(wrist.y+along*Math.cos(forearm)-radial*Math.sin(forearm)),
+          z:.4*(across*Math.sin(roll)-curl*Math.cos(roll)),
+        };
+      };
+      const hand = [knuckle(0,0),knuckle(.02,.03),knuckle(.05,.05),knuckle(.078,.064),knuckle(.10,.073)];
+      for (let digit=0;digit<4;digit++) {
+        let along = .095, curl = 0;
+        const across = .03-digit*.02;
+        hand.push(knuckle(along,across));
+        for (const [j,len] of [.039,.024,.017].entries()) {
+          const bend = side ? 0 : lift*(j+1)*.96;
+          along += Math.cos(bend)*len;
+          curl += Math.sin(bend)*len;
+          hand.push(knuckle(along,across,curl));
+        }
+      }
+      hands.push(hand);
     }
     const lm = world.map(({ x, y }) => ({ x: .5 + .4 * x, y: .53 + .4 * y }));
-    check.push({ t, lm, world });
+    check.push({ t, lm, world, readHands:() => hands });
   }
   return check.result(true);
 }

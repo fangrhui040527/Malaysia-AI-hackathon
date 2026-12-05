@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { computeMetrics, correctedLandmarks, movementAngles } from "../../spine_service/static/body/angles.js";
 import { drawFraming, framingCountdown, framingIssue } from "../../spine_service/static/body/camera.js";
 import { areaSummary, createMovementCheck, demoMovement, positionHighlight } from "../../spine_service/static/body/movement.js";
-import { visibleAreas, initialFocus, keyPoses, viewDirection, frameAt, poseBlends } from "../../spine_service/static/body/motion-clip.js";
+import { attachHands, fitDepth, handAxes, handCoverage, handId, handSide, keyPoses, neighbour, skeletonPoints, viewDirection, frameAt, poseBlends, visibleAreas } from "../../spine_service/static/body/motion-clip.js";
 
 const rad = d => d * Math.PI / 180;
 const close = (a,b,tol=.01) => assert.ok(Number.isFinite(a) && Math.abs(a-b)<tol, `${a} != ${b}`);
@@ -128,13 +128,76 @@ test("key poses detect whole-body travel and never use points after four seconds
 test("demo angle summary and 3D replay describe the same left arm lift", () => {
   const {ranges,clip,projected} = demoMovement(true);
   assert.deepEqual(projected.shoulder_elev_L, ranges.shoulder_elev_L);
-  assert.equal(initialFocus(clip),"arm_L");
   const poses = keyPoses(clip);
   assert.ok(poses.some(f => f.points[15][1] > f.points[11][1]));
   assert.ok(ranges.shoulder_elev_L.max - ranges.shoulder_elev_L.min > 125);
   const low = clip.frames[0].points, high = clip.frames[30].points;
   assert.ok(low[15][1] < low[11][1] && high[15][1] > high[11][1]);
   assert.ok(high[16][1] < high[12][1]);
+});
+
+test("the lifting hand turns from palm to back while the other palm stays forward", () => {
+  const {frames} = demoMovement(true).clip;
+  const sides = i => [0,1].map(s => handSide(handAxes(frames[i],s)?.facing));
+  assert.deepEqual(sides(0),["Palm","Palm"]);
+  assert.deepEqual(sides(17),["Edge-on","Palm"]);
+  assert.deepEqual(sides(32),["Back","Palm"]);
+  assert.deepEqual(sides(60),["Palm","Palm"]);
+  assert.match(handCoverage({frames}),/63 replay frames · Left 63 · Right 63/);
+});
+
+test("both hands keep 21 distinct points and can close independently", () => {
+  const {frames} = demoMovement(true).clip;
+  const ids = [0,1].flatMap(s => Array.from({length:21},(_,i) => handId(s,i)));
+  assert.equal(new Set(ids).size,42);
+  for (const id of ids) assert.ok(frames[32].image[id]);
+  const reach = (i,s) => Math.hypot(...viewDirection(frames[i],15+s,handId(s,8)));
+  assert.ok(reach(32,0) < .75*reach(0,0));
+  close(reach(32,1),reach(0,1));
+});
+
+test("a nearby detected hand can recover a weak pose wrist without inventing fingertips", () => {
+  const lm = front();
+  lm[15].visibility = .3;
+  const input = {lm,world:lm};
+  const hand = {0:{x:.66,y:.55,z:0},5:{x:.68,y:.61,z:0},17:{x:.64,y:.61,z:0}};
+  assert.equal(skeletonPoints(input).points[15],undefined);
+  const f = skeletonPoints({...input,readHands:()=>[hand]});
+  assert.deepEqual(f.image[15],[.66,-.55]);
+  assert.equal(f.points[handId(0,8)],undefined);
+  assert.equal(handSide(handAxes(f,0)?.facing),"Palm");
+  lm[13].visibility = .1;
+  assert.equal(skeletonPoints({...input,readHands:()=>[hand]}).points[15],undefined);
+});
+
+test("anatomical wrist matching ignores detector order and rejects occluded or crossed hands", () => {
+  const p = (x,y=.5) => ({x,y,z:-.1});
+  // Right hand raised with its thumb toward image left = back to camera.
+  const hand = {0:p(.2),2:p(.16,.45),5:p(.18,.4),17:p(.22,.4)};
+  const fresh = x => ({points:{15:[x,-.5,.2],16:[.4,-.5,.3]},image:{15:[x,-.5],16:[.4,-.5]}});
+  const frame = fresh(1.5);
+  attachHands(frame,[hand],2);
+  close(frame.points[20][2],.3);
+  assert.equal(handSide(handAxes(frame,1)?.facing),"Back");
+  assert.equal(handSide(handAxes(frame,0)?.facing),"Unclear");
+  assert.match(handCoverage({frames:[frame]}),/knuckles visible/);
+  assert.match(handCoverage({frames:[{image:{},points:{}}]}),/wrists and elbows/);
+  assert.match(handCoverage({frames:[frame],handsUnavailable:true}),/tracker unavailable/);
+  for (const [x,hands] of [[.41,[hand]],[1.5,[hand,hand]],[1.5,[{...hand,17:p(-.1)}]],[1.5,[{...hand,5:hand[17]}]]]) {
+    const f = fresh(x);
+    attachHands(f,hands,2);
+    assert.equal(handAxes(f,1),null);
+  }
+});
+
+test("projection resists excessive depth and playback shares one time between both views", () => {
+  close(fitDepth(.6,.8,-2,1),0);
+  close(fitDepth(.6,0,-1,1),-.8);
+  close(fitDepth(.6,0,0,1),0);
+  const frames = [0,60,300].map(t => ({t}));
+  assert.deepEqual(neighbour(frames,0,15),[1,.25]);
+  assert.deepEqual(neighbour(frames,1,45),[0,.25]);
+  assert.deepEqual(neighbour(frames,1,120),[1,0]);
 });
 
 function reviewMotion(change,until=2500) {
