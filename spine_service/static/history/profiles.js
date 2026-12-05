@@ -66,7 +66,7 @@ export async function mountPicker(el, { onChange = () => {} } = {}) {
     <label class="pp-row">Save results to
       <select class="pp-select" aria-label="Profile to save results to"></select>
     </label>
-    <a class="pp-link" href="/history/">History</a>
+    <a class="pp-link" href="/app/reports.html">History</a>
     <form class="pp-new" hidden>
       <input name="name" required maxlength="60" placeholder="Name" aria-label="Name">
       <input name="birthYear" type="number" min="1900" max="2100" placeholder="Birth year (optional)" aria-label="Birth year">

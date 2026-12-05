@@ -398,7 +398,7 @@ async function saveToHistory(summary) {
     S.savedId = session_id;
     offerPersonal(session_id, summary);
     note.replaceChildren(`Saved to ${profile.name}'s history. `,
-      Object.assign(document.createElement("a"), { href: "/history/", textContent: "View history" }));
+      Object.assign(document.createElement("a"), { href: "/app/reports.html", textContent: "View history" }));
     const rows = await api(`/sessions/${session_id}/similar?scope=mine&k=3`);
     if (!rows.length) return;
     const list = document.createElement("ol");
