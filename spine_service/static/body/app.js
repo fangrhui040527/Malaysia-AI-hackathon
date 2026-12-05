@@ -8,11 +8,12 @@ import {
 import { mountPainMap } from "./painmap.js";
 import { mountBones2D } from "./bones2d.js";
 import { demoSession } from "./demo.js";
-import { demoMovement, movementHighlight, movementTable } from "./movement.js";
+import { demoMovement, movementHighlight, movementTable, positionHighlight } from "./movement.js";
 import { makeShareCard, saveHistory, summarize } from "./share.js";
 import { api, mountPicker } from "/history/profiles.js";
 
 const $ = (id) => document.getElementById(id);
+const motionTest = new URLSearchParams(location.search).get("preview") === "motion";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const MODE_INFO = {
@@ -139,7 +140,7 @@ function show(screen) {
 
 // ---------- session start ----------
 async function startDemo() {
-  S.session = S.mode === "general" ? demoMovement() : demoSession(S.mode);
+  S.session = S.mode === "general" ? demoMovement(motionTest) : demoSession(S.mode);
   await showResults();
 }
 
@@ -159,7 +160,7 @@ async function startLive() {
   }
   show("live");
   try {
-    const session = await capture.runLive({ mode: S.mode, ctx: ctx(), ui: liveUI() });
+    const session = await capture.runLive({ mode: S.mode, ctx: ctx(), ui: liveUI(), motionTest });
     if (!session) { show("start"); return; } // cancelled
     S.session = session;
     await showResults();
@@ -194,7 +195,12 @@ async function showResults() {
     $("movementReferral").hidden = demo || !Object.values(safety().red_flags).some(Boolean);
     $("movementRanges").innerHTML = movementTable(ranges, true);
     $("movementInsight").textContent = movementHighlight(ranges);
+    $("positionInsight").textContent = positionHighlight(S.session.positions);
     show("movementResults");
+    if (motionTest) {
+      $("projectedRanges").innerHTML = movementTable(S.session.projected, true);
+      showMotion(S.session);
+    }
     return;
   }
   show("results");
@@ -606,6 +612,49 @@ function downloadData() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+async function showMotion({clip, demo}) {
+  const status = $("motionStatus"), preview = $("motionPreview");
+  if (!clip || clip.end - clip.start < 900) {
+    status.textContent = "Tracking was too fragmented for a replay. Keep the moving joints in view for 3 seconds and try again.";
+    return;
+  }
+  const controller = new AbortController();
+  const image = $("motionGif"), play = $("motionPlay"), link = $("motionDownload");
+  let url;
+  S.replayStop = () => {
+    controller.abort();
+    preview.hidden = true;
+    play.onclick = null;
+    image.removeAttribute("src");
+    link.removeAttribute("href");
+    if (url) URL.revokeObjectURL(url);
+  };
+  status.textContent = "Rendering a skeleton GIF from the tracked movement…";
+  try {
+    const { motionGif } = await import("./motion-gif.js");
+    if (controller.signal.aborted) return;
+    const {blob, poster} = await motionGif(clip, demo, controller.signal);
+    if (controller.signal.aborted) return;
+    url = URL.createObjectURL(blob);
+    link.href = url;
+    function playback(playing) {
+      image.src = playing ? url : poster;
+      play.textContent = playing ? "Stop replay" : "Play replay";
+    }
+    play.onclick = () => playback(image.src !== url);
+    playback(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const seconds = ms => (ms / 1000).toFixed(1);
+    status.textContent = `${seconds(clip.end - clip.start)} s from ${seconds(clip.start)} to ${seconds(clip.end)} s, selected for visibility and motion.`;
+    preview.hidden = false;
+  } catch (error) {
+    if (!controller.signal.aborted) {
+      console.warn("Skeleton replay failed", error);
+      status.textContent = error instanceof RangeError ? error.message
+        : "Couldn’t render the GIF. Check your connection and WebGL support. The angle ranges are still available below.";
+    }
+  }
+}
+
 function again() {
   S.replayStop?.();
   S.replayStop = null;
@@ -658,6 +707,7 @@ function wire() {
 }
 
 async function init() {
+  $("motionTest").hidden = $("testMode").hidden = !motionTest;
   buildModes();
   painMap = mountPainMap($("painmap"), { onChange: (ids) => { S.pain = ids; renderPainList(); } });
   wire();

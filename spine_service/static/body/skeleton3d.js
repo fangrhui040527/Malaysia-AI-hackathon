@@ -55,7 +55,7 @@ function proceduralModel() {
   return model;
 }
 
-function release(root) {
+export function release(root) {
   const geometry = new Set(), materials = new Set();
   root?.traverse(o=>{
     if (o.geometry) geometry.add(o.geometry);

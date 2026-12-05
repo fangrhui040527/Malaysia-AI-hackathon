@@ -1,7 +1,7 @@
 ﻿import test from "node:test";
 import assert from "node:assert/strict";
 import { computeMetrics, correctedLandmarks, movementAngles } from "../../spine_service/static/body/angles.js";
-import { createMovementCheck } from "../../spine_service/static/body/movement.js";
+import { createMovementCheck, demoMovement, positionHighlight } from "../../spine_service/static/body/movement.js";
 
 const rad = d => d * Math.PI / 180;
 const close = (a,b,tol=.01) => assert.ok(Number.isFinite(a) && Math.abs(a-b)<tol, `${a} != ${b}`);
@@ -29,7 +29,7 @@ test("free movement measures a turned, leaning person independently for each vis
 });
 
 test("free movement summarizes a single bend without reps and excludes spikes and tracking gaps", () => {
-  const check = createMovementCheck();
+  const check = createMovementCheck(true);
   const lm = front(), world = front();
   lm[28].visibility = 0;
   const push = t => check.push({ t, lm, world });
@@ -45,6 +45,49 @@ test("free movement summarizes a single bend without reps and excludes spikes an
   assert.deepEqual(check.ranges.knee_flex_L, { min: 0, max: 90, ms: 1000 });
   assert.equal(check.ranges.knee_flex_R, undefined);
   assert.deepEqual(push(5700), {});
+  const { start, end, frames } = check.result().clip;
+  assert.ok(end <= 700 || start >= 5000);
+  assert.ok(frames.every(f => !f.points[28]));
+});
+
+test("replay selects bounded continuous travel even with steady joint angles", () => {
+  const check = createMovementCheck(true);
+  const world = front();
+  for (let t = 0; t <= 18000; t += 25) {
+    const travel = .2 * Math.max(0, Math.min(1, (t - 6000) / 3000));
+    const lm = world.map(p => ({...p, x:p.x + travel}));
+    check.push({t, lm, world});
+  }
+  const {frames,start,end} = check.result().clip;
+  assert.equal(end-start, 3000);
+  assert.ok(frames.length <= 62);
+  close(frames.at(-1).points[23][0] - frames[0].points[23][0], .2);
+  assert.deepEqual(Object.keys(frames[0]).sort(), ["image","points","score","t"]);
+});
+
+test("demo angle summary and 3D replay describe the same left arm lift", () => {
+  const {ranges,clip,projected} = demoMovement(true);
+  assert.deepEqual(projected.shoulder_elev_L, ranges.shoulder_elev_L);
+  assert.equal(clip.end-clip.start, 3000);
+  assert.ok(ranges.shoulder_elev_L.max - ranges.shoulder_elev_L.min > 125);
+  const low = clip.frames[0].points, high = clip.frames[30].points;
+  assert.ok(low[15][1] < low[11][1] && high[15][1] > high[11][1]);
+  assert.ok(high[16][1] < high[12][1]);
+});
+
+test("an isolated hand movement counts even with no angle, and normal checks never collect a replay", () => {
+  const normal = createMovementCheck(), test = createMovementCheck(true);
+  for (let t = 0; t < 4000; t += 50) {
+    const lm = Array(33);
+    lm[16] = {x:.4,y:.3,z:0};
+    lm[20] = {x:.42, y:.3+.06*Math.cos(t/350),z:0};
+    for (const c of [normal,test]) c.push({lm,world:lm,t});
+  }
+  assert.deepEqual(normal.ranges,{});
+  assert.match(positionHighlight(normal.positions),/right hand.*12%.*up and down/);
+  assert.equal(normal.result().clip,undefined);
+  assert.deepEqual(normal.result().projected,{});
+  assert.ok(test.result().clip.frames[0].points[20]);
 });
 test("valgus sign is medial-positive on both unmirrored legs",()=>{
   const lm=front(); lm[25].x-=.04; lm[26].x+=.04;

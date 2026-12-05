@@ -1,4 +1,5 @@
 import { movementAngles } from "./angles.js";
+import { createMotionClip } from "./motion-clip.js";
 
 const joints = {
   shoulder_elev: "Arm lift",
@@ -7,18 +8,12 @@ const joints = {
   knee_flex: "Knee bend",
 };
 
-// Keep three readings per angle to reject isolated spikes. Only adjacent, visible
-// samples contribute tracking time, so a gap cannot qualify an unmeasured joint.
-export function createMovementCheck() {
+// Keep three readings per measurement to reject isolated spikes. Only adjacent
+// visible samples contribute tracking time.
+function measurements() {
   const readings = new Map();
   const ranges = {};
-  let lastTime = -Infinity;
-
-  function push({ t, lm, world }) {
-    if (!Number.isFinite(t) || t <= lastTime) return {};
-    const dt = t - lastTime;
-    lastTime = t;
-    const raw = movementAngles(lm, world);
+  function update(raw, dt) {
     const current = {};
     for (const [key, reading] of readings) {
       if (dt > 400 || !(key in raw)) reading.recent.length = 0;
@@ -34,27 +29,94 @@ export function createMovementCheck() {
       }
       recent.push(value);
       if (recent.length < 3) continue;
-      const degrees = Math.round([...recent].sort((a, b) => a - b)[1]);
-      current[key] = degrees;
-      range.min = Math.min(range.min, degrees);
-      range.max = Math.max(range.max, degrees);
+      const median = Math.round([...recent].sort((a, b) => a - b)[1]);
+      current[key] = median;
+      range.min = Math.min(range.min, median);
+      range.max = Math.max(range.max, median);
       if (range.ms >= 1000) ranges[key] = range;
     }
     return current;
   }
-
-  return { push, ranges };
+  return { update, ranges };
 }
 
-// Synthetic example, including a knee that was out of view.
-export function demoMovement() {
-  const range = (min, max, ms = 12000) => ({ min, max, ms });
-  return { mode: "general", demo: true, ranges: {
-    shoulder_elev_L: range(9, 142), shoulder_elev_R: range(12, 64),
-    elbow_flex_L: range(8, 94), elbow_flex_R: range(6, 88),
-    hip_flex_L: range(4, 58), hip_flex_R: range(5, 52),
-    knee_flex_L: range(3, 68, 7400), torso_lean: range(2, 22),
-  } };
+const parts = { 0:"nose", 7:"ear", 11:"shoulder", 13:"elbow", 15:"wrist", 19:"hand",
+  23:"hip", 25:"knee", 27:"ankle", 29:"heel", 31:"foot" };
+
+export function createMovementCheck(preview = false) {
+  const angles = measurements(), positions = measurements(), projected = measurements();
+  const clip = preview ? createMotionClip() : null;
+  let lastTime = -Infinity;
+  function push(frame) {
+    const { t, lm, world, aspect = 1 } = frame;
+    if (!Number.isFinite(t) || t <= lastTime) return {};
+    const dt = t - lastTime;
+    lastTime = t;
+    const current = angles.update(movementAngles(lm, world), dt);
+    // Track translation independently of joint bends, including partial views.
+    const xy = {};
+    const plane = lm?.map((p,i) => {
+      if (!p || !(p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1 && (p.visibility ?? 1) >= .5)) return null;
+      if (parts[i] || (i > 1 && parts[i-1])) {
+        xy[i+"x"] = p.x * aspect * 100;
+        xy[i+"y"] = p.y * 100;
+      }
+      return { x:p.x * aspect, y:p.y, z:0 };
+    });
+    positions.update(xy, dt);
+    if (clip) {
+      projected.update(movementAngles(lm, plane), dt);
+      clip.push(frame, current);
+    }
+    return current;
+  }
+  function result(demo = false) {
+    return { mode:"general", demo, ranges:angles.ranges, positions:positions.ranges,
+      projected:projected.ranges, clip:clip?.finish() };
+  }
+  return { push, ranges:angles.ranges, positions:positions.ranges, result };
+}
+
+export function positionHighlight(ranges) {
+  let key, span = 0;
+  for (const [id, {min,max}] of Object.entries(ranges)) {
+    if (max-min > span) { key = id; span = max-min; }
+  }
+  if (!key) return "";
+  const i = parseInt(key,10);
+  const name = !i ? parts[i] : i % 2 ? "left " + parts[i] : "right " + parts[i-1];
+  const axis = key.endsWith("x") ? "side to side" : "up and down";
+  return `Your ${name} covered the widest span on camera, ${span}% of the frame height ${axis}. Camera motion and tracking noise can affect this estimate.`;
+}
+
+// Feed one synthetic arm lift through the same analysis and replay as the camera.
+export function demoMovement(preview = false) {
+  const check = createMovementCheck(preview);
+  for (let t = 0; t <= 3100; t += 50) {
+    const lift = (1 - Math.cos((t - 100) * Math.PI / 1500)) / 2;
+    const world = Array(33);
+    for (const side of [0, 1]) {
+      const s = side ? -1 : 1;
+      const put = (i, x, y, z) => world[i + side] = { x: s * x, y, z };
+      put(7, .073, -.71, 0);
+      put(23, .103, 0, 0);
+      put(25, .105, .46, -.018);
+      put(27, .112, .83, 0);
+      put(31, .15, .89, -.16);
+      let x = .17, y = -.512;
+      put(11, x, y, 0);
+      const arm = .17 + (side ? .08 : 2.32) * lift;
+      const forearm = arm + (side ? 0 : .48) * lift;
+      for (const [i, length, angle, z] of [[13,.28,arm,0], [15,.235,forearm,-.045], [19,.12,forearm,-.07]]) {
+        x += length * Math.sin(angle);
+        y += length * Math.cos(angle);
+        put(i, x, y, z);
+      }
+    }
+    const lm = world.map(({ x, y }) => ({ x: .5 + .4 * x, y: .53 + .4 * y }));
+    check.push({ t, lm, world });
+  }
+  return check.result(true);
 }
 
 export function movementTable(values, summary = false) {
@@ -76,6 +138,7 @@ export function movementTable(values, summary = false) {
 }
 
 export function movementHighlight(ranges) {
+  if (!Object.keys(ranges).length) return "Some body points were visible, but there was too little data for a 3D angle.";
   const changes = Object.entries(ranges).map(([key, { min, max }]) => {
     const side = key.endsWith("_L") ? "left" : "right";
     const name = key === "torso_lean" ? "torso lean" : `${side} ${joints[key.slice(0, -2)].toLowerCase()}`;

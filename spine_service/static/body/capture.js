@@ -118,10 +118,12 @@ function readFrame(ui, state) {
   return { t, lm, world: pose.worldLandmarks?.[0], aspect: video.videoWidth / video.videoHeight };
 }
 
-async function runMovement(ui, state) {
-  const check = createMovementCheck();
+async function runMovement(ui, state, motionTest) {
+  const check = createMovementCheck(motionTest);
   ui.liveTitle.textContent = "General body check";
-  ui.liveInstruction.textContent = "Move freely. Keep the joints you want to track in view.";
+  ui.liveInstruction.textContent = motionTest
+    ? "Move freely for at least 3 seconds. Keep your shoulders and hips in view to include the spine."
+    : "Move freely. Keep the body parts you want to track in view.";
   ui.liveNext.textContent = "Finish check";
   let lastUpdate = -Infinity;
   while (!state.cancelled && !state.next) {
@@ -133,8 +135,9 @@ async function runMovement(ui, state) {
       if (!frame) drawPose(ui.overlay, ui.video, []);
       ui.liveAngles.innerHTML = movementTable(angles);
       const count = Object.keys(angles).length;
-      ui.liveMeta.textContent = count ? `Tracking ${count} of 9 angles` : "Waiting for visible joints";
-      ui.liveNext.disabled = !Object.keys(check.ranges).length;
+      ui.liveMeta.textContent = count ? `Tracking ${count} of 9 angles`
+        : frame?.lm.length ? "Tracking visible points" : "Waiting for visible joints";
+      ui.liveNext.disabled = !Object.keys(check.positions).length;
       if (ui.video.ended || ui.video.srcObject?.active === false) {
         if (ui.liveNext.disabled) throw new Error("Camera stopped. Reconnect it and try again.");
         ui.liveMeta.textContent = "Camera stopped. Finish to see the angles tracked so far.";
@@ -142,7 +145,7 @@ async function runMovement(ui, state) {
     }
     await new Promise(resolve => setTimeout(resolve, 33));
   }
-  return state.cancelled ? null : { mode: "general", demo: false, ranges: check.ranges };
+  return state.cancelled ? null : check.result();
 }
 
 /** Strongest rule hit in a rep: value past its limit, as a ratio (0 = clean). */
@@ -185,7 +188,7 @@ function buildReplay(blocks, recorder, ctx, aspect) {
  * ui: elements from index.html (video, overlay, guide, count, cue, liveTitle, liveMeta, liveInstruction, repNum,
  * repOf, symMeter, symFill, fatigueNote, liveNext, mute, liveCancel).
  */
-export async function runLive({ mode, ctx, ui }) {
+export async function runLive({ mode, ctx, ui, motionTest = false }) {
   const general = mode === "general";
   const state = { cancelled: false, next: false, muted: false };
   const cancel = new Promise(resolve => {
@@ -218,7 +221,7 @@ export async function runLive({ mode, ctx, ui }) {
   try {
     await Promise.race([startSource(ui.video, state), cancel]);
     if (state.cancelled) return null;
-    if (general) return await runMovement(ui, state);
+    if (general) return await runMovement(ui, state, motionTest);
     const drills = MODES[mode].drills;
     recorder = createRecorder();
     const blocks = [];

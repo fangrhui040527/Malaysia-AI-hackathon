@@ -125,6 +125,11 @@ input, select {
 #movementResults { max-width: 860px; }
 #movementResults h1 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 #movementInsight { font-size: 19px; }
+#motionGif { display: block; max-width: 100%; height: auto; border-radius: 12px; margin: 12px auto; }
+#motionPreview .actions { justify-content: center; }
+#motionTest details { margin-top: 16px; }
+#motionTest summary { cursor: pointer; color: var(--accent); }
+@media print { #motionTest { display: none; } }
 .angle-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .angle-table th, .angle-table td { padding: 8px 4px; text-align: center; border-bottom: 1px solid var(--line); }
 .angle-table th:first-child { text-align: left; }
