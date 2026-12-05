@@ -1,10 +1,12 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2446c9">
   <title>CueLab · Live session</title>
   <link rel="stylesheet" href="../scan/styles.css">
+<link rel="stylesheet" href="/app/reskin.css">
   <style>
     body { overflow: auto; height: auto; min-height: 100dvh; }
     .top { justify-content: space-between; }
@@ -65,7 +67,7 @@
   <main class="live">
     <section class="live-stage" aria-label="Camera and replay">
       <div class="camera live-camera" id="camera">
-        <video id="video" muted playsinline></video>
+        <video id="video" playsinline muted autoplay></video>
         <span class="camera-status" id="sourceLabel">Camera</span>
         <div class="empty-view" id="emptyView">Start a session to check your movement.</div>
         <div class="banner" id="setupBanner" role="status"></div>
@@ -260,9 +262,8 @@
         video.src = clipUrl();
       } else {
         if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera access needs localhost or HTTPS.");
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }, audio: false,
-        });
+        const { cameraConstraints } = await import("./mobile.js");
+        const stream = await navigator.mediaDevices.getUserMedia(cameraConstraints());
         if (run !== current || current.stopping) {
           stream.getTracks().forEach((track) => track.stop());
           return;
@@ -597,5 +598,6 @@
       globalThis.speechSynthesis?.cancel();
     });
   </script>
+<script type="module" src="/app/pagebar.js"></script>
 </body>
 </html>
