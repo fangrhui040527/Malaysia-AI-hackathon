@@ -13,6 +13,9 @@ import { reviewPoses } from "./motion-clip.js";
 import { makeShareCard, saveHistory, summarize } from "./share.js";
 import { api, mountPicker } from "/history/profiles.js";
 
+import { mountUpload } from "./upload.js";
+import { coverageText } from "./upload-session.js";
+
 const $ = (id) => document.getElementById(id);
 // The general check is timed by default: hold still in view for 5 seconds, record 4 seconds, then the skeleton replay.
 // /body/?preview=free keeps the old untimed free-movement check.
@@ -37,6 +40,8 @@ const S = {
   tables: null, mode: "general", pain: [], session: null, flags: [], coach: null, prev: null,
   viewer: null, viewerKind: null, bone: null, replayStop: null, busy: false, savedId: null,
 };
+const limitedUpload = () => !!S.session?.coverage?.limited;
+const summary = () => ({ ...summarize(S.mode, S.flags), coverage: S.session?.coverage });
 let picker = null; // "Save results to" profile (history is kept by the local service)
 // Demo results are not the person's own, so they are never saved or sent with their history.
 const profileId = () => (S.session?.demo ? null : picker?.profile()?.id ?? null);
@@ -129,6 +134,8 @@ function refreshGo() {
   $("startLive").disabled = !ok;
   $("startLive").textContent = general && motionTest ? "Check camera framing" : "Start with camera";
   $("startDemo").disabled = !ok;
+  $("startUpload").hidden = S.mode !== "badminton";
+  $("startUpload").disabled = !ok;
   note(msg, false);
 }
 
@@ -138,7 +145,7 @@ function note(msg, bad) {
 }
 
 function show(screen) {
-  for (const id of ["start", "live", "results", "movementResults"]) $(id).hidden = id !== screen;
+  for (const id of ["start", "live", "upload", "results", "movementResults"]) $(id).hidden = id !== screen;
   window.scrollTo(0, 0);
 }
 
@@ -214,7 +221,7 @@ async function showResults() {
   }
   show("results");
   computeFlags();
-  const now = summarize(S.mode, S.flags);
+  const now = summary();
   S.prev = S.session.demo ? null : saveHistory(now);
   renderHead();
   renderStats();
@@ -240,7 +247,8 @@ async function saveSession() {
   const body = {
     profile_id: pid, mode: S.mode, flags: S.flags.slice(0, 30).map(cleanFlag),
     answers: { age: age(), pain: S.pain, safety: safety(), training_hours: hours(), simple: simple(), lang: $("lang").value },
-    stats: { reps: S.session.blocks.reduce((n, b) => n + b.reps.length, 0), drills: S.session.blocks.length },
+    stats: { reps: S.session.blocks.reduce((n, b) => n + b.reps.length, 0), drills: S.session.blocks.length,
+      ...Object.fromEntries(Object.entries(S.session.coverage ?? {}).filter(([, v]) => Number.isFinite(v))) },
     coach: S.coach,
   };
   try {
@@ -266,9 +274,11 @@ function resultMeta(label, ...stats) {
 
 function renderHead() {
   const reps = S.session.blocks.reduce((n, b) => n + b.reps.length, 0);
-  const what = S.session.blocks.every((b) => b.reps.length < 3) ? "posture holds" : "reps";
+  const what = !S.session.coverage && S.session.blocks.every((b) => b.reps.length < 3) ? "posture holds" : "reps";
   $("resMeta").textContent = resultMeta(MODES[S.mode].label, `${reps} ${what} checked`);
-  $("resHeadline").textContent = S.flags.length ? S.flags[0].title : "No repeated risk patterns";
+  $("resHeadline").textContent = limitedUpload() ? "Limited assessment — more clear lunges needed" : S.flags.length ? S.flags[0].title : "No repeated risk patterns";
+  $("uploadCoverage").hidden = !S.session.coverage;
+  $("uploadCoverage").textContent = coverageText(S.session.coverage);
   $("demoBadge").hidden = !S.session.demo;
   $("simple2").checked = simple();
 }
@@ -309,10 +319,10 @@ function fmt(v, unit = "") {
 
 function renderStats() {
   const reps = S.session.blocks.reduce((n, b) => n + b.reps.length, 0);
-  const holdsOnly = S.session.blocks.every((b) => b.reps.length < 3);
-  const sym = symmetryScore();
+  const holdsOnly = !S.session.coverage && S.session.blocks.every((b) => b.reps.length < 3);
+  const sym = S.session.coverage?.measured_sides < 2 ? null : symmetryScore();
   const fat = S.flags.find((f) => f.rule.startsWith("fatigue."));
-  const canFatigue = S.session.blocks.some((b) => b.reps.length >= 6);
+  const canFatigue = S.session.coverage ? S.session.coverage.fatigue_samples >= 6 : S.session.blocks.some((b) => b.reps.length >= 6);
   const ruleFlag = S.flags.find((f) => !f.rule.startsWith("fatigue.") && !f.rule.startsWith("symmetry."));
   const worst = worstRep(ruleFlag);
   const side = (s) => (s === "L" ? "left" : s === "R" ? "right" : "");
@@ -342,6 +352,10 @@ function flagNotes(f) {
 
 function renderFlags() {
   const box = $("flags");
+  if (!S.flags.length && limitedUpload()) {
+    box.textContent = "Too little usable evidence to assess repeated risk patterns. Try a clearer, longer set.";
+    return;
+  }
   if (!S.flags.length) {
     box.innerHTML = `<div class="allgood"><h3>${simple() ? "Great moving!" : "No repeated risk patterns"}</h3>
       <p>${simple() ? "Nothing to fix today. Keep playing lots of different games." : "Nothing crossed a limit on repeated reps. Keep building training gradually."}</p></div>`;
@@ -446,6 +460,11 @@ function renderBoneCard() {
 
 async function ask(question) {
   if (!question) return;
+  if (limitedUpload()) {
+    const answer = $("boneCard").querySelector(".answer");
+    answer.hidden = false; answer.textContent = coverageText(S.session.coverage);
+    return;
+  }
   const box = $("boneCard").querySelector(".answer");
   box.hidden = false;
   box.classList.add("loading");
@@ -479,6 +498,12 @@ function cleanFlag(f) {
 }
 
 async function refreshCoach() {
+  if (limitedUpload()) {
+    S.coach = localCoach();
+    S.coach.headline = "Limited assessment — more clear lunges needed";
+    renderCoach();
+    return;
+  }
   const body = {
     mode: S.mode, age: age(), simple: simple(), lang: $("lang").value, flags: S.flags.slice(0, 30).map(cleanFlag),
     pain: S.pain, safety: safety(), training_hours: hours(), profile_id: profileId(),
@@ -543,7 +568,7 @@ function renderExercises(c) {
   const picks = (c.exercises ?? []).filter((p) => byId[p.id]);
   if (c.red_flag) { $("exList").innerHTML = ""; return; }
   if (!picks.length) {
-    $("exList").innerHTML = `<p class="muted">${S.flags.length ? "No exercises fit your safety answers. A physiotherapist can suggest some." : "No corrective exercises needed. Keep mixing your training."}</p>`;
+    $("exList").innerHTML = `<p class="muted">${S.flags.length ? "No exercises fit your safety answers. A physiotherapist can suggest some." : (limitedUpload() ? "More usable repetitions are needed before suggesting corrective exercises." : "No corrective exercises needed. Keep mixing your training.")}</p>`;
     return;
   }
   const words = simple() || minor();
@@ -590,7 +615,7 @@ async function share() {
     const snapshot = await S.viewer?.snapshot?.({ view: "front", width: 520, height: 1000 }).catch(() => null);
     const byId = Object.fromEntries(S.tables.exercises.exercises.map((e) => [e.id, e]));
     const exercises = (S.coach?.exercises ?? []).filter((p) => byId[p.id]).map((p) => ({ name: byId[p.id].name }));
-    const blob = await makeShareCard({ now: summarize(S.mode, S.flags), prev: S.prev, snapshot, exercises, demo: !!S.session.demo });
+    const blob = await makeShareCard({ now: summary(), prev: S.prev, snapshot, exercises, demo: !!S.session.demo });
     const url = URL.createObjectURL(blob);
     const img = Object.assign(document.createElement("img"), { src: url, alt: "Share card with today's results" });
     $("shareImgWrap").replaceChildren(img);
@@ -610,6 +635,7 @@ function downloadData() {
   const data = {
     app: "CueLab body check", date: new Date().toISOString(), mode: S.mode, demo: !!S.session.demo,
     note: "Joint angles and flags only. No video or images.",
+    coverage: S.session.coverage,
     flags: S.flags.map(cleanFlag),
     blocks: S.session.blocks.map((b) => ({ drill: b.drill, symmetry: b.symmetry, fatigue: b.fatigue,
       reps: b.reps.map((r) => ({ index: r.index, side: r.side, events: r.events, quality: r.quality })) })),
@@ -633,6 +659,19 @@ function again() {
 
 // ---------- wiring ----------
 function wire() {
+  const upload = mountUpload({
+    ui: Object.fromEntries(["video", "overlay", "file", "start", "pause", "reset", "back", "status"].map(k => [k, $("upload" + k[0].toUpperCase() + k.slice(1))])),
+    context: ctx,
+    back: () => show("start"),
+    complete: async session => {
+      S.session = session;
+      try { await showResults(); }
+      catch (err) { $("savedNote").textContent = `Result display failed: ${err.message}`; }
+    },
+  });
+  $("startUpload").onclick = () => { upload.reset(); show("upload"); };
+  window.addEventListener("pagehide", () => { if (S.session?.coverage) { S.replayStop?.(); S.session.replay?.close?.(); } });
+
   for (const id of ["age", "height", "weight", "consent"]) $(id).addEventListener("input", refreshGo);
   $("simple").addEventListener("change", refreshGo);
   $("startDemo").onclick = () => startDemo();

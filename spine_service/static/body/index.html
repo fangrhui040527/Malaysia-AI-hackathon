@@ -78,6 +78,7 @@
   <section class="go">
     <div class="guided-only" id="profilePicker" hidden></div>
     <button class="primary" id="startLive" disabled>Start with camera</button>
+    <button id="startUpload" hidden disabled>Upload a video</button>
     <button id="startDemo" disabled>See a demo result</button>
     <p class="note" id="goNote" role="status">Loading…</p>
   </section>
@@ -85,6 +86,27 @@
   <footer class="fine">
     CueLab is a wellness tool. Camera angle, lighting and visibility affect the estimates.
   </footer>
+</main>
+
+<main id="upload" class="screen-start" hidden>
+  <section class="block">
+    <h1>Upload a badminton lunge video</h1>
+    <p>Record one person facing the camera with their whole body and both feet visible. Lunge forward, then step back to standing; alternate sides if possible. Aim for 10 complete lunges in 60–90 seconds.</p>
+    <p>MP4 or WebM · maximum 2 minutes and 500 MB. Checks start automatically when the front view is clear and stop at 10 detected lunges, 90 seconds of active clip time, or the end of the clip. No individual photos or action markers needed.</p>
+    <p class="meta">The video stays in this browser and is not uploaded or saved. Only derived results can be saved to your selected profile.</p>
+    <label class="field">Choose video <input id="uploadFile" type="file" accept=".mp4,.webm,video/mp4,video/webm"></label>
+    <div class="upload-preview">
+      <video id="uploadVideo" playsinline muted controls></video>
+      <canvas id="uploadOverlay" aria-hidden="true"></canvas>
+    </div>
+    <p id="uploadStatus" role="status" aria-live="polite">Choose a recording to preview.</p>
+    <div class="actions">
+      <button id="uploadStart" class="primary" disabled>Start analysis / retry</button>
+      <button id="uploadPause" disabled>Pause</button>
+      <button id="uploadReset">Reset video</button>
+      <button id="uploadBack">Back to setup</button>
+    </div>
+  </section>
 </main>
 
 <!-- ============ 2. Live session ============ -->
@@ -236,6 +258,7 @@
       <div>
         <h1 id="resHeadline">Your results</h1>
         <p class="meta" id="resMeta"></p>
+        <p id="uploadCoverage" role="status" hidden></p>
         <p class="srcline"><span id="srcBadge" class="badge"></span><span id="demoBadge" class="badge demo" hidden>Demo data</span></p>
         <p class="saved-note" id="savedNote" role="status"></p>
       </div>

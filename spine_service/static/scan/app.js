@@ -1,4 +1,4 @@
-// Guided six-step scan: MediaPipe Pose (browser) checks the pose and crops the person,
+// Guided seven-step scan: MediaPipe Pose (browser) checks the pose and crops the person,
 // the local spine service (/ws/infer) measures, /summary combines the scan.
 import {
   HOLD_MS, MIN_OK_FRAMES, REGION_NAMES, REST_MS, STEPS, STUCK_MS,
@@ -9,6 +9,9 @@ import { conditionView } from "./conditions.js";
 import { addExplanation } from "./explanation.js";
 import { curveDiagram, EXAGGERATE } from "./curve-diagram.js";
 import { api, mountPicker } from "/history/profiles.js";
+
+import { mountUpload } from "../body/upload.js";
+import { analyzeScanUpload } from "./upload-video.js";
 
 const MP_VERSION = "0.10.14";
 const CDN = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
@@ -38,6 +41,7 @@ const cctx = crop.getContext("2d");
 let tracker = null, ws = null, health = null, picker = null;
 let lm = null, analysis = { present: false }, lastVideoTime = -1;
 let inflight = false, inflightSince = 0, lastSend = 0, pending = null;
+let uploadResume = null;
 const steady = new Steadiness();
 const S = {
   phase: "intro", step: 0, rep: 0, holdMs: 0, notOkMs: 0, repOk: 0, phaseStart: 0, lastT: 0,
@@ -387,6 +391,7 @@ function showResults(summary, error) {
 
 // Saved only when a profile was picked on the start card; the service keeps it in SQLite + FAISS.
 async function saveToHistory(summary) {
+  const scanSession = S.session;
   const note = $("savedNote"), box = $("similar");
   note.textContent = ""; box.replaceChildren();
   const profile = picker?.profile();
@@ -395,12 +400,13 @@ async function saveToHistory(summary) {
   if (!summary || !profile) return;
   try {
     const { session_id } = await api("/sessions/spine", { method: "POST", body: { profile_id: profile.id, summary } });
+    if (S.session !== scanSession) return;
     S.savedId = session_id;
     offerPersonal(session_id, summary);
     note.replaceChildren(`Saved to ${profile.name}'s history. `,
       Object.assign(document.createElement("a"), { href: "/app/reports.html", textContent: "View history" }));
     const rows = await api(`/sessions/${session_id}/similar?scope=mine&k=3`);
-    if (!rows.length) return;
+    if (S.session !== scanSession || !rows.length) return;
     const list = document.createElement("ol");
     for (const r of rows) {
       const flagged = Object.entries(r.levels).filter(([, l]) => l === "possible" || l === "likely").map(([c, l]) => `${c.replace("_", " ")} ${l}`);
@@ -410,7 +416,7 @@ async function saveToHistory(summary) {
     }
     box.replaceChildren(Object.assign(document.createElement("h3"), { textContent: "Your most similar past scans" }), list);
   } catch (err) {
-    note.textContent = `Not saved to history: ${err.message}`;
+    if (S.session === scanSession) note.textContent = `Not saved to history: ${err.message}`;
   }
 }
 
@@ -482,6 +488,7 @@ async function offerPersonal(sessionId, summary) {
   yes.hidden = no.hidden = $("personalLink").hidden = $("modelSwitch").hidden = true;
   let status;
   try { status = await api(`/sessions/${sessionId}/personal-spine`); } catch { return; } // feature off in this service
+  if (S.savedId !== sessionId) return;
   if (!status.hi3d_connected) { tellPersonal("Connect Hi3D on the start screen to make your own 3D spine from a scan."); return; }
   const ready = await spineReady?.catch(() => null);
   if (S.savedId !== sessionId) return;
@@ -579,6 +586,7 @@ function loop() {
 
 $("start").onclick = async () => {
   $("start").disabled = true;
+  S.source = "live";
   try {
     await startCamera();
     audio ??= new AudioContext();
@@ -592,7 +600,46 @@ $("start").onclick = async () => {
     $("start").disabled = false;
   }
 };
-$("again").onclick = () => begin();
+const upload = mountUpload({
+  ui: Object.fromEntries(["video", "overlay", "file", "start", "pause", "reset", "back", "status"].map(k => [k, $("scanUpload" + k[0].toUpperCase() + k.slice(1))])),
+  context: () => ({}),
+  run: options => analyzeScanUpload({ ...options, loadTracker, previous: uploadResume }),
+  describe: (p, t, duration) => `${(t / 1000).toFixed(1)} / ${duration.toFixed(1)} s · ${p.title} · ${p.rep} of ${p.repeats} holds complete. ${p.hint}`,
+  back: () => {
+    uploadResume = null; $("scanUploadMissing").hidden = true;
+    $("uploadScreen").hidden = true; $("intro").hidden = false; S.phase = "intro";
+  },
+  complete: async result => {
+    if (result.missing.length) {
+      uploadResume = {
+        session: result.session, frames: result.frames, missing: result.missing,
+      };
+      $("scanUploadMissing").hidden = false;
+      $("scanUploadMissing").textContent = `Retake only these actions, in this order; complete the remaining holds: ${result.missing
+        .map(item => `${item.title} (${item.completed}/${item.required} holds)`).join(", ")}. Choose another video with just those actions, then analyze again. Previously measured actions are kept in this tab only.`;
+      return;
+    }
+    uploadResume = null; $("scanUploadMissing").hidden = true;
+    S.source = "upload"; S.session = result.session; S.frames = result.frames;
+    S.savedId = null; S.skipped = new Set(); S.step = STEPS.length - 1;
+    $("personal").hidden = true; $("uploadScreen").hidden = true;
+    await finish();
+  },
+});
+$("chooseUpload").onclick = () => {
+  clearInterval(loopTimer); loopTimer = null;
+  video.srcObject?.getTracks().forEach(track => track.stop()); video.srcObject = null;
+  video.pause(); video.removeAttribute("src"); video.load();
+  S.phase = "upload"; S.savedId = null; pending = null; inflight = false;
+  uploadResume = null; $("scanUploadMissing").hidden = true;
+  upload.reset(); $("intro").hidden = true; $("uploadScreen").hidden = false;
+};
+$("again").onclick = () => {
+  if (S.source !== "upload") { begin(); return; }
+  uploadResume = null; $("scanUploadMissing").hidden = true;
+  S.savedId = null; S.phase = "intro"; $("results").hidden = true; $("intro").hidden = false;
+  buildProgress();
+};
 $("force").onclick = () => { S.force = true; };
 $("skip").onclick = () => skipStep(performance.now());
 $("mute").onclick = () => {

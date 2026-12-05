@@ -35,12 +35,22 @@ def spine_report(summary: SpinalStatus, created_at: str) -> str:
 
 def body_report(body: dict, created_at: str) -> str:
     lines = [f"Body check ({body['mode']}) on {_day(created_at)}."]
+    stats = body.get("stats") or {}
+    limited = bool(stats.get("upload") and stats.get("limited"))
+    if stats.get("upload"):
+        label = "Limited assessment" if limited else "Recorded-video assessment"
+        lines.append(f"{label}: {stats.get('usable_reps', 0):g} usable lunges out of "
+                     f"{stats.get('detected_reps', 0):g} detected (target {stats.get('target_reps', 10):g}).")
+        if limited:
+            lines.append("More clear repetitions are needed for a full set. Unflagged areas are not proof of good form.")
     flags = body.get("flags") or []
     if flags:
         for f in flags:
             side = {"L": "left side, ", "R": "right side, "}.get(f.get("side") or "", "")
             lines.append(f"{f.get('title', f.get('rule'))} ({side}{f.get('level')}, {f.get('count')} of "
                          f"{f.get('outOf')} reps).")
+    elif limited:
+        lines.append("Insufficient evidence for a full assessment; no repeated flags in the usable sample.")
     else:
         lines.append("No repeated risk patterns.")
     pain = (body.get("answers") or {}).get("pain") or []

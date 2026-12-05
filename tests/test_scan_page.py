@@ -21,7 +21,9 @@ def test_scan_page_and_assets_served():
         assert r.status_code in (302, 307) and r.headers["location"] == "/scan/"
         page = c.get("/scan/")
         assert page.status_code == 200 and "Posture scan" in page.text
-        for asset in ("app.js", "protocol.js", "figures.js", "styles.css", "spine3d.js", "spinemap.js", "spine.html"):
+        assert 'id="chooseUpload"' in page.text and 'id="scanUploadFile"' in page.text
+        assert 'id="scanUploadMissing"' in page.text
+        for asset in ("app.js", "protocol.js", "figures.js", "styles.css", "spine3d.js", "spinemap.js", "spine.html", "upload-session.js", "upload-video.js"):
             assert c.get(f"/scan/{asset}").status_code == 200, asset
 
 
@@ -31,6 +33,10 @@ def test_body_contract_served():
         assert r.status_code in (302, 307) and r.headers["location"] == "/body/"
         js = c.get("/body/contract.js")
         assert js.status_code == 200 and "export const BONE_IDS" in js.text
+        page = c.get("/body/")
+        assert 'id="startUpload"' in page.text and 'id="uploadFile"' in page.text
+        for asset in ("upload.js", "upload-session.js", "upload-media.js"):
+            assert c.get(f"/body/{asset}").status_code == 200
 
 
 def test_protocol_step_ids_match_frame_contract():

@@ -32,7 +32,7 @@ export function summarize(mode, flags, when = new Date()) {
 
 /** Pairs today's flags with the last session's: [{ rule, title, before, after, better }]. */
 export function compare(prev, now) {
-  if (!prev) return [];
+  if (!prev || prev.coverage?.limited || now.coverage?.limited) return [];
   const key = (f) => `${f.rule}|${f.side ?? ""}`;
   const before = new Map(prev.flags.map((f) => [key(f), f]));
   const rows = [];
@@ -72,6 +72,7 @@ function wrap(ctx, text, x, y, maxW, lineH, maxLines = 3) {
  * now/prev = summarize() results; exercises = [{ name }].
  */
 export async function makeShareCard({ now, prev, snapshot, exercises = [], demo = false }) {
+  if (prev?.coverage?.limited || now.coverage?.limited) prev = null;
   const W = 1080, H = 1350;
   const c = Object.assign(document.createElement("canvas"), { width: W, height: H });
   const ctx = c.getContext("2d");
@@ -109,13 +110,14 @@ export async function makeShareCard({ now, prev, snapshot, exercises = [], demo 
     const pd = new Date(prev.date).toLocaleDateString(undefined, { day: "numeric", month: "short" });
     y = wrap(ctx, `Compared with ${pd}`, X, y + 22, MW, 30);
   } else {
-    y = wrap(ctx, "Your baseline. Re-test in 6 weeks to see the change.", X, y + 22, MW, 30, 2);
+    y = wrap(ctx, (now.coverage?.limited ? "Limited assessment: more clear repetitions needed." : "Your baseline. Re-test in 6 weeks to see the change."), X, y + 22, MW, 30, 2);
   }
+  if (now.coverage) y = wrap(ctx, `${now.coverage.usable_reps} usable / ${now.coverage.detected_reps} detected; target ${now.coverage.target_reps}.`, X, y + 22, MW, 30, 2);
   y += 18;
   const list = prev ? rows.slice(0, 4) : now.flags.slice(0, 4).map((f) => ({ title: f.title, after: f, before: null }));
   if (!list.length) {
     ctx.fillStyle = "#60dfc2"; ctx.font = font(700, 32);
-    y = wrap(ctx, "No repeated risk patterns. Nice work!", X, y + 20, MW, 40);
+    y = wrap(ctx, (now.coverage?.limited ? "Insufficient evidence; unflagged areas are not proof of good form." : "No repeated risk patterns. Nice work!"), X, y + 20, MW, 40);
   }
   for (const r of list) {
     const lvl = r.after?.level ?? "info";
