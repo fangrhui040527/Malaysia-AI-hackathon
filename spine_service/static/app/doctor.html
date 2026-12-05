@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2446c9">
+<title>CueLab · Doctor</title>
+<link rel="icon" href="/app/logo-stacked.svg">
+<link rel="stylesheet" href="/app/theme.css">
+<link rel="stylesheet" href="/app/report-view.css">
+<style>
+  /* ---------- Requests view ---------- */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 20px; }
+  .stat { display: grid; gap: 4px; }
+  .stat b { font-size: 28px; font-weight: 600; }
+  .split { display: grid; grid-template-columns: minmax(290px, 360px) 1fr; gap: 20px; align-items: start; }
+  .tabs { display: flex; gap: 6px; background: var(--cb-card); border: 1px solid var(--cb-line); border-radius: 999px; padding: 4px; margin-bottom: 12px; }
+  .tabs button { flex: 1; font: 600 12.5px var(--cb-font); border: 0; background: none; color: var(--cb-muted); padding: 8px 6px; border-radius: 999px; cursor: pointer; }
+  .tabs button[aria-pressed="true"] { background: var(--cb-primary); color: #fff; }
+  .queue { display: grid; gap: 10px; max-height: calc(100dvh - 300px); overflow-y: auto; padding: 2px; }
+  .queue .row { text-align: left; font: inherit; color: inherit; width: 100%; }
+  .req { display: grid; gap: 18px; }
+  .patient { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .patient .grow { flex: 1; display: grid; gap: 2px; min-width: 180px; }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .facts div { background: #f7f9fc; border-radius: 14px; padding: 12px 14px; display: grid; gap: 2px; }
+  .facts small { color: var(--cb-muted); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
+  .concern { padding: 14px 16px; border-radius: 16px; background: var(--cb-lav); font-size: 14px; }
+  .concern small { display: block; color: var(--cb-plum); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 4px; }
+  .decide { display: flex; gap: 10px; flex-wrap: wrap; }
+
+  /* ---------- Shared reports view ---------- */
+  .reader { display: grid; grid-template-columns: minmax(280px, 340px) 1fr; gap: 20px; align-items: start; }
+  .inbox { display: grid; gap: 10px; }
+  .inbox .list { display: grid; gap: 8px; max-height: calc(100dvh - 300px); overflow-y: auto; padding: 2px; }
+  .inbox .row { text-align: left; font: inherit; color: inherit; width: 100%; }
+  .inbox .row small { display: block; }
+  .doc { background: var(--cb-detail); border-radius: 28px; padding: 20px; display: grid; gap: 16px; min-height: 420px; align-content: start; }
+  .search { position: relative; }
+  .search svg { position: absolute; left: 14px; top: 50%; width: 17px; height: 17px; transform: translateY(-50%); color: var(--cb-muted); pointer-events: none; }
+  .cb .search input { width: 100%; padding: 12px 38px 12px 40px; border-radius: 999px; box-sizing: border-box; }
+  .search .clear { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; border: 0; border-radius: 50%; background: #e9eef6; color: var(--cb-muted); cursor: pointer; display: grid; place-items: center; padding: 0; }
+  .search .clear svg { position: static; transform: none; width: 14px; height: 14px; }
+  .count { margin: -2px 4px 0; font-size: 12px; color: var(--cb-muted); }
+  .count:empty { display: none; }
+  .hit { display: block; margin-top: 2px; font-size: 12px; color: var(--cb-plum); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  mark { background: #ffe9a8; color: inherit; border-radius: 3px; padding: 0 1px; }
+  .from { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 18px; background: #fff; border: 1px solid var(--cb-line); }
+  .from .grow { flex: 1; display: grid; gap: 1px; }
+  .from small { color: var(--cb-muted); font-size: 12px; }
+
+  [hidden] { display: none !important; }
+  @media (max-width: 900px) {
+    .stats { grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    .split, .reader { grid-template-columns: 1fr; }
+    .queue, .inbox .list { max-height: 340px; }
+    .facts { grid-template-columns: 1fr; }
+    .doc { padding: 14px; border-radius: 24px; }
+  }
+</style>
+</head>
+<body class="cb">
+<main class="content">
+  <!-- Appointment requests: decide who to see. No reports here. -->
+  <div id="requestsView">
+    <div class="stats">
+      <section class="card stat"><span class="eyebrow">New</span><b id="nPending">0</b><span class="pill warn" style="justify-self:start">Need a reply</span></section>
+      <section class="card stat"><span class="eyebrow">Upcoming</span><b id="nAccepted">0</b><span class="pill ok" style="justify-self:start">Accepted</span></section>
+      <section class="card stat"><span class="eyebrow">Declined</span><b id="nDeclined">0</b><span class="pill" style="justify-self:start">Closed</span></section>
+    </div>
+    <div class="split">
+      <aside>
+        <div class="tabs" role="group" aria-label="Filter requests">
+          <button data-t="pending" aria-pressed="true">New</button><button data-t="accepted" aria-pressed="false">Upcoming</button><button data-t="declined" aria-pressed="false">Declined</button>
+        </div>
+        <div class="queue" id="queue"></div>
+      </aside>
+      <section class="card req" id="request" aria-live="polite"></section>
+    </div>
+  </div>
+
+  <!-- Shared reports: read what patients sent. No greeting, no stats. -->
+  <div id="sharedView" hidden>
+    <div class="reader">
+      <aside class="inbox" aria-label="Reports from patients">
+        <div class="search" role="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="search" id="q" placeholder="Search: patient, knee, spine, physio…" aria-label="Search shared reports" autocomplete="off">
+          <button class="clear" id="qClear" type="button" aria-label="Clear search" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+        <div class="tabs" role="group" aria-label="Filter reports" style="margin:0">
+          <button data-k="all" aria-pressed="true">All</button><button data-k="body" aria-pressed="false">Full body</button><button data-k="spine" aria-pressed="false">Spine</button>
+        </div>
+        <p class="count" id="count" role="status" aria-live="polite"></p>
+        <div class="list" id="inbox"></div>
+      </aside>
+      <section class="doc" id="doc" aria-live="polite"></section>
+    </div>
+  </div>
+</main>
+
+<script type="module">
+  import { requireUser, appointments, setStatus, report, USERS, CARE_TYPES, fmtWhen, fmtDate, levelPill, findings, esc } from "/app/store.js";
+  import { mountShell, ICON, toast } from "/app/shell.js";
+  import { renderReport } from "/app/report-view.js";
+  const doc = requireUser("doctor");
+  const $ = (id) => document.getElementById(id);
+  const patient = (id) => USERS.find((u) => u.id === id);
+  let tab = "pending", sel = null, kind = "all", openId = null, query = "";
+
+  // Search: every word must appear in the patient, report name, type, findings, result, care type or date.
+  const KIND_WORDS = { body: "full body movement check", spine: "spine posture scan back" };
+  const words = (q) => q.toLowerCase().split(/\s+/).filter(Boolean);
+  const findingText = (r) => findings(r).map((x) => x.text);
+  function haystack({ r, a, p }) {
+    const d = new Date(r.date);
+    return [p.name, r.title, KIND_WORDS[r.kind] || r.kind, levelPill(r.level)[1], r.level, ...findingText(r),
+      CARE_TYPES[a.type], a.type, fmtDate(r.date), d.toLocaleDateString("en-MY", { month: "long" }), d.toLocaleDateString("en-MY", { weekday: "long" })]
+      .join(" ").toLowerCase();
+  }
+  const highlight = (text, ws) => {
+    let out = esc(text);
+    const safe = (w) => esc(w).replace(/[.*+?^$()|[\]{}\\]/g, "\\$&");
+    for (const w of ws) out = out.replace(new RegExp("(" + safe(w) + ")", "gi"), "<mark>$1</mark>");
+    return out;
+  };
+
+  // ---------- Appointment requests ----------
+  function drawRequests() {
+    const all = appointments({ doctorId: doc.id });
+    for (const [id, st] of [["nPending", "pending"], ["nAccepted", "accepted"], ["nDeclined", "declined"]])
+      $(id).textContent = all.filter((a) => a.status === st).length;
+    const list = all.filter((a) => a.status === tab);
+    if (!list.some((a) => a.id === sel)) sel = list[0]?.id || null;
+    $("queue").innerHTML = list.map((a) => {
+      const p = patient(a.userId);
+      return `<button class="row selectable" data-id="${a.id}" ${a.id === sel ? 'aria-current="true"' : ""}>
+        <span class="avatar">${p.short}</span><span class="grow"><b>${esc(p.name)}</b><small>${CARE_TYPES[a.type]} · ${fmtWhen(a.when)}</small></span>
+        ${ICON.chevron.replace("<svg", '<svg width="16" height="16" style="color:#9aa6bd"')}</button>`;
+    }).join("") || `<div class="empty">${{ pending: "No new requests.", accepted: "No upcoming appointments.", declined: "Nothing declined." }[tab]}</div>`;
+    $("queue").querySelectorAll("[data-id]").forEach((b) => b.addEventListener("click", () => { sel = b.dataset.id; drawRequests(); }));
+    drawRequest(all.find((a) => a.id === sel));
+  }
+
+  function drawRequest(a) {
+    const el = $("request");
+    if (!a) { el.innerHTML = `<div class="empty" style="align-self:center">Select a request to see the details.</div>`; return; }
+    const p = patient(a.userId);
+    const st = { pending: ["warn", "New request"], accepted: ["ok", "Accepted"], declined: ["bad", "Declined"] }[a.status];
+    el.innerHTML = `
+      <div class="patient"><span class="avatar" style="width:48px;height:48px;font-size:15px">${p.short}</span>
+        <span class="grow"><span class="eyebrow">Patient</span><b style="font-size:16px">${esc(p.name)}</b></span>
+        <span class="pill ${st[0]}">${st[1]}</span></div>
+      <div class="facts">
+        <div><small>Care</small><b>${CARE_TYPES[a.type]}</b></div>
+        <div><small>When</small><b>${fmtWhen(a.when)}</b></div>
+        <div><small>Requested</small><b>${fmtDate(a.created)}</b></div>
+      </div>
+      ${a.note ? `<p class="concern"><small>Patient's concern</small>“${esc(a.note)}”</p>` : ""}
+      ${a.status === "pending" ? `<div class="decide"><button class="btn primary" id="accept">${ICON.check}Accept</button><button class="btn" id="decline">${ICON.x}Decline</button></div>` : ""}
+      ${a.status === "accepted" ? `<p class="muted" style="margin:0">Reports ${esc(p.name.split(" ")[0])} sends will appear in <a href="#shared">Shared reports</a>.</p>` : ""}`;
+    el.querySelector("#accept")?.addEventListener("click", () => { setStatus(a.id, "accepted"); toast("Appointment accepted"); tab = "accepted"; syncTabs(); drawRequests(); });
+    el.querySelector("#decline")?.addEventListener("click", () => { setStatus(a.id, "declined"); toast("Request declined"); drawRequests(); });
+  }
+  const syncTabs = () => document.querySelectorAll("#requestsView .tabs button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.t === tab)));
+
+  // ---------- Shared reports ----------
+  function sharedReports() {
+    const out = [];
+    for (const a of appointments({ doctorId: doc.id }).filter((x) => x.status === "accepted"))
+      for (const id of a.reports) { const r = report(id); if (r) out.push({ r, a, p: patient(a.userId) }); }
+    return out.sort((x, y) => y.r.date.localeCompare(x.r.date));
+  }
+
+  function drawShared() {
+    const ws = words(query);
+    const byKind = sharedReports().filter((x) => kind === "all" || x.r.kind === kind);
+    const items = ws.length ? byKind.filter((x) => { const h = haystack(x); return ws.every((w) => h.includes(w)); }) : byKind;
+    $("count").textContent = ws.length ? `${items.length} of ${byKind.length} report${byKind.length === 1 ? "" : "s"} match` : "";
+    if (!items.some((x) => x.r.id === openId)) openId = items[0]?.r.id || null;
+    $("inbox").innerHTML = items.map(({ r, p }) => {
+      const [cls, label] = levelPill(r.level);
+      const hit = ws.length ? findingText(r).find((t) => ws.some((w) => t.toLowerCase().includes(w))) : null;
+      const hl = (t) => (ws.length ? highlight(t, ws) : esc(t));
+      return `<button class="row selectable" data-r="${r.id}" ${r.id === openId ? 'aria-current="true"' : ""}>
+        <span class="ico">${r.kind === "body" ? ICON.run : ICON.spine}</span>
+        <span class="grow"><b>${hl(r.title)}</b><small>${hl(p.name)} · ${fmtDate(r.date)}</small>${hit ? `<span class="hit">${highlight(hit, ws)}</span>` : ""}</span>
+        <span class="pill ${cls}">${label}</span></button>`;
+    }).join("") || (ws.length && byKind.length
+      ? `<div class="empty">No reports match “${esc(query.trim())}”.<br><button class="btn sm soft" type="button" data-clear>Clear search</button></div>`
+      : `<div class="empty">No reports yet.<br>Patients can send reports after you accept their appointment.</div>`);
+    $("inbox").querySelector("[data-clear]")?.addEventListener("click", clearSearch);
+    $("inbox").querySelectorAll("[data-r]").forEach((b) => b.addEventListener("click", () => { openId = b.dataset.r; drawShared(); }));
+    const cur = items.find((x) => x.r.id === openId);
+    $("doc").innerHTML = cur ? `
+      <div class="from"><span class="avatar">${cur.p.short}</span>
+        <span class="grow"><b>${esc(cur.p.name)}</b><small>${CARE_TYPES[cur.a.type]} · ${fmtWhen(cur.a.when)}</small></span></div>
+      ${renderReport(cur.r)}` : `<div class="empty" style="align-self:center">Pick a report on the left.</div>`;
+  }
+
+  // ---------- Routing between the two views ----------
+  function route() {
+    const shared = location.hash === "#shared";
+    $("requestsView").hidden = shared;
+    $("sharedView").hidden = !shared;
+    const h1 = document.querySelector(".topbar h1"), eb = document.querySelector(".topbar .eyebrow");
+    if (h1) h1.textContent = shared ? "Shared reports" : "Appointment requests";
+    if (eb) eb.textContent = shared ? "From your patients" : doc.clinic;
+    document.title = `CueLab · ${shared ? "Shared reports" : "Appointment requests"}`;
+    shared ? drawShared() : drawRequests();
+  }
+
+  function clearSearch() {
+    const q = $("q");
+    q.value = query = ""; $("qClear").hidden = true; q.focus(); drawShared();
+  }
+
+  if (doc) {
+    mountShell(doc, { page: "doctor", eyebrow: doc.clinic, title: "Appointment requests" });
+    document.querySelectorAll("#requestsView .tabs button").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.t; sel = null; syncTabs(); drawRequests(); }));
+    document.querySelectorAll("#sharedView .tabs button").forEach((b) => b.addEventListener("click", () => {
+      kind = b.dataset.k;
+      document.querySelectorAll("#sharedView .tabs button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      drawShared();
+    }));
+    const q = $("q"), qClear = $("qClear");
+    q.addEventListener("input", () => { query = q.value; qClear.hidden = !query; drawShared(); });
+    q.addEventListener("keydown", (e) => { if (e.key === "Escape") clearSearch(); });
+    qClear.addEventListener("click", clearSearch);
+    addEventListener("hashchange", route);
+    addEventListener("storage", route); // a patient's tab accepts, books or sends a report
+    route();
+  }
+</script>
+</body>
+</html>
