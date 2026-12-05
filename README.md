@@ -31,6 +31,17 @@ The results screen lists named conditions, each with an estimated angle and a le
 - **Display**: condition cards, a back-view diagram of the spine line with apex and end-plate lines (`static/scan/curve-diagram.js`, sideways offsets drawn ×2), and the 3D spine posed with the back-view sideways bend. **Pose from my scan** turns to the back view when scoliosis is flagged.
 - Contract: `back_profile`, `trunk_rotation_deg` and `conditions` are optional additions to SpinalStatus 1.0; frames without them still summarize, with scoliosis marked not measured.
 
+## Profiles and history (SQLite + FAISS)
+
+Pick or create a profile under **Save results to** on the spine scan or body check start screen; results are then saved for that person. **Don't save (guest)** keeps nothing. [The history page](http://127.0.0.1:8001/history/) lists a profile's sessions, opens their reports, finds similar spine scans and searches reports by meaning; **Delete profile** removes the profile with every session, report and search entry.
+
+- **SQLite** (`data/cuelab.db`, git-ignored; `spine_service/store.py`) is the source of truth: profiles, sessions (spine or body, model, quality), every bone's rotation, region statuses, named conditions, the full scan summary, body flags/answers/coach advice, plain-text reports, and a copy of every vector.
+- **FAISS** (`data/faiss/`, `spine_service/vectors.py`): `spine_shape.index` (exact L2 over bone angles, region angles, back profile and rib hump with fixed scales) for "similar spine shapes"; `report_text.index` (exact cosine over report embeddings) for search and coach memory. Both are rebuilt from SQLite when missing or out of step.
+- **Embeddings**: run `uv run python -m scripts.setup_embedder` once (all-MiniLM-L6-v2 ONNX, pinned revision, ~90 MB, Apache-2.0; hashes in `config/embedder.json`). It runs locally on onnxruntime. Without it, storage and similar scans still work, search answers 503, and coach memory uses the most recent reports.
+- **Coach memory**: with a profile chosen, `/coach` and `/coach/ask` add that person's 3 most relevant saved reports (text only) to the request; Claude may note progress but cannot change today's flags. Answers to follow-up questions are stored with the session.
+- Routes: `GET /history/status`, `GET|POST /profiles`, `GET|DELETE /profiles/{id}`, `GET /profiles/{id}/sessions`, `POST /sessions/spine`, `POST /sessions/body`, `GET /sessions/{id}`, `GET /sessions/{id}/similar?scope=mine|all`, `GET /search?q=&profile_id=`. Writes are accepted only from the local UI origin. `--data-dir` moves the store.
+- This is personal health data in an unencrypted local file with no passwords: use it on a machine you control, and delete profiles when they are no longer needed.
+
 ## 3D spine and Hi3D
 
 The results screen and [the 3D spine page](http://127.0.0.1:8001/scan/spine.html) show a three.js spine model (three 0.170 from the jsDelivr CDN). Regions marked "keep an eye on" or "check" are tinted; **Pose from my scan** applies the scan's bone rotations to the model. `spine.html` reads `?summary=<SpinalStatus JSON URL>` or the last scan saved in this browser.
@@ -47,6 +58,7 @@ The results screen and [the 3D spine page](http://127.0.0.1:8001/scan/spine.html
 uv sync --python 3.11 --locked
 uv run python -m scripts.setup_model
 uv run python -m scripts.setup_samples
+uv run python -m scripts.setup_embedder   # optional: report search and coach memory
 uv run python -m spine_service.app
 ```
 

@@ -14,6 +14,8 @@ dependencies = [
   "httpx>=0.27,<1",
   "anthropic>=2.17.0",
   "truststore>=0.10,<1",
+  "faiss-cpu>=1.8,<2",
+  "tokenizers>=0.19,<1",
 ]
 
 [dependency-groups]

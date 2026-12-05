@@ -11,6 +11,8 @@ fixtures/*.jpg
 spine_service/static/scan/vendor/
 spine_service/static/scan/local/
 .hi3d/
+# Profiles, scan history and search indexes: personal health data, never committed.
+/data/
 # Hi3D spine models: only the split web model is committed (37.7 MB); originals stay local.
 spine_service/static/scan/models/*
 !spine_service/static/scan/models/spine-parts.glb

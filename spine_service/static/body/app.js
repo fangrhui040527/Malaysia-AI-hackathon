@@ -9,6 +9,7 @@ import { mountPainMap } from "./painmap.js";
 import { mountBones2D } from "./bones2d.js";
 import { demoSession } from "./demo.js";
 import { makeShareCard, saveHistory, summarize } from "./share.js";
+import { api, mountPicker } from "/history/profiles.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -29,8 +30,11 @@ const QUESTIONS = ["Why does this bone take the load?", "What in my sport causes
 
 const S = {
   tables: null, mode: null, pain: [], session: null, flags: [], coach: null, prev: null,
-  viewer: null, viewerKind: null, bone: null, replayStop: null, busy: false,
+  viewer: null, viewerKind: null, bone: null, replayStop: null, busy: false, savedId: null,
 };
+let picker = null; // "Save results to" profile (history is kept by the local service)
+// Demo results are not the person's own, so they are never saved or sent with their history.
+const profileId = () => (S.session?.demo ? null : picker?.profile()?.id ?? null);
 window.cuelabBody = S; // read-only handle for checking a run from devtools
 
 // ---------- start screen ----------
@@ -171,7 +175,28 @@ async function showResults() {
   renderReplay();
   const top = S.flags.find((f) => f.bones.length);
   selectBone(top ? top.bones[0] : null, { focus: false }); // open on the whole body; tapping a bone zooms in
+  S.savedId = null;
+  $("savedNote").textContent = "";
   await refreshCoach();
+  await saveSession();
+}
+
+async function saveSession() {
+  const pid = profileId();
+  if (!pid) return;
+  const body = {
+    profile_id: pid, mode: S.mode, flags: S.flags.slice(0, 30).map(cleanFlag),
+    answers: { age: age(), pain: S.pain, safety: safety(), training_hours: hours(), simple: simple(), lang: $("lang").value },
+    stats: { reps: S.session.blocks.reduce((n, b) => n + b.reps.length, 0), drills: S.session.blocks.length },
+    coach: S.coach,
+  };
+  try {
+    S.savedId = (await api("/sessions/body", { method: "POST", body })).session_id;
+    $("savedNote").replaceChildren(`Saved to ${picker.profile().name}'s history. `,
+      Object.assign(document.createElement("a"), { href: "/history/", textContent: "View history" }));
+  } catch (err) {
+    $("savedNote").textContent = `Not saved to history: ${err.message}`;
+  }
 }
 
 function renderHead() {
@@ -361,7 +386,8 @@ async function ask(question) {
   box.hidden = false;
   box.classList.add("loading");
   box.textContent = "Thinking…";
-  const body = { question, bone: S.bone, mode: S.mode, age: age(), simple: simple(), lang: $("lang").value, flags: S.flags.map(cleanFlag) };
+  const body = { question, bone: S.bone, mode: S.mode, age: age(), simple: simple(), lang: $("lang").value, flags: S.flags.map(cleanFlag),
+    profile_id: profileId(), session_id: S.savedId };
   let answer;
   try {
     const r = await fetch("/coach/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -391,7 +417,7 @@ function cleanFlag(f) {
 async function refreshCoach() {
   const body = {
     mode: S.mode, age: age(), simple: simple(), lang: $("lang").value, flags: S.flags.slice(0, 30).map(cleanFlag),
-    pain: S.pain, safety: safety(), training_hours: hours(),
+    pain: S.pain, safety: safety(), training_hours: hours(), profile_id: profileId(),
   };
   try {
     const r = await fetch("/coach", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -595,6 +621,11 @@ async function init() {
   }
   buildSafety();
   refreshGo();
+  mountPicker($("profilePicker"), {
+    onChange: (p) => { // fill the age from the profile when it is blank
+      if (p?.birth_year && !$("age").value) { $("age").value = new Date().getFullYear() - p.birth_year; refreshGo(); }
+    },
+  }).then((x) => { picker = x; }).catch(() => {});
   // ?demo=<mode> opens a demo result straight away (rehearsal and judging).
   const demo = new URLSearchParams(location.search).get("demo");
   if (demo && MODES[demo]) {

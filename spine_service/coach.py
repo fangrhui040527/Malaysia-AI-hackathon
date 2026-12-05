@@ -77,6 +77,7 @@ class CoachRequest(Strict):
     pain: list[Literal[PAIN_REGIONS]] = Field(default_factory=list, max_length=len(PAIN_REGIONS))
     safety: Safety = Field(default_factory=Safety)
     training_hours: float | None = Field(default=None, ge=0, le=60)
+    profile_id: int | None = Field(default=None, ge=1)  # coach memory: this person's saved reports
 
 
 class AskRequest(Strict):
@@ -87,6 +88,8 @@ class AskRequest(Strict):
     simple: bool = False
     lang: Literal["en", "ms", "zh"] = "en"
     flags: list[FlagIn] = Field(default_factory=list, max_length=30)
+    profile_id: int | None = Field(default=None, ge=1)
+    session_id: int | None = Field(default=None, ge=1)  # saved session the answer is stored with
 
 
 class BoneNote(BaseModel):
@@ -118,6 +121,14 @@ class CoachAdvice(BaseModel):
 class CoachResponse(CoachAdvice):
     source: Literal["claude", "template"]
     model: str | None = None
+    history_used: int = 0  # saved reports the coach was given
+
+
+def _top_finding(history: list[str]) -> str:
+    """'[date] Report title.\\nFirst finding.' -> 'date: First finding.' for the template fallbacks."""
+    date, _, text = history[0].partition("] ")
+    lines = text.splitlines()
+    return f"{date.lstrip('[')}: {lines[1] if len(lines) > 1 else lines[0]}"
 
 
 class AskResponse(BaseModel):
@@ -186,11 +197,13 @@ def _pain_text(req) -> str:
     return f"You marked pain in: {names}. If it lasts more than a week, gets worse, or wakes you at night, see a physiotherapist."
 
 
-def template_advice(req: CoachRequest) -> CoachResponse:
+def template_advice(req: CoachRequest, history: list[str] = ()) -> CoachResponse:
     """Deterministic answer from the tables: used offline and whenever the Claude call fails."""
     t = tables()
     simple = req.simple or _kids(req)
     caveat = t["outlook"]["caveat_simple" if simple else "caveat"]
+    if history:
+        caveat += f" Related saved session ({_top_finding(history)})"
     red = has_red_flag(req)
     flags = sorted(req.flags, key=lambda f: (f.level != "check", -f.count / max(f.outOf, 1)))
     if not flags:
@@ -219,7 +232,8 @@ def template_advice(req: CoachRequest) -> CoachResponse:
         picks.append(ExercisePick(id=e["id"], why=f"Helps with {' and '.join(words)}." if words else "General strength for your sport."))
     refer = (REFER_SIMPLE if simple else REFER) if red else _pain_text(req)
     return CoachResponse(headline=headline, bones=bone_notes, outlook=Outlook(keep=keep, fix=fix, caveat=caveat),
-                         exercises=picks, red_flag=red, refer_text=refer, source="template")
+                         exercises=picks, red_flag=red, refer_text=refer, source="template",
+                         history_used=len(history))
 
 
 SYSTEM_RULES = """You are CueLab's movement coach. CueLab is a webcam wellness check for sport technique and posture. It is not a medical device and never diagnoses.
@@ -235,6 +249,8 @@ Write for the person who did the session:
 - refer_text: otherwise empty, unless they marked pain where a flag sits or a flag is at level check with pain; then gently suggest a physiotherapist check.
 
 Style: plain, warm and direct. Short sentences. No alarm words such as "damage", "danger" or "permanent". For low-confidence flags, say the camera estimate is rough. When simple_words is true (kids or the simple-words toggle), use words a 10-year-old knows and at most 15 words per sentence. Write every text field in the language given in lang. Keep bone ids, exercise ids and evidence ids exactly as given.
+
+history, when present, holds this person's earlier saved CueLab reports (newest or most relevant first, each dated). Use it only to note progress or a repeated pattern in one short clause, for example "your knee caved in less than on 2026-11-02". It never changes today's flags or levels, and it is not a diagnosis.
 
 When asked a free-text follow-up question instead, answer in at most 120 words, in the same style and language, using only the flags and tables. If the question is about pain, injury, playing through pain, medication or a diagnosis, say you can't assess that and suggest a physiotherapist or doctor."""
 
@@ -297,8 +313,8 @@ class Coach:
             return None
         return next((b.text for b in resp.content if b.type == "text"), None)
 
-    def advise(self, req: CoachRequest) -> CoachResponse:
-        fallback = template_advice(req)
+    def advise(self, req: CoachRequest, history: list[str] = ()) -> CoachResponse:
+        fallback = template_advice(req, history)
         if not self.enabled:
             return fallback
         allowed = [e["id"] for e in allowed_exercises(req)]
@@ -308,6 +324,8 @@ class Coach:
             "pain_regions": req.pain, "red_flag": has_red_flag(req), "training_hours_per_week": req.training_hours,
             "allowed_exercise_ids": allowed,
         }
+        if history:
+            payload["history"] = list(history)
         try:
             text = self._call(payload, schema=True, effort="medium", max_tokens=8000)
             if not text:
@@ -319,7 +337,9 @@ class Coach:
         except Exception as exc:  # network, auth, rate limit: the template keeps the demo running
             log.warning("Claude coach unavailable (%s); using template", type(exc).__name__)
             return fallback
-        return self._sanitize(advice, req, allowed, fallback)
+        out = self._sanitize(advice, req, allowed, fallback)
+        out.history_used = len(history)
+        return out
 
     def _sanitize(self, advice: CoachAdvice, req: CoachRequest, allowed: list[str], fallback: CoachResponse) -> CoachResponse:
         """Never trust ids from the model: keep only flagged bones, known evidence and allowed exercises."""
@@ -335,11 +355,12 @@ class Coach:
         return CoachResponse(headline=advice.headline, bones=bones or fallback.bones, outlook=advice.outlook,
                              exercises=picks, red_flag=red, refer_text=refer, source="claude", model=MODEL)
 
-    def ask(self, req: AskRequest) -> AskResponse:
+    def ask(self, req: AskRequest, history: list[str] = ()) -> AskResponse:
         flagged = [f for f in req.flags if not req.bone or req.bone in f.bones]
         summary = "; ".join(f"{f.title} ({f.count} of {f.outOf} reps)" for f in flagged[:4]) or "no repeated patterns"
+        earlier = f" Related saved session ({_top_finding(history)})" if history else ""
         fallback = AskResponse(source="template", answer=(
-            f"Claude isn't connected right now. What the scan found: {summary}. "
+            f"Claude isn't connected right now. What the scan found: {summary}.{earlier} "
             "For questions about pain or playing through an injury, please ask a physiotherapist."))
         if not self.enabled:
             return fallback
@@ -348,6 +369,8 @@ class Coach:
             "age": req.age, "simple_words": req.simple or _kids(req), "lang": LANGS[req.lang],
             "flags": [f.model_dump(exclude_none=True) for f in flagged],
         }
+        if history:
+            payload["history"] = list(history)
         try:
             text = self._call(payload, schema=False, effort="low", max_tokens=2000)
         except Exception as exc:

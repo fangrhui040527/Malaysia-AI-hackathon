@@ -9,17 +9,20 @@ from typing import Annotated, Literal
 
 import cv2
 import numpy as np
-from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
-from pydantic import BaseModel, Field, TypeAdapter, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
-from spine_service.coach import AskRequest, AskResponse, Coach, CoachRequest, CoachResponse
+from spine_service.coach import (MODES, PAIN_REGIONS, AskRequest, AskResponse, Coach, CoachAdvice, CoachRequest,
+                                 CoachResponse, FlagIn, Safety)
 from spine_service.contract import SessionId, SpinalStatus
 from spine_service.hi3d import Hi3DClient, Hi3DError, Hi3DNotConnected
+from spine_service.embedder import load_embedder
+from spine_service.history import DEFAULT_DATA_DIR, History, SearchOff
 from spine_service.pipeline import Pipeline
 from spine_service.summary import summarize
 
@@ -36,6 +39,45 @@ class FrameIn(BaseModel):
     timestamp_ms: int = Field(ge=0, strict=True)
     image_b64: str = Field(min_length=1, max_length=(MAX_IMAGE_BYTES + 2) // 3 * 4)
     trunk_rotation_deg: float | None = Field(default=None, ge=-45.0, le=45.0, allow_inf_nan=False)
+
+
+class ProfileIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=60)
+    birth_year: int | None = Field(default=None, ge=1900, le=2100)
+    sex: Literal["female", "male", "other"] | None = None
+    height_cm: float | None = Field(default=None, ge=40, le=260)
+
+
+class SpineSessionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    profile_id: int = Field(ge=1)
+    summary: SpinalStatus
+
+
+class BodyAnswers(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    age: int | None = Field(default=None, ge=3, le=120)
+    pain: list[Literal[PAIN_REGIONS]] = Field(default_factory=list, max_length=len(PAIN_REGIONS))
+    safety: Safety = Field(default_factory=Safety)
+    training_hours: float | None = Field(default=None, ge=0, le=60)
+    simple: bool = False
+    lang: Literal["en", "ms", "zh"] = "en"
+
+
+class SavedCoach(CoachAdvice):
+    source: str = Field(max_length=20)  # claude, template, or offline (the page's own fallback)
+    model: str | None = Field(default=None, max_length=60)
+
+
+class BodySessionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    profile_id: int = Field(ge=1)
+    mode: Literal[MODES]
+    flags: list[FlagIn] = Field(default_factory=list, max_length=30)
+    answers: BodyAnswers = Field(default_factory=BodyAnswers)
+    stats: dict[str, float] = Field(default_factory=dict, max_length=20)
+    coach: SavedCoach | None = None
 
 
 def decode_jpeg(b64: str) -> np.ndarray:
@@ -60,17 +102,20 @@ class ToolCall(BaseModel):
     arguments: dict = Field(default_factory=dict)
 
 
-def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None, coach: Coach | None = None) -> FastAPI:
+def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None, coach: Coach | None = None,
+               history: History | None = None) -> FastAPI:
+    """`history` is the profile store; None (tests, or storage off) makes the history routes answer 503."""
     app = FastAPI(title="CueLab spine inference", version="1.0")
     hi3d = hi3d or Hi3DClient()
     coach = coach or Coach()
-    app.add_middleware(CORSMiddleware, allow_origins=UI_ORIGINS, allow_methods=["GET", "POST"], allow_headers=["content-type"])
+    app.add_middleware(CORSMiddleware, allow_origins=UI_ORIGINS, allow_methods=["GET", "POST", "DELETE"],
+                       allow_headers=["content-type"])
 
     @app.middleware("http")
     async def revalidate_ui_files(request: Request, call_next):
         # ES modules are cached hard by browsers; an old rules.js next to a new app.js breaks the page.
         response = await call_next(request)
-        if request.url.path.startswith(("/body/", "/scan/")):
+        if request.url.path.startswith(("/body/", "/scan/", "/history/")):
             response.headers.setdefault("Cache-Control", "no-cache")
         return response
 
@@ -93,6 +138,10 @@ def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None, coach: Coach 
         return RedirectResponse("/body/")
 
     app.mount("/body", StaticFiles(directory=Path(__file__).parent / "static/body", html=True), name="body")
+
+    @app.get("/history", include_in_schema=False)
+    def history_redirect():
+        return RedirectResponse("/history/")
 
     @app.get("/debug/sample", include_in_schema=False)
     def public_sample():
@@ -137,15 +186,111 @@ def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None, coach: Coach 
     def coach_status():
         return coach.status()
 
+    def coach_memory(profile_id: int | None, query: str) -> list[str]:
+        # Saved report text only (no images); sent to Claude only when a profile is chosen and a key is set.
+        if history is None or profile_id is None or history.store.get_profile(profile_id) is None:
+            return []
+        return history.context(profile_id, query, k=3)
+
     @app.post("/coach", response_model=CoachResponse)
     def coach_advise(req: CoachRequest, request: Request):
         require_ui_origin(request, "Coach requests")
-        return coach.advise(req)
+        return coach.advise(req, coach_memory(req.profile_id, " ".join(f.title for f in req.flags) or req.mode))
 
     @app.post("/coach/ask", response_model=AskResponse)
     def coach_ask(req: AskRequest, request: Request):
         require_ui_origin(request, "Coach requests")
-        return coach.ask(req)
+        answer = coach.ask(req, coach_memory(req.profile_id, req.question))
+        if history is not None and req.session_id is not None and req.profile_id is not None:
+            owner = history.store.session_owners([req.session_id]).get(req.session_id)
+            if owner == req.profile_id:
+                history.add_coach_answer(req.session_id, req.question, answer.answer)
+        return answer
+
+    # ---------- profiles and history (SQLite + FAISS; local health data) ----------
+    def need_history() -> History:
+        if history is None:
+            raise HTTPException(status_code=503, detail="History storage is off in this service")
+        return history
+
+    def need_profile(profile_id: int) -> dict:
+        profile = need_history().store.get_profile(profile_id)
+        if profile is None:
+            raise HTTPException(status_code=404, detail="No such profile")
+        return profile
+
+    def need_session(session_id: int) -> dict:
+        try:
+            return need_history().store.get_session(session_id)
+        except KeyError:
+            raise HTTPException(status_code=404, detail="No such session")
+
+    @app.get("/history/status")
+    def history_status():
+        return {"enabled": history is not None, **(history.status() if history else {})}
+
+    @app.get("/profiles")
+    def profiles_list():
+        return need_history().store.list_profiles()
+
+    @app.post("/profiles", status_code=201)
+    def profiles_create(body: ProfileIn, request: Request):
+        require_ui_origin(request, "History changes")
+        try:
+            return need_history().create_profile(body.model_dump())
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
+
+    @app.get("/profiles/{profile_id}")
+    def profiles_get(profile_id: int):
+        return need_profile(profile_id)
+
+    @app.delete("/profiles/{profile_id}")
+    def profiles_delete(profile_id: int, request: Request):
+        require_ui_origin(request, "History changes")
+        need_profile(profile_id)
+        gone = need_history().delete_profile(profile_id)
+        return {"deleted_sessions": len(gone["sessions"]), "deleted_reports": len(gone["reports"])}
+
+    @app.get("/profiles/{profile_id}/sessions")
+    def profiles_sessions(profile_id: int):
+        need_profile(profile_id)
+        return need_history().store.list_sessions(profile_id)
+
+    @app.post("/sessions/spine", status_code=201)
+    def sessions_spine(body: SpineSessionIn, request: Request):
+        require_ui_origin(request, "History changes")
+        if body.summary.step != "summary":
+            raise HTTPException(status_code=422, detail="save the scan summary, not a single frame")
+        need_profile(body.profile_id)
+        return need_history().save_spine(body.profile_id, body.summary)
+
+    @app.post("/sessions/body", status_code=201)
+    def sessions_body(body: BodySessionIn, request: Request):
+        require_ui_origin(request, "History changes")
+        need_profile(body.profile_id)
+        data = body.model_dump(mode="json", exclude={"profile_id"}, exclude_none=True)
+        return need_history().save_body(body.profile_id, data)
+
+    @app.get("/sessions/{session_id}")
+    def sessions_get(session_id: int):
+        return need_session(session_id)
+
+    @app.get("/sessions/{session_id}/similar")
+    def sessions_similar(session_id: int, k: Annotated[int, Query(ge=1, le=20)] = 5,
+                         scope: Literal["mine", "all"] = "mine"):
+        need_session(session_id)
+        return need_history().similar(session_id, k, scope)
+
+    @app.get("/search")
+    def search(q: Annotated[str, Query(min_length=1, max_length=300)], profile_id: int | None = None,
+               k: Annotated[int, Query(ge=1, le=20)] = 5):
+        if profile_id is not None:
+            need_profile(profile_id)
+        try:
+            return need_history().search(q, profile_id, k)
+        except SearchOff as exc:
+            raise HTTPException(status_code=503, detail=str(exc))
 
     @app.get("/hi3d/status")
     def hi3d_status():
@@ -225,6 +370,8 @@ def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None, coach: Coach 
         except WebSocketDisconnect:
             return
 
+    # Mounted last so /history/status (above) is not shadowed by the page.
+    app.mount("/history", StaticFiles(directory=Path(__file__).parent / "static/history", html=True), name="history")
     return app
 
 
@@ -235,9 +382,13 @@ def main():
     parser = argparse.ArgumentParser(description="Run the offline CueLab inference service")
     parser.add_argument("--device", choices=["cuda", "cpu"], default="cuda")
     parser.add_argument("--port", type=int, default=8001)
+    parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR,
+                        help="where profiles, sessions and search indexes are kept (default: ./data)")
     args = parser.parse_args()
     pipeline = Pipeline(SpinePoseRunner(args.device), load_thresholds(DEFAULT_THRESHOLDS))
-    uvicorn.run(create_app(pipeline), host="127.0.0.1", port=args.port, ws_max_size=MAX_MESSAGE_BYTES, ws_max_queue=2)
+    history = History.open(args.data_dir, load_embedder())
+    uvicorn.run(create_app(pipeline, history=history), host="127.0.0.1", port=args.port,
+                ws_max_size=MAX_MESSAGE_BYTES, ws_max_queue=2)
 
 
 if __name__ == "__main__":

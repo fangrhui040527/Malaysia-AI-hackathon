@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CueLab · Body check</title>
 <link rel="stylesheet" href="body.css">
+<link rel="stylesheet" href="/history/profiles.css">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -67,6 +68,7 @@
   </div>
 
   <section class="go">
+    <div id="profilePicker" hidden></div>
     <button class="primary" id="startLive" disabled>Start with camera</button>
     <button id="startDemo" disabled>See a demo result</button>
     <p class="note" id="goNote" role="status">Choose what to check first.</p>
@@ -135,6 +137,7 @@
         <h1 id="resHeadline">Your results</h1>
         <p class="meta" id="resMeta"></p>
         <p class="srcline"><span id="srcBadge" class="badge"></span><span id="demoBadge" class="badge demo" hidden>Demo data</span></p>
+        <p class="saved-note" id="savedNote" role="status"></p>
       </div>
       <label class="switch"><input id="simple2" type="checkbox"><span class="track" aria-hidden="true"></span>Plain words</label>
     </div>

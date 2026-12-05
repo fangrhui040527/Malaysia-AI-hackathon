@@ -1,0 +1,20 @@
+/* Profile picker shared by /scan/ and /body/: inherits each page's colours. */
+.profile-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 16px; }
+.profile-picker .pp-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.profile-picker select, .profile-picker input, .profile-picker button {
+  font: inherit; font-size: 15px; padding: 7px 10px; border-radius: 10px; color: inherit;
+  background: rgba(127, 147, 173, .12); border: 1px solid rgba(127, 147, 173, .4);
+}
+.profile-picker select option { color: #0b1220; }
+.profile-picker button { cursor: pointer; }
+.profile-picker .pp-link { color: inherit; opacity: .8; }
+.profile-picker .pp-new { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+.profile-picker .pp-new[hidden] { display: none; }
+.profile-picker .pp-new input[name="name"] { min-width: 160px; }
+.profile-picker .pp-msg { margin: 0; width: 100%; font-size: 13px; opacity: .75; }
+.profile-picker .pp-msg:empty { display: none; }
+.saved-note { margin: 0; font-size: 15px; opacity: .85; }
+.similar { display: grid; gap: 6px; font-size: 14px; }
+.similar h3 { margin: 0; font-size: 16px; }
+.similar ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.similar:empty { display: none; }

@@ -8,6 +8,7 @@ import { FIGURES } from "./figures.js";
 import { trunkRotationDeg } from "./ribhump.js";
 import { conditionView } from "./conditions.js";
 import { curveDiagram, EXAGGERATE } from "./curve-diagram.js";
+import { api, mountPicker } from "/history/profiles.js";
 
 const MP_VERSION = "0.10.14";
 const CDN = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
@@ -34,7 +35,7 @@ const octx = overlay.getContext("2d");
 const crop = document.createElement("canvas");
 const cctx = crop.getContext("2d");
 
-let tracker = null, ws = null, health = null;
+let tracker = null, ws = null, health = null, picker = null;
 let lm = null, analysis = { present: false }, lastVideoTime = -1;
 let inflight = false, inflightSince = 0, lastSend = 0, pending = null;
 let masksOn = false, hump = null; // body mask only during the forward bend (rib-hump estimate)
@@ -92,6 +93,7 @@ async function init() {
     .then(() => loadLine("service", `✓ Spine model ready (${health.providers?.includes("CUDAExecutionProvider") ? "GPU" : "CPU"})`, "ok"))
     .catch(() => loadLine("service", "✗ Spine service not running. Start it: python -m spine_service.app", "bad"));
   await Promise.all([trackerJob, serviceJob]);
+  picker = await mountPicker($("profilePicker")).catch(() => null);
   $("start").disabled = !(tracker && ws);
 }
 
@@ -389,6 +391,32 @@ function showResults(summary, error) {
   S.lastSummary = summary;
   if (summary) try { localStorage.setItem("cuelab.lastSummary", JSON.stringify(summary)); } catch { /* private mode */ }
   showSpine(summary);
+  saveToHistory(summary);
+}
+
+// Saved only when a profile was picked on the start card; the service keeps it in SQLite + FAISS.
+async function saveToHistory(summary) {
+  const note = $("savedNote"), box = $("similar");
+  note.textContent = ""; box.replaceChildren();
+  const profile = picker?.profile();
+  if (!summary || !profile) return;
+  try {
+    const { session_id } = await api("/sessions/spine", { method: "POST", body: { profile_id: profile.id, summary } });
+    note.replaceChildren(`Saved to ${profile.name}'s history. `,
+      Object.assign(document.createElement("a"), { href: "/history/", textContent: "View history" }));
+    const rows = await api(`/sessions/${session_id}/similar?scope=mine&k=3`);
+    if (!rows.length) return;
+    const list = document.createElement("ol");
+    for (const r of rows) {
+      const flagged = Object.entries(r.levels).filter(([, l]) => l === "possible" || l === "likely").map(([c, l]) => `${c.replace("_", " ")} ${l}`);
+      list.append(Object.assign(document.createElement("li"), {
+        textContent: `${r.created_at.slice(0, 10)}: ${flagged.join(", ") || "nothing flagged"} (shape distance ${r.distance.toFixed(2)})`,
+      }));
+    }
+    box.replaceChildren(Object.assign(document.createElement("h3"), { textContent: "Your most similar past scans" }), list);
+  } catch (err) {
+    note.textContent = `Not saved to history: ${err.message}`;
+  }
 }
 
 function showConditions(summary) {
