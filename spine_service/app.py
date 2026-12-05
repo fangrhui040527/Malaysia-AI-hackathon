@@ -23,6 +23,7 @@ from spine_service.contract import SessionId, SpinalStatus
 from spine_service.hi3d import Hi3DClient, Hi3DError, Hi3DNotConnected
 from spine_service.embedder import load_embedder
 from spine_service.history import DEFAULT_DATA_DIR, History, SearchOff
+from spine_service.personal import PersonalSpine, PersonalSpineError
 from spine_service.pipeline import Pipeline
 from spine_service.summary import summarize
 
@@ -80,6 +81,18 @@ class BodySessionIn(BaseModel):
     coach: SavedCoach | None = None
 
 
+class PersonalQuoteIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # Base64 PNGs in VIEWS order (front, back, left, right); each picture at most 20 MB.
+    images: list[Annotated[str, Field(min_length=8, max_length=(20 * 1024 * 1024 + 2) // 3 * 4)]] = Field(
+        min_length=4, max_length=4)
+
+
+class PersonalApproveIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    quote_id: str = Field(min_length=1, max_length=256)
+
+
 def decode_jpeg(b64: str) -> np.ndarray:
     try:
         data = base64.b64decode(b64, validate=True)
@@ -103,8 +116,9 @@ class ToolCall(BaseModel):
 
 
 def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None, coach: Coach | None = None,
-               history: History | None = None) -> FastAPI:
-    """`history` is the profile store; None (tests, or storage off) makes the history routes answer 503."""
+               history: History | None = None, personal: PersonalSpine | None = None) -> FastAPI:
+    """`history` is the profile store; None (tests, or storage off) makes the history routes answer 503.
+    `personal` makes each saved scan's own Hi3D 3D spine; None turns those routes off (503)."""
     app = FastAPI(title="CueLab spine inference", version="1.0")
     hi3d = hi3d or Hi3DClient()
     coach = coach or Coach()
@@ -282,6 +296,54 @@ def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None, coach: Coach 
         need_session(session_id)
         return need_history().similar(session_id, k, scope)
 
+    # ---------- each saved scan's own 3D spine (Hi3D; costs points only after the person approves) ----------
+    def need_personal() -> PersonalSpine:
+        if personal is None:
+            raise HTTPException(status_code=503, detail="Own 3D spines are off in this service")
+        return personal
+
+    def personal_failure(exc: Exception) -> HTTPException:
+        if isinstance(exc, (PersonalSpineError, Hi3DNotConnected)):
+            return HTTPException(status_code=409, detail=str(exc))
+        return HTTPException(status_code=502, detail=str(exc))
+
+    @app.get("/sessions/{session_id}/personal-spine")
+    def personal_status(session_id: int):
+        need_session(session_id)
+        row = need_personal().get(session_id) or {"status": "none"}
+        return {**row, "hi3d_connected": hi3d.status()["connected"]}
+
+    @app.post("/sessions/{session_id}/personal-spine/quote")
+    def personal_quote(session_id: int, body: PersonalQuoteIn, request: Request):
+        require_ui_origin(request, "Hi3D actions")
+        try:
+            images = [base64.b64decode(b, validate=True) for b in body.images]
+        except (binascii.Error, ValueError):
+            raise HTTPException(status_code=422, detail="pictures must be base64 PNG")
+        try:
+            out = need_personal().quote(session_id, images)
+        except (PersonalSpineError, Hi3DError) as exc:
+            raise personal_failure(exc)
+        return {**out, "quote_id": personal.get(session_id)["quote_id"]}
+
+    @app.post("/sessions/{session_id}/personal-spine/approve")
+    def personal_approve(session_id: int, body: PersonalApproveIn, request: Request):
+        require_ui_origin(request, "Hi3D actions")
+        try:
+            out = need_personal().approve(session_id, body.quote_id)
+        except (PersonalSpineError, Hi3DError) as exc:
+            raise personal_failure(exc)
+        personal.watch(session_id)
+        return out
+
+    @app.get("/sessions/{session_id}/personal-spine.glb", include_in_schema=False)
+    def personal_file(session_id: int):
+        row = need_personal().get(session_id)
+        path = personal.file_path(session_id)
+        if not row or row["status"] != "ready" or not path.exists():
+            raise HTTPException(status_code=404, detail="This scan has no own 3D spine yet")
+        return FileResponse(path, media_type="model/gltf-binary")
+
     @app.get("/search")
     def search(q: Annotated[str, Query(min_length=1, max_length=300)], profile_id: int | None = None,
                k: Annotated[int, Query(ge=1, le=20)] = 5):
@@ -387,8 +449,11 @@ def main():
     args = parser.parse_args()
     pipeline = Pipeline(SpinePoseRunner(args.device), load_thresholds(DEFAULT_THRESHOLDS))
     history = History.open(args.data_dir, load_embedder())
-    uvicorn.run(create_app(pipeline, history=history), host="127.0.0.1", port=args.port,
-                ws_max_size=MAX_MESSAGE_BYTES, ws_max_queue=2)
+    hi3d = Hi3DClient()
+    personal = PersonalSpine(history.store, hi3d, history.personal_dir)
+    personal.resume()  # keep waiting on Hi3D jobs that were still running when the service stopped
+    uvicorn.run(create_app(pipeline, hi3d=hi3d, history=history, personal=personal), host="127.0.0.1",
+                port=args.port, ws_max_size=MAX_MESSAGE_BYTES, ws_max_queue=2)
 
 
 if __name__ == "__main__":

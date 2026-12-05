@@ -93,6 +93,18 @@
         <div class="spine3d-view" id="spine3d" role="img" aria-label="3D model of the spine. Drag to turn it."></div>
         <figcaption id="spine3dNote">Loading 3D spine…</figcaption>
         <button class="ghost" id="poseToggle" aria-pressed="false" hidden>Pose from my scan</button>
+        <div class="personal" id="personal" hidden>
+          <div class="seg" id="modelSwitch" role="group" aria-label="Which 3D spine" hidden>
+            <button class="ghost" data-model="standard" aria-pressed="true">Standard spine (bent to your scan)</button>
+            <button class="ghost" data-model="own" aria-pressed="false">Your own 3D spine</button>
+          </div>
+          <p id="personalText" role="status" aria-live="polite"></p>
+          <div class="personal-actions">
+            <button class="primary" id="personalApprove" hidden>Approve</button>
+            <button class="ghost" id="personalDecline" hidden>No thanks</button>
+            <a id="personalLink" target="_blank" rel="noopener" hidden>Open on Hi3D</a>
+          </div>
+        </div>
       </figure>
       <div class="regions" id="regionCards"></div>
     </div>

@@ -36,4 +36,9 @@ pre.report { white-space: pre-wrap; margin: 0; font: inherit; font-size: 14px; l
 .levels .likely { border-color: var(--bad); color: var(--bad); }
 .levels .low { color: var(--accent); }
 .levels .unknown { color: var(--muted); }
+.own { display: grid; gap: 8px; }
+.own-view { position: relative; height: 420px; border-radius: 14px; border: 1px solid var(--line); overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #1b2a42, #0d1626 70%); touch-action: none; }
+.own-view canvas { display: block; width: 100%; height: 100%; }
+.own-view .spine3d-overlay { display: none; }
 @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }

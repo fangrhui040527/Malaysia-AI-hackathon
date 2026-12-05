@@ -42,6 +42,17 @@ Pick or create a profile under **Save results to** on the spine scan or body che
 - Routes: `GET /history/status`, `GET|POST /profiles`, `GET|DELETE /profiles/{id}`, `GET /profiles/{id}/sessions`, `POST /sessions/spine`, `POST /sessions/body`, `GET /sessions/{id}`, `GET /sessions/{id}/similar?scope=mine|all`, `GET /search?q=&profile_id=`. Writes are accepted only from the local UI origin. `--data-dir` moves the store.
 - This is personal health data in an unencrypted local file with no passwords: use it on a machine you control, and delete profiles when they are no longer needed.
 
+## Own 3D spine per scan (Hi3D)
+
+Every scan still starts from the same standard spine (`spine-parts.glb`), bent and coloured by the scan. When the scan is saved to a profile and Hi3D is connected, the results screen can also make **that scan's own 3D spine** with Hi3D:
+
+1. The page takes four pictures of the standard spine bent at the scan's real angles (front, back, left, right; plain bone on white, the same views the standard spine was made from). No picture of the person is sent.
+2. The service uploads them and asks Hi3D for the price (free): v3.0 "quality", shape only, private, currently 30 points.
+3. Nothing is charged until the person presses **Approve N points** (Hi3D requires approval of each price). Then Hi3D makes the model in a few minutes; the page shows progress.
+4. The model is saved as `data/personal/<session>.glb` and linked to the scan in SQLite (`personal_models`). The 3D viewer switches between **Standard spine** and **Your own 3D spine**; the history page shows it per scan. Deleting the profile deletes the files. Jobs still running when the service stops are picked up again on start.
+
+The own spine is a picture for explaining the result: Hi3D may smooth the curve, and the measured angles still come from the scan. First real run (2026-12-05, 30 points, test S-curve): ready in about 5 minutes; a 34 MB single-mesh GLB (2 million triangles, no surface normals, so the viewer computes them); the side-view curves were kept, the mild sideways S-curve came back weaker. Routes: `GET /sessions/{id}/personal-spine`, `POST …/personal-spine/quote` (four base64 PNGs), `POST …/personal-spine/approve` (`quote_id`), `GET /sessions/{id}/personal-spine.glb`. Code: `spine_service/personal.py`, `snapshots()` in `static/scan/spine3d.js`.
+
 ## 3D spine and Hi3D
 
 The results screen and [the 3D spine page](http://127.0.0.1:8001/scan/spine.html) show a three.js spine model (three 0.170 from the jsDelivr CDN). Regions marked "keep an eye on" or "check" are tinted; **Pose from my scan** applies the scan's bone rotations to the model. `spine.html` reads `?summary=<SpinalStatus JSON URL>` or the last scan saved in this browser.
