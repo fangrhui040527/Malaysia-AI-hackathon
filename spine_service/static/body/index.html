@@ -2,10 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2446c9">
 <title>CueLab · Body check</title>
 <link rel="stylesheet" href="body.css">
 <link rel="stylesheet" href="/history/profiles.css">
+<link rel="stylesheet" href="/app/reskin.css">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -25,8 +27,9 @@
 <!-- ============ 1. Start ============ -->
 <main id="start" class="screen-start">
   <section class="hero">
+    <p class="kicker" style="margin:0 0 6px;font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--cb-plum)">Athlete · sports movement check</p>
     <h1>Which bones does your movement load?</h1>
-    <p>Pick a sport, do a short drill in front of your webcam, and see the bones under strain on a 3D skeleton, what usually happens over a year, and the exercises that help.</p>
+    <p>Pick a sport, do a short drill in front of your camera or upload a video of it, and see the bones under strain on a 3D skeleton, what usually happens over a year, and the exercises that help.</p>
   </section>
 
   <section class="block" aria-labelledby="modeHead">
@@ -70,6 +73,8 @@
   <section class="go">
     <div id="profilePicker" hidden></div>
     <button class="primary" id="startLive" disabled>Start with camera</button>
+    <button id="startUpload" disabled>Upload a video</button>
+    <input id="uploadFile" type="file" accept="video/*" hidden>
     <button id="startDemo" disabled>See a demo result</button>
     <p class="note" id="goNote" role="status">Choose what to check first.</p>
   </section>
@@ -82,7 +87,7 @@
 <!-- ============ 2. Live session ============ -->
 <main id="live" class="screen-live" hidden>
   <section class="camera" aria-label="Camera view">
-    <video id="video" playsinline muted></video>
+    <video id="video" playsinline muted autoplay></video>
     <canvas id="overlay" aria-hidden="true"></canvas>
     <div id="guide" class="guide-layer" aria-hidden="true"></div>
     <div class="count" id="count" aria-live="assertive" hidden></div>
@@ -194,5 +199,6 @@
 </dialog>
 
 <script type="module" src="app.js"></script>
+<script type="module" src="/app/pagebar.js"></script>
 </body>
 </html>

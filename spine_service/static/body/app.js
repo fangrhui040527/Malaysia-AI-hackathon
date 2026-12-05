@@ -10,6 +10,7 @@ import { mountBones2D } from "./bones2d.js";
 import { demoSession } from "./demo.js";
 import { makeShareCard, saveHistory, summarize } from "./share.js";
 import { api, mountPicker } from "/history/profiles.js";
+import { postToApp } from "./mobile.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -99,6 +100,7 @@ function refreshGo() {
     msg = `${drills === 1 ? "One drill" : `${drills} drills`}, about ${drills} minute${drills > 1 ? "s" : ""}. Stand about 2.5 m from the laptop.`;
   }
   $("startLive").disabled = !ok;
+  $("startUpload").disabled = !ok;
   $("startDemo").disabled = !ok;
   note(msg, false);
 }
@@ -119,12 +121,13 @@ async function startDemo() {
   await showResults();
 }
 
-async function startLive() {
+async function startLive(file = null) {
   if (S.busy) return;
   S.busy = true;
   let capture;
   try {
     capture = await import("./capture.js");
+    capture.setUploadFile?.(file);
   } catch {
     note("The live camera engine isn't installed yet. Try the demo for now.", true);
     S.busy = false;
@@ -163,6 +166,7 @@ async function showResults() {
   computeFlags();
   const now = summarize(S.mode, S.flags);
   S.prev = S.session.demo ? null : saveHistory(now);
+  postToApp("body-result", { ...now, demo: !!S.session.demo });
   renderHead();
   renderStats();
   renderFlags();
@@ -573,6 +577,8 @@ function wire() {
   $("simple").addEventListener("change", refreshGo);
   $("startDemo").onclick = () => startDemo();
   $("startLive").onclick = () => startLive();
+  $("startUpload").onclick = () => $("uploadFile").click();
+  $("uploadFile").onchange = (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) startLive(f); };
   $("flags").addEventListener("click", (e) => {
     const bone = e.target.closest("[data-bone]")?.dataset.bone;
     if (bone) { selectBone(bone); $("viewer").scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }

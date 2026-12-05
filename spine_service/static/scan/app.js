@@ -1,5 +1,6 @@
 // Guided six-step scan: MediaPipe Pose (browser) checks the pose and crops the person,
 // the local spine service (/ws/infer) measures, /summary combines the scan.
+import { addFlipButton, cameraConstraints, cameraError, postToApp } from "/body/mobile.js";
 import {
   HOLD_MS, MIN_OK_FRAMES, REGION_NAMES, REST_MS, STEPS, STUCK_MS,
   Steadiness, analyzePose, cropBox, evaluateStep, statusCopy,
@@ -118,11 +119,13 @@ async function startCamera() {
     await video.play();
     return;
   }
-  const stream = await navigator.mediaDevices.getUserMedia({
-    video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }, audio: false,
-  });
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera access needs localhost or HTTPS.");
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia(cameraConstraints()); }
+  catch (err) { throw new Error(cameraError(err)); }
   video.srcObject = stream;
   await video.play();
+  addFlipButton(video.closest(".camera"), video);
 }
 
 // ---------- scan flow ----------
@@ -362,6 +365,7 @@ function draw() {
 
 function showResults(summary, error) {
   S.phase = "results";
+  postToApp("scan-result", summary ? { date: new Date().toISOString(), summary } : { error: String(error || "") });
   buildProgress();
   $("banner").textContent = "";
   showConditions(summary);

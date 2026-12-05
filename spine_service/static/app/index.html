@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2446c9">
+<title>CueLab · Sign in</title>
+<link rel="icon" href="/app/logo-stacked.svg">
+<link rel="stylesheet" href="/app/theme.css">
+<style>
+  .login { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(380px, .95fr); background: var(--cb-grad-blue); }
+  .intro { padding: 44px 52px; color: #fff; display: flex; flex-direction: column; gap: 28px; }
+  .intro .logo { background: #fff; border-radius: 18px; padding: 10px 16px; align-self: flex-start; }
+  .intro .logo img { height: 52px; display: block; }
+  .intro h1 { font-size: clamp(26px, 3vw, 38px); font-weight: 600; max-width: 520px; color: #fff; }
+  .intro .lead { color: rgba(255, 255, 255, .86); max-width: 480px; font-size: 14.5px; }
+  .roles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-width: 620px; }
+  .role { border-radius: 20px; padding: 16px; background: rgba(255, 255, 255, .12); display: grid; gap: 6px; align-content: start; }
+  .role svg { width: 22px; height: 22px; }
+  .role b { font-weight: 600; font-size: 13.5px; }
+  .role span { font-size: 12px; color: rgba(255, 255, 255, .8); line-height: 1.45; }
+  .role.plum { background: var(--cb-grad-feature); }
+  .intro .privacy { margin-top: auto; display: flex; gap: 10px; align-items: center; font-size: 12.5px; color: rgba(255, 255, 255, .85); }
+  .intro .privacy svg { width: 18px; height: 18px; }
+  .panel { background: var(--cb-bg); border-radius: 32px 0 0 32px; display: grid; place-items: center; padding: 32px 24px; }
+  .form { width: min(400px, 100%); display: grid; gap: 18px; }
+  .form .card { display: grid; gap: 16px; padding: 28px; }
+  .demo { display: grid; gap: 8px; }
+  .demo-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .demo-btn { font: inherit; text-align: left; border: 1px solid var(--cb-line); background: #f7f9fc; border-radius: 14px; padding: 10px 12px; cursor: pointer; display: grid; gap: 1px; }
+  .demo-btn:hover, .demo-btn[aria-pressed="true"] { border-color: rgba(47, 86, 224, .5); background: var(--cb-primary-soft); }
+  .demo-btn b { font-size: 12.5px; } .demo-btn small { font-size: 11px; color: var(--cb-muted); }
+  .consent { padding: 12px 14px; border-radius: 14px; background: var(--cb-lav); }
+  .consent .linkish { font: inherit; background: none; border: 0; padding: 0; color: var(--cb-plum); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; text-align: left; font-weight: 600; }
+  .err { color: var(--cb-bad); font-size: 12.5px; min-height: 18px; }
+  .form .btn.primary { width: 100%; min-height: 46px; }
+  .terms h3 { margin: 16px 0 6px; font-size: 13.5px; }
+  .terms p, .terms li { font-size: 13px; color: #3a4762; }
+  .terms ul { padding-left: 18px; margin: 6px 0; display: grid; gap: 4px; }
+  @media (max-width: 900px) {
+    .login { grid-template-columns: 1fr; }
+    .intro { padding: calc(24px + env(safe-area-inset-top)) 22px 28px; gap: 18px; }
+    .intro .logo img { height: 38px; }
+    .roles { grid-template-columns: 1fr 1fr 1fr; gap: 8px; } .role { padding: 12px; } .role span { display: none; }
+    .intro .privacy { margin-top: 0; }
+    .panel { border-radius: 28px 28px 0 0; align-items: start; padding: 26px 16px calc(28px + env(safe-area-inset-bottom)); }
+  }
+</style>
+</head>
+<body class="cb">
+<div class="login">
+  <section class="intro">
+    <span class="logo"><img src="/app/logo-wide.svg" alt="CueLab"></span>
+    <div style="display:grid;gap:12px">
+      <span class="eyebrow" style="color:rgba(255,255,255,.75)">Posture &amp; movement checks</span>
+      <h1>Check your spine and your sport form with just a camera.</h1>
+      <p class="lead">Athletes record a movement such as a badminton smash and see the full-body skeleton. Everyone else gets a quick spine scan. When something needs a closer look, send the report to a doctor.</p>
+    </div>
+    <div class="roles">
+      <div class="role"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="14" cy="4.5" r="2"/><path d="m6 21 3-6 3 2v4M8.5 11l2.5-3.5 3 1.5 2 3 3 1M11 7.5 9 13"/></svg><b>Athlete</b><span>Live camera or video upload, full-body skeleton.</span></div>
+      <div class="role"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20"/><rect x="9" y="4" width="6" height="3" rx="1.2"/><rect x="8.5" y="9" width="7" height="3" rx="1.2"/><rect x="8.5" y="14" width="7" height="3" rx="1.2"/></svg><b>Non-athlete</b><span>Six guided poses, spine skeleton only.</span></div>
+      <div class="role plum"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 3v6a4 4 0 0 0 8 0V3M10 13v3a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="12" r="2"/></svg><b>Doctor</b><span>Accept appointments, read shared reports.</span></div>
+    </div>
+    <p class="privacy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>Video stays on your device. Only angles and flags are saved.</p>
+  </section>
+
+  <section class="panel">
+    <form class="form" id="form" novalidate>
+      <div style="display:grid;gap:4px">
+        <span class="eyebrow">Welcome back</span>
+        <h1 style="font-size:22px">Sign in to CueLab</h1>
+      </div>
+      <div class="card">
+        <div class="demo">
+          <span class="eyebrow">Demo accounts</span>
+          <div class="demo-btns">
+            <button type="button" class="demo-btn" data-email="user@cuelab.demo" aria-pressed="false"><b>User</b><small>Aisyah · athlete or not</small></button>
+            <button type="button" class="demo-btn" data-email="doctor@cuelab.demo" aria-pressed="false"><b>Doctor</b><small>Dr. Lim · physio</small></button>
+          </div>
+        </div>
+        <label class="field">Email<input id="email" type="email" autocomplete="username" placeholder="user@cuelab.demo" required></label>
+        <label class="field">Password<input id="password" type="password" autocomplete="current-password" placeholder="demo1234" required></label>
+        <div class="consent check">
+          <input id="consent" type="checkbox" aria-describedby="consentText">
+          <span id="consentText">I agree that my scan results are <b>saved automatically after every scan</b>, as set out in the
+            <button type="button" class="linkish" id="openTerms">Terms &amp; Conditions</button>.</span>
+        </div>
+        <p class="err" id="err" role="alert"></p>
+        <button class="btn primary" type="submit">Sign in</button>
+      </div>
+      <p class="muted" style="font-size:12px;text-align:center">Demo password for both accounts: <b>demo1234</b></p>
+    </form>
+  </section>
+</div>
+
+<dialog id="terms" aria-labelledby="termsTitle">
+  <div class="dlg">
+    <header><span class="eyebrow">Please read</span><h2 id="termsTitle">Terms &amp; Conditions</h2></header>
+    <div class="body terms">
+      <p>Last updated 5 December 2026. These terms cover the CueLab demo app.</p>
+      <h3>1. What CueLab is</h3>
+      <p>CueLab is a wellness and coaching tool. It estimates posture and movement angles from your camera. It is not a medical device and does not give a diagnosis. If something hurts, see a doctor or physiotherapist.</p>
+      <h3>2. Your video</h3>
+      <ul>
+        <li>Pose tracking runs inside your browser. Video and uploaded clips never leave your device and are never stored.</li>
+        <li>Only derived numbers (joint angles, curve estimates, flags) are used to build your report.</li>
+      </ul>
+      <h3>3. Automatic saving</h3>
+      <ul>
+        <li>By ticking the box you agree that every scan result is saved to your account automatically when the scan ends.</li>
+        <li>Saved results let you track progress and send a report to a doctor.</li>
+        <li>You can delete any saved report from <i>My reports</i> at any time. If you no longer agree, sign out and stop using the app.</li>
+      </ul>
+      <h3>4. Sharing with doctors</h3>
+      <ul>
+        <li>A doctor sees your report only after they accept your appointment request <b>and</b> you choose to send it.</li>
+        <li>Doctors use reports to prepare for a check-up, chiropractic care or physiotherapy session.</li>
+      </ul>
+      <h3>5. Children</h3>
+      <p>Users under 18 need a parent or guardian present and their agreement to these terms.</p>
+      <h3>6. Accuracy</h3>
+      <p>Webcam angles are accurate to about ±8°. Results depend on light, clothing and camera position.</p>
+      <h3>7. Demo data</h3>
+      <p>In this demo, accounts are mock accounts and data is kept in this browser only.</p>
+    </div>
+    <footer>
+      <button class="btn" type="button" data-close>Close</button>
+      <button class="btn primary" type="button" id="agree">I agree</button>
+    </footer>
+  </div>
+</dialog>
+
+<script type="module">
+  import { login, me } from "/app/store.js";
+  const $ = (id) => document.getElementById(id);
+  const home = (u) => location.assign(u.role === "doctor" ? "/app/doctor.html" : "/app/home.html");
+  const signedIn = me(); if (signedIn) home(signedIn);
+
+  document.querySelectorAll(".demo-btn").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll(".demo-btn").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    $("email").value = b.dataset.email; $("password").value = "demo1234"; $("err").textContent = "";
+  }));
+  const dlg = $("terms");
+  $("openTerms").addEventListener("click", (e) => { e.preventDefault(); dlg.showModal(); });
+  dlg.querySelector("[data-close]").addEventListener("click", () => dlg.close());
+  $("agree").addEventListener("click", () => { $("consent").checked = true; $("err").textContent = ""; dlg.close(); });
+  dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+
+  $("form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!$("consent").checked) { $("err").textContent = "Please tick the consent box to continue."; $("consent").focus(); return; }
+    const u = login($("email").value, $("password").value, true);
+    if (!u) { $("err").textContent = "Email or password is wrong. Try a demo account above."; return; }
+    home(u);
+  });
+</script>
+</body>
+</html>

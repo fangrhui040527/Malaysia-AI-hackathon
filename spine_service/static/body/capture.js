@@ -1,6 +1,7 @@
 // Live session for the main /body/ app: camera -> MediaPipe Pose -> Codex B's session engine, drill by drill.
 // Frames stay in this tab: the recorder keeps a short in-memory ring for the worst-rep replay and is cleared after.
 // app.js imports this module only when the user presses "Start with camera", so a missing engine fails softly.
+import { addFlipButton, cameraConstraints, cameraError } from "./mobile.js";
 import { analyzePose } from "../scan/protocol.js";
 import { correctedLandmarks } from "./angles.js";
 import { checkSetup, countdown, mountGuide } from "./camera.js";
@@ -52,9 +53,23 @@ async function loadTracker() {
   return createTracker(MP_CDN, MP_MODEL);
 }
 
+let uploaded = null; // { file, url } chosen with "Upload a video"; read in this browser only, never sent anywhere
+
+/** Use a video file from the device instead of the webcam for the next run (null = back to the camera). */
+export function setUploadFile(file) {
+  if (uploaded) URL.revokeObjectURL(uploaded.url);
+  uploaded = file ? { file, url: URL.createObjectURL(file) } : null;
+}
+
 async function startSource(video) {
   // Rehearsal input: /body/?video=/scan/local/clip.mp4 (same origin only) replaces the webcam.
   const requested = new URLSearchParams(location.search).get("video");
+  video.closest(".camera")?.classList.toggle("rear", !!uploaded);
+  if (uploaded) {
+    Object.assign(video, { src: uploaded.url, loop: true, muted: true });
+    await video.play();
+    return;
+  }
   if (requested) {
     const url = new URL(requested, location.href);
     if (url.origin !== location.origin) throw new Error("Use a test clip served from this CueLab address.");
@@ -62,15 +77,13 @@ async function startSource(video) {
   } else {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera access needs localhost or HTTPS.");
     try {
-      video.srcObject = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }, audio: false,
-      });
+      video.srcObject = await navigator.mediaDevices.getUserMedia(cameraConstraints());
     } catch (err) {
-      throw new Error(err?.name === "NotAllowedError" ? "Camera blocked. Allow camera access for this page and try again."
-        : err?.name === "NotFoundError" ? "No camera found. Plug in a webcam, or try the demo." : `Could not start the camera (${err?.name || err}).`);
+      throw new Error(cameraError(err));
     }
   }
   await video.play();
+  addFlipButton(video.closest(".camera"), video);
 }
 
 function stopSource(video) {

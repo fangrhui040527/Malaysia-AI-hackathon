@@ -251,3 +251,21 @@ dialog::backdrop { background: rgba(0, 0, 0, .6); }
   .outcols .keep, .outcols .fix { background: #f4f4f4; }
   .muted, .caveat, .fine, .flag .nums { color: #444; }
 }
+
+/* ---------- phones (also loaded inside the CueLab Expo app) ---------- */
+.camera.rear video, .camera.rear canvas { transform: none; }
+.flipcam { position: absolute; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 5; min-height: 44px; padding: 10px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25); background: rgba(11,18,32,.72); color: #fff; font: inherit; font-size: 14px; backdrop-filter: blur(6px); }
+.flipcam:disabled { opacity: .6; }
+@media (max-width: 640px) {
+  body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); padding-bottom: env(safe-area-inset-bottom); -webkit-text-size-adjust: 100%; }
+  .top { flex-wrap: wrap; gap: 8px 12px; padding-top: calc(10px + env(safe-area-inset-top)); }
+  .top .privacy { flex-basis: 100%; font-size: 12px; }
+  .modes { grid-template-columns: 1fr; }
+  .screen-live .camera, .camera { height: 62dvh; min-height: 320px; }
+  button, .btn, select, input { min-height: 44px; }
+  dialog { width: calc(100% - 20px); padding: 16px; }
+}
+@media (max-width: 900px) and (orientation: landscape) and (pointer: coarse) {
+  .screen-live { grid-template-columns: 1.4fr 1fr; height: 100dvh; }
+  .screen-live .camera, .camera { height: 100dvh; }
+}
