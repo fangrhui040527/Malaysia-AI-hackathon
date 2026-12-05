@@ -1,5 +1,6 @@
-import { movementAngles } from "./angles.js";
-import { createMotionClip } from "./motion-clip.js";
+import { movementAngles, SIDES } from "./angles.js";
+import { captureMs, createMotionClip, maxTrackingGap } from "./motion-clip.js";
+import { PAIN_REGIONS } from "./contract.js";
 
 const joints = {
   shoulder_elev: "Arm lift",
@@ -43,16 +44,90 @@ function measurements() {
 const parts = { 0:"nose", 7:"ear", 11:"shoulder", 13:"elbow", 15:"wrist", 19:"hand",
   23:"hip", 25:"knee", 27:"ankle", 29:"heel", 31:"foot" };
 
+// Descriptive movement patterns, not clinical thresholds. Both extremes need
+// three consecutive observations in the SAME uninterrupted run. Never use
+// smoothed, held or resting rig positions as evidence.
+const highArm = 110, bentKnee = 70, minSweep = 45;
+function excursion(threshold) {
+  let run, peak, covered = false;
+  return {
+    push(value,t,canPeak = true) {
+      if (!Number.isFinite(value)) { run = null; return; }
+      if (!run || t-run.last > maxTrackingGap) run = {start:t, low:Infinity, recent:[]};
+      run.last = t;
+      const q = run.recent;
+      q.push({value,t,canPeak});
+      if (q.length > 3) q.shift();
+      if (q.length < 3) return;
+      const [lo,mid,hi] = [...q].sort((a,b) => a.value-b.value);
+      run.low = Math.min(run.low,hi.value);
+      if (q.every(p => p.canPeak) && lo.value >= threshold && lo.value > (run.high?.floor ?? -1)) {
+        run.high = {floor:lo.value, angle:Math.round(mid.value), t:mid.t};
+      }
+      if (t-run.start < 1000) return;
+      covered = true;
+      if (run.high && run.high.floor-run.low >= minSweep && run.high.floor > (peak?.floor ?? -1)) peak = run.high;
+    },
+    get peak() { return peak; },
+    get covered() { return covered; },
+  };
+}
+
+function areaReview() {
+  const sides = Object.keys(SIDES).map(side => ({
+    side, lift:excursion(highArm), imageLift:excursion(highArm), bend:excursion(bentKnee),
+  }));
+  return {
+    push(angles,plane,lm,world,t) {
+      const clear = i => plane?.[i] && (lm[i].visibility ?? 1) >= .65
+        && world?.[i] && (world[i].visibility ?? 1) >= .65
+        && [world[i].x,world[i].y,world[i].z].every(Number.isFinite);
+      for (const {side,lift,imageLift,bend} of sides) {
+        const {sh,el,hip,knee,ank} = SIDES[side];
+        const arm = clear(sh) && clear(el);
+        const dx = arm ? plane[el].x-plane[sh].x : 0;
+        const dy = arm ? plane[el].y-plane[sh].y : 0;
+        const raised = dy < -.02;
+        lift.push(arm && clear(hip) ? angles["shoulder_elev_"+side] : undefined,t,raised);
+        // For an upper-body crop, report only what is visible on camera.
+        // Require a clear, roughly level shoulder line and a visible upper arm.
+        const across = clear(11) && clear(12) && Math.abs(plane[11].x-plane[12].x);
+        const front = across > .06 && Math.abs(plane[11].y-plane[12].y) < across*.5;
+        const projected = arm && front && Math.hypot(dx,dy) > across*.3;
+        imageLift.push(projected ? Math.atan2(Math.abs(dx),dy)*180/Math.PI : undefined,t,raised && !clear(hip));
+        bend.push([hip,knee,ank].every(clear) ? angles["knee_flex_"+side] : undefined,t);
+      }
+    },
+    result() {
+      const areas = [], limited = [];
+      for (const {side,lift,imageLift,bend} of sides) {
+        for (const [part,tracks] of [["shoulder",[lift,imageLift]],["knee",[bend]]]) {
+          const id = part+"_"+side, label = PAIN_REGIONS[id].label;
+          const match = tracks.find(track => track.peak);
+          if (match) {
+            const {angle,t} = match.peak;
+            areas.push({id,label,part,side,angle,t,projected:match === imageLift});
+          } else if (!tracks.some(track => track.covered)) limited.push(label);
+        }
+      }
+      return {areas,limited};
+    },
+  };
+}
+
 export function createMovementCheck(preview = false) {
   const angles = measurements(), positions = measurements(), projected = measurements();
   const clip = preview ? createMotionClip() : null;
-  let lastTime = -Infinity;
+  const review = areaReview();
+  let lastTime = -Infinity, start;
   function push(frame) {
     const { t, lm, world, aspect = 1 } = frame;
     if (!Number.isFinite(t) || t <= lastTime) return {};
     const dt = t - lastTime;
     lastTime = t;
-    const current = angles.update(movementAngles(lm, world), dt);
+    start ??= t;
+    const raw = movementAngles(lm, world);
+    const current = angles.update(raw, dt);
     // Track translation independently of joint bends, including partial views.
     const xy = {};
     const plane = lm?.map((p,i) => {
@@ -64,6 +139,7 @@ export function createMovementCheck(preview = false) {
       return { x:p.x * aspect, y:p.y, z:0 };
     });
     positions.update(xy, dt);
+    if (!preview || t-start < captureMs) review.push(raw,plane,lm,world,t-start);
     if (clip) {
       projected.update(movementAngles(lm, plane), dt);
       clip.push(frame);
@@ -72,7 +148,7 @@ export function createMovementCheck(preview = false) {
   }
   function result(demo = false) {
     return { mode:"general", demo, ranges:angles.ranges, positions:positions.ranges,
-      projected:projected.ranges, clip:clip?.finish() };
+      projected:projected.ranges, review:review.result(), clip:clip?.finish() };
   }
   return { push, ranges:angles.ranges, positions:positions.ranges, result };
 }
@@ -87,6 +163,43 @@ export function positionHighlight(ranges) {
   const name = !i ? parts[i] : i % 2 ? "left " + parts[i] : "right " + parts[i-1];
   const axis = key.endsWith("x") ? "side to side" : "up and down";
   return `Your ${name} covered the widest span on camera, ${span}% of the frame height ${axis}. Camera motion and tracking noise can affect this estimate.`;
+}
+
+const patterns = {
+  shoulder: {
+    title:"High arm lift",
+    cue:"If this was an overhead stroke, pay attention to any shoulder ache during or after repeated shots.",
+    evidence:`In a <a href="https://www.mdpi.com/2076-3417/12/2/880" target="_blank" rel="noreferrer">lab study of badminton jump smashes</a>, faster racket speeds were associated with greater turning force at the racket-side shoulder. In a separate <a href="https://pubmed.ncbi.nlm.nih.gov/16643194/" target="_blank" rel="noreferrer">survey of elite players</a>, shoulder pain was common on the dominant side. Neither study predicts pain from an arm angle.`,
+  },
+  knee: {
+    title:"Knee bend",
+    cue:"If you were squatting, notice any discomfort around the kneecap as you bend and straighten.",
+    evidence:`In a <a href="https://pubmed.ncbi.nlm.nih.gov/11949662/" target="_blank" rel="noreferrer">lab study of squats</a>, force between the kneecap and thigh bone increased as participants bent deeper. The camera cannot tell how much weight this leg took.`,
+  },
+};
+
+export function areaSummary({areas,limited}) {
+  const rows = [];
+  for (const [part,pattern] of Object.entries(patterns)) {
+    const hits = areas.filter(a => a.part === part);
+    if (!hits.length) continue;
+    const readings = hits.map(a => {
+      const time = (a.t/1000).toFixed(2);
+      const reading = a.projected ? "Elbow above shoulder height in the camera view. Torso angle unavailable."
+        : part === "shoulder" ? `Upper arm reached about ${a.angle}° from the torso.`
+        : `Knee bent to about ${a.angle}° from straight.`;
+      return `<li><strong>${a.label}</strong> · ${time} s · ${reading}
+        <button hidden class="linkbtn" data-area="${a.id}" aria-label="Replay ${a.label.toLowerCase()} at ${time} seconds">Show moment</button></li>`;
+    });
+    rows.push(`<article><h3>${pattern.title}</h3><ul>${readings.join("")}</ul><p>${pattern.cue}</p>
+      <details><summary>Why this joint?</summary><p>${pattern.evidence}</p></details></article>`);
+  }
+  if (!areas.length) rows.push("<p>No clear high arm lift or large knee bend to highlight. Other movements can still cause discomfort.</p>");
+  if (limited.length) rows.push(`<p class="meta">Too little continuous tracking for ${limited.join(", ").toLowerCase()}. Keep those joints and their neighbours in view.</p>`);
+  rows.push(`<details><summary>How the app chooses an area</summary>
+    <p>Each side needs one second of continuous tracking and a change of at least ${minSweep}°. Three consecutive samples must support each end of the movement. For the shoulder, the upper arm reaches ${highArm}° or more and the elbow appears above the shoulder. With the hip out of view, the app uses an approximate angle from vertical on screen. For the knee, the bend reaches ${bentKnee}° or more.</p>
+    <p>These settings select movements to review. They have no established link to when pain starts. The app cannot identify a racket strike or tell which joint took the most force.</p></details>`);
+  return rows.join("");
 }
 
 // Feed one synthetic arm lift through the same analysis and replay as the camera.

@@ -177,6 +177,17 @@ export function poseBlends(frames,i,t) {
   return blends;
 }
 
+// Do not colour a resting joint when its supporting segments are missing.
+export function visibleAreas(areas,frame,view) {
+  if (!frame) return [];
+  return areas.filter(({part,side}) => {
+    const s = side === "L" ? 0 : 1;
+    return part === "shoulder"
+      ? viewDirection(frame,11,12) && viewDirection(frame,11+s,13+s)
+      : view === "full" && viewDirection(frame,23+s,25+s) && viewDirection(frame,25+s,27+s);
+  });
+}
+
 export function reviewPoses({clip,demo}) {
   const $ = id => document.getElementById(id);
   const poses = keyPoses(clip), frames = clip?.frames ?? [];

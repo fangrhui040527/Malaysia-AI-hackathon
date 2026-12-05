@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { computeMetrics, correctedLandmarks, movementAngles } from "../../spine_service/static/body/angles.js";
 import { drawFraming, framingCountdown, framingIssue } from "../../spine_service/static/body/camera.js";
-import { createMovementCheck, demoMovement, positionHighlight } from "../../spine_service/static/body/movement.js";
-import { initialFocus, keyPoses, viewDirection, frameAt, poseBlends } from "../../spine_service/static/body/motion-clip.js";
+import { areaSummary, createMovementCheck, demoMovement, positionHighlight } from "../../spine_service/static/body/movement.js";
+import { visibleAreas, initialFocus, keyPoses, viewDirection, frameAt, poseBlends } from "../../spine_service/static/body/motion-clip.js";
 
 const rad = d => d * Math.PI / 180;
 const close = (a,b,tol=.01) => assert.ok(Number.isFinite(a) && Math.abs(a-b)<tol, `${a} != ${b}`);
@@ -135,6 +135,69 @@ test("demo angle summary and 3D replay describe the same left arm lift", () => {
   const low = clip.frames[0].points, high = clip.frames[30].points;
   assert.ok(low[15][1] < low[11][1] && high[15][1] > high[11][1]);
   assert.ok(high[16][1] < high[12][1]);
+});
+
+function reviewMotion(change,until=2500) {
+  const check = createMovementCheck(true);
+  for (let t=0; t<until; t+=50) {
+    const lm = front();
+    change(lm,t);
+    check.push({lm,world:lm,t:10000+t});
+  }
+  return check.result();
+}
+
+test("overhead awareness follows the observed side and peak in capture time", () => {
+  const {review,clip} = reviewMotion((lm,t) => {
+    if (t>=1350 && t<=1500) lm[14].y=.12;
+  });
+  assert.deepEqual(review.areas.map(a => a.id),["shoulder_R"]);
+  const [area] = review.areas;
+  assert.ok(area.t>=1350 && area.t<=1500);
+  assert.ok(area.angle>150 && !area.projected);
+  assert.deepEqual(visibleAreas(review.areas,frameAt(clip.frames,area.t),"upper"),[area]);
+  assert.match(areaSummary(review),/Right shoulder/);
+  assert.match(areaSummary(review),/Neither study predicts pain/);
+  assert.deepEqual(demoMovement(true).review.areas.map(a=>a.id),["shoulder_L"]);
+  assert.deepEqual(demoMovement(false).review,demoMovement(true).review);
+});
+
+test("upper-body crop reports a camera observation only and leaves missing joints unmarked", () => {
+  const {review,clip,ranges} = reviewMotion((lm,t) => {
+    lm[23].visibility=lm[24].visibility=0;
+    if (t>1100) lm[13].y=.10;
+    if (t>2100) lm[13].visibility=0;
+  });
+  assert.deepEqual(review.areas.map(a=>a.id),["shoulder_L"]);
+  assert.ok(review.areas[0].projected);
+  assert.equal(ranges.shoulder_elev_L,undefined);
+  assert.match(areaSummary(review),/Torso angle unavailable/);
+  assert.deepEqual(review.limited,["Left knee","Right knee"]);
+  assert.deepEqual(visibleAreas(review.areas,clip.frames.at(-1),"upper"),[]);
+});
+
+test("both knees can match independently and disappear in the upper-body view", () => {
+  const {review,clip} = reviewMotion((lm,t) => {
+    if (t>1000) for (const ankle of [27,28]) {lm[ankle].y=.7; lm[ankle].z=.2;}
+  });
+  assert.deepEqual(review.areas.map(a=>a.id),["knee_L","knee_R"]);
+  assert.equal(visibleAreas(review.areas,clip.frames.at(-1),"full").length,2);
+  assert.deepEqual(visibleAreas(review.areas,clip.frames.at(-1),"upper"),[]);
+  assert.deepEqual(visibleAreas(review.areas,null,"full"),[]);
+});
+
+test("no red for stationary poses, camera translation, spikes, occlusions or late samples", () => {
+  for (const change of [
+    lm=>{lm[13].y=.10;},
+    (lm,t)=>{for (const p of lm) p.x+=.1*Math.sin(t/200);},
+    (lm,t)=>{if (t===1200 || t===1250) lm[13].y=.10;},
+    (lm,t)=>{if (t===1200) lm[13].visibility=0; else if (t>1200) lm[13].y=.1;},
+    (lm,t)=>{lm[13].visibility=.55; if (t>1200) lm[13].y=.1;},
+    (lm,t)=>{if (t>=4000) lm[13].y=.1;},
+  ]) assert.deepEqual(reviewMotion(change,5000).review.areas,[]);
+  const short = reviewMotion((lm,t)=>{if(t>400)lm[13].y=.10;},850);
+  assert.deepEqual(short.review.areas,[]);
+  assert.match(areaSummary(short.review),/Too little continuous tracking/);
 });
 
 test("skeleton directions follow the same mirrored elbow bend as the camera points", () => {
