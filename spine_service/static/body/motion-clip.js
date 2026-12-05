@@ -142,7 +142,7 @@ export function drawPoints(ctx, poses, i, width, height, focus) {
 
 // Only directions and rounded angles may leave the tab. No coordinates,
 // images of the person, identifiers, body measurements or symptoms.
-export function poseDescription({points:p, image:q}) {
+export function poseDescription({points:p, image:q}, upperOnly = false) {
   const directions = [];
   const deg = r => Math.round(r * 180 / Math.PI / 5)*5;
   function segment(name,a,b) {
@@ -152,7 +152,7 @@ export function poseDescription({points:p, image:q}) {
     const angle = Math.abs(deg(Math.atan2(x,-y)));
     const depth = deg(Math.atan2(z,Math.hypot(x,y)));
     const dir = angle <= 10 ? "straight down" : angle >= 170 ? "straight up" :
-      `${angle}° from straight down towards the ${x > 0 ? "right" : "left"} edge of the picture`;
+      `${Math.abs(angle-90)}° ${angle < 90 ? "below" : "above"} horizontal towards the ${x > 0 ? "right" : "left"} edge of the picture`;
     const tilt = Math.abs(depth) < 20 ? "" : `, tilted ${Math.abs(depth)}° ${depth > 0 ? "towards" : "away from"} the camera`;
     directions.push(`${name} points ${dir}${tilt}.`);
   }
@@ -173,8 +173,9 @@ export function poseDescription({points:p, image:q}) {
     }
   }
   if (!directions.length) return "";
-  return "Show one lifelike solid ivory human sculpture wearing fitted shorts, full body with a margin, "
-    + "orthographic view, plain dark background, no base or text. Keep the same figure across poses. "
+  return "Show one lifelike anatomical human skeleton with solid ivory bones, realistic joints and clear gaps between the ribs and the arms. "
+    + (upperOnly ? "Show skull to pelvis and both arms. Omit the legs. " : "Show the entire skeleton from skull to feet. ")
+    + "Centered orthographic view, plain midnight blue background, soft studio light, no skin, clothing, base or text. Keep the same skeleton across poses. "
     + "Replace the reference pose entirely. Limb names are the person's own left and right. "
     + "Directions run from each joint to the next, in the picture plane. Use neutral positions for unspecified parts. "
     + directions.join(" ");

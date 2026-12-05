@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { computeMetrics, correctedLandmarks, movementAngles } from "../../spine_service/static/body/angles.js";
 import { createMovementCheck, demoMovement, positionHighlight } from "../../spine_service/static/body/movement.js";
 import { initialFocus, keyPoses, poseDescription } from "../../spine_service/static/body/motion-clip.js";
-import { stageCost } from "../../spine_service/static/body/hi3d-poses.js";
+import { generateSkeletons, stageCost } from "../../spine_service/static/body/hi3d-poses.js";
 
 const rad = d => d * Math.PI / 180;
 const close = (a,b,tol=.01) => assert.ok(Number.isFinite(a) && Math.abs(a-b)<tol, `${a} != ${b}`);
@@ -94,6 +94,34 @@ test("Hi3D requires three distinct, current quotes within the approved stage and
     {estimated_points:"5"},{available_points:14},{can_submit:false}]) {
     assert.throws(()=>stageCost([{...q[0],...change},q[1],q[2]],false));
   }
+});
+
+test("a single webcam run generates three skeletons in capture order without further input", async () => {
+  const poses = keyPoses(demoMovement(true).clip);
+  const calls = [], submissions = [];
+  let allowed = true;
+  async function request(name,args) {
+    calls.push(name);
+    if (name === "cuelab_reserve_pose_gif") return {reserved:allowed ? 45 : 0};
+    if (name.startsWith("quote")) {
+      assert.match(args.prompt,/skeleton/);
+      const image = name.includes("image");
+      const id = image ? poses.findIndex(p => poseDescription(p) === args.prompt) : args.source_images[0].task_id;
+      if (image && id !== 1) assert.equal(args.source_images[0].task_id,"image1");
+      return {quote_id:(image ? "image" : "model")+id,can_submit:true,available_points:100,
+        estimated_points:image ? 10 : 5,expires_at:new Date(Date.now()+60000).toISOString()};
+    }
+    submissions.push(args.quote_id);
+    return {task_id:args.quote_id,status:"succeeded"};
+  }
+  const run = () => generateSkeletons(poses,request,()=>{},()=>{});
+  const models = await run();
+  assert.deepEqual(models.map(m=>m.task_id),["modelimage0","modelimage1","modelimage2"]);
+  assert.equal(calls.filter(c=>c === "cuelab_reserve_pose_gif").length,1);
+  assert.equal(new Set(submissions).size,6);
+  allowed = false;
+  await assert.rejects(run(),/reserve/);
+  assert.equal(submissions.length,6);
 });
 
 test("an isolated hand movement counts even with no angle, and normal checks never collect a replay", () => {

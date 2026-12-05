@@ -131,7 +131,7 @@ input, select {
 #motionCards img { transform: scaleX(-1); }
 #motionCards small { display: block; color: var(--muted); overflow-wrap: anywhere; }
 #motionCards a { display: block; padding: 8px 0; }
-#motionPrompts li { font-size: 14px; margin-bottom: 14px; }
+#gifBudget:empty { display: none; }
 @media (max-width: 520px) { #motionCards { grid-template-columns: 1fr; } }
 .frame-control input { flex: 1; accent-color: var(--watch); padding: 0; }
 #movementResults h1 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

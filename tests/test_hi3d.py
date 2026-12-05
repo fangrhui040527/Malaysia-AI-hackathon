@@ -81,6 +81,22 @@ def make(tmp_path, fake):
     return Hi3DClient(MCP, store=tmp_path / "hi3d.json", transport=httpx.MockTransport(fake.handler))
 
 
+def test_webcam_budget_survives_restarts_and_concurrent_requests(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    def reserve(_):
+        client = make(tmp_path, FakeHi3D())
+        try:
+            return client.call_tool("cuelab_reserve_pose_gif", {})["structuredContent"]["reserved"]
+        except Hi3DError:
+            return 0
+
+    with ThreadPoolExecutor(3) as pool:
+        assert sorted(pool.map(reserve, range(3))) == [0, 45, 45]
+    client = make(tmp_path, FakeHi3D())
+    assert client.call_tool("cuelab_pose_budget", {})["structuredContent"]["remaining"] == 10
+
+
 def connect(client):
     url = client.start_auth(REDIRECT)
     q = {k: v[0] for k, v in parse_qs(urlparse(url).query).items()}
