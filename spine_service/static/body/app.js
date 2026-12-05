@@ -48,6 +48,10 @@ function hours() {
   const n = parseFloat($("hours").value);
   return Number.isFinite(n) && n >= 0 && n <= 60 ? n : null;
 }
+function measurement(id) {
+  const input = $(id);
+  return input.validity.valid && Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : null;
+}
 const simple = () => $("simple").checked;
 const minor = () => S.mode === "kids" || (age() !== null && age() < 18);
 const ctx = () => ({ mode: S.mode, age: age(), simple: simple(), tables: S.tables });
@@ -94,9 +98,13 @@ function refreshGo() {
   else if (!S.mode) { ok = false; msg = "Choose what to check first."; }
   else if (S.mode === "kids" && (age() === null || age() < 6 || age() > 17)) { ok = false; msg = "Kids posture is for ages 6 to 17. Enter the child's age."; }
   else if (kid && !$("consent").checked) { ok = false; msg = "A parent or guardian needs to tick the box above."; }
+  else if (!$("height").validity.valid) { ok = false; msg = "Enter a height from 40 to 260 cm or leave it blank."; }
+  else if (!$("weight").validity.valid) { ok = false; msg = "Enter a weight of at least 0.1 kg or leave it blank."; }
   else {
     const drills = MODES[S.mode].drills.length;
-    msg = `${drills === 1 ? "One drill" : `${drills} drills`}, about ${drills} minute${drills > 1 ? "s" : ""}. Stand about 2.5 m from the laptop.`;
+    // Match the initial framing of a 170 cm person standing 2.5 m away.
+    const distance = Math.max(1.5, Math.min(3.5, 2.5 * (measurement("height") ?? 170) / 170));
+    msg = `${drills === 1 ? "One drill" : `${drills} drills`}, about ${drills} minute${drills > 1 ? "s" : ""}. Start about ${distance.toFixed(1)} m from the laptop.`;
   }
   $("startLive").disabled = !ok;
   $("startDemo").disabled = !ok;
@@ -203,7 +211,14 @@ function renderHead() {
   const date = new Date().toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
   const reps = S.session.blocks.reduce((n, b) => n + b.reps.length, 0);
   const what = S.session.blocks.every((b) => b.reps.length < 3) ? "posture holds" : "reps";
-  $("resMeta").textContent = `${MODES[S.mode].label} · ${date} · ${reps} ${what} checked`;
+  const details = [MODES[S.mode].label, date, `${reps} ${what} checked`];
+  if (!S.session.demo) {
+    const height = measurement("height");
+    const weight = measurement("weight");
+    if (height !== null) details.push(`Height ${height} cm`);
+    if (weight !== null) details.push(`Weight ${weight} kg`);
+  }
+  $("resMeta").textContent = details.join(" · ");
   $("resHeadline").textContent = S.flags.length ? S.flags[0].title : "No repeated risk patterns";
   $("demoBadge").hidden = !S.session.demo;
   $("simple2").checked = simple();
@@ -569,7 +584,7 @@ function again() {
 
 // ---------- wiring ----------
 function wire() {
-  for (const id of ["age", "consent"]) $(id).addEventListener("input", refreshGo);
+  for (const id of ["age", "height", "weight", "consent"]) $(id).addEventListener("input", refreshGo);
   $("simple").addEventListener("change", refreshGo);
   $("startDemo").onclick = () => startDemo();
   $("startLive").onclick = () => startLive();
