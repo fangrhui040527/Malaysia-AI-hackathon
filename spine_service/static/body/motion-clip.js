@@ -140,43 +140,146 @@ export function drawPoints(ctx, poses, i, width, height, focus) {
   }
 }
 
-// Only directions and rounded angles may leave the tab. No coordinates,
-// images of the person, identifiers, body measurements or symptoms.
-export function poseDescription({points:p, image:q}, upperOnly = false) {
-  const directions = [];
-  const deg = r => Math.round(r * 180 / Math.PI / 5)*5;
-  function segment(name,a,b) {
-    if (!p[a] || !p[b]) return;
-    const x = q[b][0]-q[a][0], y = q[b][1]-q[a][1], z = p[b][2]-p[a][2];
-    if (Math.hypot(x,y,z) < .002) return;
-    const angle = Math.abs(deg(Math.atan2(x,-y)));
-    const depth = deg(Math.atan2(z,Math.hypot(x,y)));
-    const dir = angle <= 10 ? "straight down" : angle >= 170 ? "straight up" :
-      `${Math.abs(angle-90)}° ${angle < 90 ? "below" : "above"} horizontal towards the ${x > 0 ? "right" : "left"} edge of the picture`;
-    const tilt = Math.abs(depth) < 20 ? "" : `, tilted ${Math.abs(depth)}° ${depth > 0 ? "towards" : "away from"} the camera`;
-    directions.push(`${name} points ${dir}${tilt}.`);
+// Use the visible direction in the image plane. Only depth comes from the
+// fitted world estimate. Both the diagram and the rig mirror this at display.
+export function viewDirection({image,points}, a, b) {
+  if (!points[a] || !points[b]) return null;
+  const d = [image[b][0]-image[a][0], image[b][1]-image[a][1], points[b][2]-points[a][2]];
+  return Math.hypot(...d) > .002 ? d : null;
+}
+
+export const maxTrackingGap = 150; // milliseconds
+
+export function frameAt(frames,t) {
+  let nearest = null, distance = maxTrackingGap;
+  for (const frame of frames) {
+    const d = Math.abs(frame.t-t);
+    if (d <= distance) { nearest = frame; distance = d; }
   }
-  if (p[11] && p[12]) {
-    const yaw = deg(Math.atan2(p[12][2]-p[11][2],p[11][0]-p[12][0]));
-    directions.push(`Chest turned ${Math.abs(yaw)}° from facing the camera towards picture ${yaw > 0 ? "right" : "left"}.`);
+  return nearest;
+}
+
+// Playback is offline, so centre the filter on t to avoid trailing the motion.
+// Taper the weights to zero so entering or leaving the window never causes a step.
+// Return successive lerp/slerp fractions; the first sample replaces the last draw.
+export function poseBlends(frames,i,t) {
+  const radius = 170;
+  let lo = i, hi = i, total = 0;
+  while (lo && t-frames[lo-1].t < radius && frames[lo].t-frames[lo-1].t <= maxTrackingGap) lo--;
+  while (hi+1 < frames.length && frames[hi+1].t-t < radius && frames[hi+1].t-frames[hi].t <= maxTrackingGap) hi++;
+  const blends = [];
+  for (let j=lo;j<=hi;j++) {
+    const weight = 1 + Math.cos(Math.PI*(frames[j].t-t)/radius);
+    if (!weight) continue;
+    total += weight;
+    blends.push([j,weight/total]);
   }
-  if (p[7] && p[8] && p[0]) {
-    const [x,y,z] = p[0].map((v,j) => v-(p[7][j]+p[8][j])/2);
-    const yaw = deg(Math.atan2(x,z)), pitch = deg(Math.atan2(y,Math.hypot(x,z)));
-    directions.push(`Face turned ${Math.abs(yaw)}° from camera to picture ${yaw>0 ? "right" : "left"}, tilted ${Math.abs(pitch)}° ${pitch>0 ? "up" : "down"}.`);
+  return blends;
+}
+
+export function reviewPoses({clip,demo}) {
+  const $ = id => document.getElementById(id);
+  const poses = keyPoses(clip), frames = clip?.frames ?? [];
+  const status = $("motionStatus"), cards = $("motionCards"), focus = $("motionFocus"), view = $("motionView");
+  const preview = $("motionPreview"), play = $("motionPlay"), scrub = $("motionFrame"), download = $("motionDownload");
+  preview.hidden = true;
+  cards.replaceChildren();
+  $("keyFrames").hidden = !poses.length;
+  $("motionControls").hidden = !frames.length;
+  if (!frames.length) {
+    status.textContent = "No visible joints for a replay. Keep the moving body parts in view and try again.";
+    return;
   }
-  for (const s of [0,1]) {
-    const side = s ? "Right" : "Left";
-    for (const [label,a,b] of [["hip to shoulder",23,11],["upper arm",11,13],["forearm",13,15],
-      ["hand",15,19],["thigh",23,25],["shin",25,27],["foot",27,31]]) {
-      segment(side+" "+label,a+s,b+s);
+  focus.value = initialFocus(clip);
+  view.value = frames.some(f => [25,26,27,28].some(i => f.points[i])) ? "full" : "upper";
+  const controller = new AbortController(), signal = controller.signal;
+  const end = frames.at(-1).t, start = frames[0].t;
+  scrub.min = start;
+  scrub.max = end;
+  scrub.value = start;
+  let player, raf, lastFrame;
+  const thumbnails = poses.map((pose,i) => {
+    const button = document.createElement("button"), canvas = document.createElement("canvas");
+    button.disabled = true;
+    canvas.width = 360;
+    canvas.height = 400;
+    button.append(`Pose ${i+1} · ${(pose.t/1000).toFixed(1)} s`,canvas);
+    cards.append(button);
+    button.onclick = () => {
+      pause();
+      seek(pose.t);
+      preview.scrollIntoView({block:"center"});
+    };
+    return {canvas,button,pose};
+  });
+  function seek(t) {
+    scrub.value = t;
+    const frame = frameAt(frames,t);
+    player?.draw($("motionCanvas"),frame,focus.value,view.value,t);
+    if (frame !== lastFrame) {
+      lastFrame = frame;
+      scrub.setAttribute("aria-valuetext", `${(t/1000).toFixed(2)} seconds`);
+      for (const {button,pose} of thumbnails) button.setAttribute("aria-pressed",String(frame === pose));
     }
   }
-  if (!directions.length) return "";
-  return "Show one lifelike anatomical human skeleton with solid ivory bones, realistic joints and clear gaps between the ribs and the arms. "
-    + (upperOnly ? "Show skull to pelvis and both arms. Omit the legs. " : "Show the entire skeleton from skull to feet. ")
-    + "Centered orthographic view, plain midnight blue background, soft studio light, no skin, clothing, base or text. Keep the same skeleton across poses. "
-    + "Replace the reference pose entirely. Limb names are the person's own left and right. "
-    + "Directions run from each joint to the next, in the picture plane. Use neutral positions for unspecified parts. "
-    + directions.join(" ");
+  function pause() {
+    cancelAnimationFrame(raf);
+    raf = null;
+    play.textContent = "Play";
+  }
+  function resume() {
+    play.textContent = "Pause";
+    const from = performance.now(), offset = +scrub.value - start;
+    function step(now) {
+      seek(start + (now-from+offset) % (end-start+1));
+      raf = requestAnimationFrame(step);
+    }
+    raf = requestAnimationFrame(step);
+  }
+  focus.onchange = () => {
+    thumbnails.forEach(({canvas},i) => drawPoints(canvas.getContext("2d"),poses,i,360,400,focus.value));
+    if (focus.value.startsWith("leg")) view.value = "full";
+    seek(+scrub.value);
+  };
+  focus.onchange();
+  status.textContent = "Loading the skeleton for this check…";
+  import("./motion-gif.js").then(async ({mountReplay,saveGif}) => {
+    signal.throwIfAborted();
+    player = await mountReplay(frames,demo,signal);
+    seek(start);
+    preview.hidden = false;
+    status.textContent = "";
+    for (const {button} of thumbnails) button.disabled = false;
+    play.disabled = scrub.disabled = end === start;
+    view.onchange = () => seek(+scrub.value);
+    scrub.oninput = () => { pause(); seek(+scrub.value); };
+    play.onclick = () => raf ? pause() : resume();
+    download.disabled = false;
+    download.onclick = async () => {
+      download.disabled = true;
+      status.textContent = "Preparing your three-second GIF…";
+      try {
+        await saveGif(player,frames,focus.value,view.value,signal);
+        if (!signal.aborted) status.textContent = "";
+      } catch (err) {
+        if (!signal.aborted) status.textContent = "Couldn’t create the GIF. " + err.message;
+      } finally {
+        if (!signal.aborted) download.disabled = false;
+      }
+    };
+    if (end > start && !matchMedia("(prefers-reduced-motion: reduce)").matches) resume();
+    else pause();
+  }).catch(err => {
+    if (!signal.aborted) status.textContent = "Couldn’t load the 3D replay. " + err.message;
+  });
+  return () => {
+    controller.abort();
+    pause();
+    player?.dispose();
+    play.onclick = download.onclick = scrub.oninput = focus.onchange = view.onchange = null;
+    preview.hidden = true;
+    const canvas = $("motionCanvas");
+    canvas.getContext("2d").clearRect(0,0,canvas.width,canvas.height);
+    cards.replaceChildren();
+  };
 }

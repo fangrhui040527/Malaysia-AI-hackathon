@@ -81,31 +81,24 @@ def make(tmp_path, fake):
     return Hi3DClient(MCP, store=tmp_path / "hi3d.json", transport=httpx.MockTransport(fake.handler))
 
 
-def test_saved_skeleton_is_local_read_only_and_optional(tmp_path):
+def test_old_tabs_never_receive_a_previous_skeleton(tmp_path):
     fake = FakeHi3D()
     client = make(tmp_path, fake)
     args = {"path": "hi3d.json"}
     assert client.call_tool("cuelab_saved_skeleton", args)["structuredContent"]["replay"] is None
     replay = {"label": "Example", "gif": "data:image/gif;base64,R0lGODlh"}
     (tmp_path / "saved-skeleton.json").write_text(json.dumps(replay))
-    assert client.call_tool("cuelab_saved_skeleton", args)["structuredContent"]["replay"] == replay
+    assert client.call_tool("cuelab_saved_skeleton", args)["structuredContent"]["replay"] is None
     assert not fake.calls and not (tmp_path / "pose-credits.db").exists()
 
 
-def test_webcam_budget_survives_restarts_and_concurrent_requests(tmp_path):
-    from concurrent.futures import ThreadPoolExecutor
-
-    def reserve(_):
-        client = make(tmp_path, FakeHi3D())
-        try:
-            return client.call_tool("cuelab_reserve_pose_gif", {})["structuredContent"]["reserved"]
-        except Hi3DError:
-            return 0
-
-    with ThreadPoolExecutor(3) as pool:
-        assert sorted(pool.map(reserve, range(3))) == [0, 45, 45]
-    client = make(tmp_path, FakeHi3D())
-    assert client.call_tool("cuelab_pose_budget", {})["structuredContent"]["remaining"] == 10
+def test_old_webcam_tabs_cannot_reserve_credits(tmp_path):
+    fake = FakeHi3D()
+    client = make(tmp_path, fake)
+    for name in ("cuelab_pose_budget", "cuelab_reserve_pose_gif"):
+        with pytest.raises(Hi3DError, match="disabled"):
+            client.call_tool(name, {})
+    assert not fake.calls and not (tmp_path / "pose-credits.db").exists()
 
 
 def connect(client):

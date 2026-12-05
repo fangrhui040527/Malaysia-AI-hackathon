@@ -2,8 +2,7 @@
 import assert from "node:assert/strict";
 import { computeMetrics, correctedLandmarks, movementAngles } from "../../spine_service/static/body/angles.js";
 import { createMovementCheck, demoMovement, positionHighlight } from "../../spine_service/static/body/movement.js";
-import { initialFocus, keyPoses, poseDescription } from "../../spine_service/static/body/motion-clip.js";
-import { generateSkeletons, stageCost } from "../../spine_service/static/body/hi3d-poses.js";
+import { initialFocus, keyPoses, viewDirection, frameAt, poseBlends } from "../../spine_service/static/body/motion-clip.js";
 
 const rad = d => d * Math.PI / 180;
 const close = (a,b,tol=.01) => assert.ok(Number.isFinite(a) && Math.abs(a-b)<tol, `${a} != ${b}`);
@@ -77,51 +76,43 @@ test("demo angle summary and 3D replay describe the same left arm lift", () => {
   assert.equal(initialFocus(clip),"arm_L");
   const poses = keyPoses(clip);
   assert.ok(poses.some(f => f.points[15][1] > f.points[11][1]));
-  assert.ok(poseDescription(poses[0]).includes("Left upper arm"));
-  assert.equal(poseDescription(poses[0]),poseDescription({...poses[0],age:15,pain:"arm"}));
   assert.ok(ranges.shoulder_elev_L.max - ranges.shoulder_elev_L.min > 125);
   const low = clip.frames[0].points, high = clip.frames[30].points;
   assert.ok(low[15][1] < low[11][1] && high[15][1] > high[11][1]);
   assert.ok(high[16][1] < high[12][1]);
 });
 
-test("Hi3D requires three distinct, current quotes within the approved stage and balance", () => {
-  const q = [1,2,3].map(id => ({quote_id:String(id), can_submit:true,
-    estimated_points:5, available_points:40, expires_at:new Date(Date.now()+60000).toISOString()}));
-  assert.equal(stageCost(q,false),15);
-  assert.equal(stageCost(q.map(a=>({...a,estimated_points:10})),true),30);
-  for (const change of [{quote_id:"2"},{expires_at:"1970-01-01"},{estimated_points:6},
-    {estimated_points:"5"},{available_points:14},{can_submit:false}]) {
-    assert.throws(()=>stageCost([{...q[0],...change},q[1],q[2]],false));
-  }
+test("skeleton directions follow the same mirrored elbow bend as the camera points", () => {
+  const f = {image:{13:[.6,-.5],15:[.55,-.2]},points:{13:[0,0,0],15:[0,0,.1]}};
+  const [x,y,z] = viewDirection(f,13,15);
+  close(x,-.05); close(y,.3); close(z,.1);
+  assert.equal(viewDirection(f,14,16),null);
+  assert.equal(viewDirection(f,13,13),null);
 });
 
-test("a single webcam run generates three skeletons in capture order without further input", async () => {
-  const poses = keyPoses(demoMovement(true).clip);
-  const calls = [], submissions = [];
-  let allowed = true;
-  async function request(name,args) {
-    calls.push(name);
-    if (name === "cuelab_reserve_pose_gif") return {reserved:allowed ? 45 : 0};
-    if (name.startsWith("quote")) {
-      assert.match(args.prompt,/skeleton/);
-      const image = name.includes("image");
-      const id = image ? poses.findIndex(p => poseDescription(p) === args.prompt) : args.source_images[0].task_id;
-      if (image && id !== 1) assert.equal(args.source_images[0].task_id,"image1");
-      return {quote_id:(image ? "image" : "model")+id,can_submit:true,available_points:100,
-        estimated_points:image ? 10 : 5,expires_at:new Date(Date.now()+60000).toISOString()};
-    }
-    submissions.push(args.quote_id);
-    return {task_id:args.quote_id,status:"succeeded"};
-  }
-  const run = () => generateSkeletons(poses,request,()=>{},()=>{});
-  const models = await run();
-  assert.deepEqual(models.map(m=>m.task_id),["modelimage0","modelimage1","modelimage2"]);
-  assert.equal(calls.filter(c=>c === "cuelab_reserve_pose_gif").length,1);
-  assert.equal(new Set(submissions).size,6);
-  allowed = false;
-  await assert.rejects(run(),/reserve/);
-  assert.equal(submissions.length,6);
+test("replay uses the closest current sample and leaves tracking gaps empty", () => {
+  const frames = [0,65,550,2800].map(t => ({t}));
+  assert.equal(frameAt(frames,40),frames[1]);
+  assert.equal(frameAt(frames,300),null);
+  assert.equal(frameAt(frames,2800),frames[3]);
+  assert.equal(frameAt([],0),null);
+});
+
+test("skeleton smoothing damps jitter, preserves a fast sweep and is independent of seek order", () => {
+  const frames = Array.from({length:21},(_,i) => ({t:i*50, angle:i*8+(i%2 ? 4 : -4)}));
+  const sample = t => poseBlends(frames,frames.indexOf(frameAt(frames,t)),t)
+    .reduce((angle,[i,w]) => angle + w*(frames[i].angle-angle),0);
+  // 160 degrees per second with 4 degrees of alternating noise, between samples too.
+  for (const t of [800,200,555,490,510,555]) close(sample(t),t*.16,.5);
+  assert.ok(sample(510) > sample(490)); // same nearest observation, distinct render times
+  assert.equal(frames[10].angle,76); // original measurements stay intact
+});
+
+test("smoothing never blends over a dropout or wraps at the loop boundary", () => {
+  const frames = [0,65,225,2000].map(t => ({t}));
+  assert.deepEqual(poseBlends(frames,2,165),[[2,1]]);
+  assert.deepEqual(poseBlends(frames,3,2000),[[3,1]]);
+  assert.deepEqual(poseBlends([{t:0}],0,0),[[0,1]]);
 });
 
 test("an isolated hand movement counts even with no angle, and normal checks never collect a replay", () => {
