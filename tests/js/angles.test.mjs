@@ -1,6 +1,7 @@
 ﻿import test from "node:test";
 import assert from "node:assert/strict";
-import { computeMetrics, correctedLandmarks } from "../../spine_service/static/body/angles.js";
+import { computeMetrics, correctedLandmarks, movementAngles } from "../../spine_service/static/body/angles.js";
+import { createMovementCheck } from "../../spine_service/static/body/movement.js";
 
 const rad = d => d * Math.PI / 180;
 const close = (a,b,tol=.01) => assert.ok(Number.isFinite(a) && Math.abs(a-b)<tol, `${a} != ${b}`);
@@ -11,6 +12,40 @@ function front() {
     [25,.6,.7],[26,.4,.7],[27,.6,.9],[28,.4,.9],[29,.6,.91],[30,.4,.91],[31,.62,.93],[32,.38,.93]]) Object.assign(lm[i],{x,y});
   return lm;
 }
+test("free movement measures a turned, leaning person independently for each visible joint", () => {
+  const lm = front(), world = front();
+  lm[11].x = lm[12].x;
+  world[11].z = world[12].z = 0.25;
+  world[27] = { ...world[25], z: 0.2 };
+  lm[28].y = 1.2;
+  lm[15].visibility = 0.1;
+  const angles = movementAngles(lm, world);
+  close(angles.torso_lean, 45);
+  close(angles.knee_flex_L, 90);
+  assert.equal(angles.knee_flex_R, undefined);
+  assert.equal(angles.elbow_flex_L, undefined);
+  assert.ok(Number.isFinite(angles.elbow_flex_R));
+  assert.deepEqual(movementAngles(lm, null), {});
+});
+
+test("free movement summarizes a single bend without reps and excludes spikes and tracking gaps", () => {
+  const check = createMovementCheck();
+  const lm = front(), world = front();
+  lm[28].visibility = 0;
+  const push = t => check.push({ t, lm, world });
+  for (let t = 0; t <= 700; t += 100) {
+    world[27].y = t === 300 ? 0.5 : 0.9;
+    push(t);
+  }
+  assert.deepEqual(check.ranges, {});
+  assert.deepEqual(check.push({ t: 800, lm: [], world: null }), {});
+  world[27] = { ...world[25], z: 0.2 };
+  assert.deepEqual(push(5000), {});
+  for (let t = 5100; t <= 5700; t += 100) push(t);
+  assert.deepEqual(check.ranges.knee_flex_L, { min: 0, max: 90, ms: 1000 });
+  assert.equal(check.ranges.knee_flex_R, undefined);
+  assert.deepEqual(push(5700), {});
+});
 test("valgus sign is medial-positive on both unmirrored legs",()=>{
   const lm=front(); lm[25].x-=.04; lm[26].x+=.04;
   const m=computeMetrics(lm,null,1), expected=2*Math.atan(.04/.2)*180/Math.PI;
