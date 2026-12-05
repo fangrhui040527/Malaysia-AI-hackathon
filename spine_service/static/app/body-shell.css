@@ -285,3 +285,30 @@ body:has(.bs-scan) { display: block; overflow: auto; font-size: 15px; }
   .mr-head .actions, .mr-about { display: none; }
   .mr-glance { background: #fff !important; color: #000; border: 1px solid #ccc !important; }
 }
+
+/* Spine scan voice toggle: speaker icon only. Green speaker with sound waves when on,
+   red speaker with a slash when off. scan/app.js keeps writing "Voice on/off" as the
+   button text and aria-pressed="true" when muted; the text stays as the accessible name. */
+.top #mute {
+  --vol-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z'/%3E%3Cpath d='M16 9a5 5 0 0 1 0 6'/%3E%3Cpath d='M19.4 18.4a9 9 0 0 0 0-12.8'/%3E%3C/svg%3E");
+  --vol-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 9a5 5 0 0 1 .95 2.29'/%3E%3Cpath d='M19.36 5.64a9 9 0 0 1 1.84 9.68'/%3E%3Cpath d='M7.7 7.7 6.4 9A1.4 1.4 0 0 1 5.4 9.4H3a1 1 0 0 0-1 1v3.2a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5V11'/%3E%3Cpath d='M9.83 4.17 10.2 3.8a.7.7 0 0 1 .8-.13'/%3E%3Cpath d='m2 2 20 20'/%3E%3C/svg%3E");
+  display: inline-grid; place-items: center; flex: none;
+  width: 46px; height: 46px; padding: 0; border-radius: 50%;
+  font-size: 0; line-height: 0; color: transparent; /* hide "Voice on/off" visually, keep it for screen readers */
+  background: var(--cb-ok-soft); border: 2px solid var(--cb-ok);
+  box-shadow: 0 4px 12px rgba(46, 143, 104, .25);
+  transition: background .15s, border-color .15s, box-shadow .15s;
+}
+.top #mute::before {
+  content: ""; width: 24px; height: 24px; background: var(--cb-ok);
+  -webkit-mask: var(--vol-on) center / contain no-repeat; mask: var(--vol-on) center / contain no-repeat;
+}
+.top #mute[aria-pressed="true"] {
+  background: var(--cb-bad-soft); border-color: var(--cb-bad); box-shadow: 0 4px 12px rgba(200, 68, 61, .25);
+}
+.top #mute[aria-pressed="true"]::before {
+  background: var(--cb-bad);
+  -webkit-mask-image: var(--vol-off); mask-image: var(--vol-off);
+}
+.top #mute:hover { filter: brightness(.96); }
+.top #mute:focus-visible { outline: 3px solid var(--cb-primary); outline-offset: 2px; }
