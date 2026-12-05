@@ -34,6 +34,18 @@ def test_back_stance_reports_the_spine_profile_for_curve_screening():
     assert p.process(IMG, "s1", "side_stance", 2).back_profile is None
 
 
+@pytest.mark.parametrize("step,top_x,expected", [
+    ("side_bend_left", 60.0, -11.31),   # seen from behind, the neck moves to image left = the person's left
+    ("side_bend_right", 140.0, 11.31),
+])
+def test_side_bend_frames_report_the_signed_lean(step, top_x, expected):
+    p = Pipeline(lambda img: make_raw(upright_body(), straight_spine(top=(top_x, 100.0))), TH)
+    s = p.process(IMG, "s1", step, 1)
+    assert s.quality.ok and s.side_bend_deg == pytest.approx(expected, abs=0.01)
+    assert all(not r.angles for r in s.regions)  # no region metrics while bending
+    assert p.process(IMG, "s1", "back_stance", 2).side_bend_deg is None
+
+
 def test_rib_hump_estimate_is_kept_on_forward_bend_only():
     p = Pipeline(lambda img: make_raw(upright_body(), straight_spine()), TH)
     assert p.process(IMG, "s1", "forward_bend", 1, trunk_rotation_deg=4.0).trunk_rotation_deg == 4.0

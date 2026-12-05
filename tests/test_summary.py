@@ -60,11 +60,49 @@ def test_summary_screens_for_scoliosis_from_back_view_frames():
     assert s.bones["T6"] == pytest.approx((0.0, 0.0, -3.0))  # back view now poses the sideways bend
 
 
+def bend(step, deg, ok=True):
+    f = frame(step, {}, ok=ok)
+    f.side_bend_deg = deg
+    return f
+
+
+def test_side_bend_left_right_and_difference():
+    frames = [frame("side_stance", {"neck": {"forward_deg": 10.0}}),
+              bend("side_bend_left", -28.0), bend("side_bend_left", -26.0),
+              bend("side_bend_left", 3.0),           # leaned the wrong way: ignored
+              bend("side_bend_left", -60.0, ok=False),  # unusable frame: ignored
+              bend("side_bend_right", 16.0), bend("side_bend_right", 18.0)]
+    s = summarize(frames, TH)
+    assert (s.side_bend.left_deg, s.side_bend.right_deg, s.side_bend.difference_deg) == (27.0, 17.0, 10.0)
+    uneven = next(c for c in s.conditions if c.id == "uneven_side_bend")
+    assert uneven.level == "possible" and uneven.angle_deg == 10.0
+
+
+def test_one_sided_bend_has_no_difference():
+    s = summarize([frame("side_stance", {"neck": {"forward_deg": 10.0}}), bend("side_bend_left", -20.0)], TH)
+    assert s.side_bend.left_deg == 20.0 and s.side_bend.right_deg is None and s.side_bend.difference_deg is None
+    assert next(c for c in s.conditions if c.id == "uneven_side_bend").level == "unknown"
+
+
+def test_full_scan_with_side_bends_is_complete():
+    TH_ALL = {**TH, "pelvis.obliquity_deg": {"normal": [0, 2], "watch": [2, 4]}}
+    frames = [frame("front_stance", {"shoulders": {"height_diff_deg": 1.0}}),
+              frame("side_stance", {"neck": {"forward_deg": 10.0}}),
+              frame("back_stance", {"shoulders": {"height_diff_deg": 1.0}}),
+              bend("side_bend_left", -25.0), bend("side_bend_right", 24.0),
+              frame("shoulder_abduction", {"shoulders": {"height_diff_deg": 1.0}}),
+              frame("walking", {"pelvis": {"obliquity_deg": 1.0}})]
+    s = summarize(frames, TH_ALL)
+    assert s.quality.issues == []  # no forward bend needed any more
+    assert "incomplete_scan" in summarize(frames[:3] + frames[5:], TH_ALL).quality.issues
+
+
 def test_frames_without_profiles_still_summarize_with_unknown_scoliosis():
     s = summarize([frame("side_stance", {"neck": {"forward_deg": 10.0}})], TH)
     conds = {c.id: c for c in s.conditions}
     assert conds["scoliosis"].level == "unknown" and conds["forward_head"].level == "low"
-    assert s.back_profile is None and s.trunk_rotation_deg is None
+    assert conds["uneven_side_bend"].level == "unknown"
+    assert s.back_profile is None and s.trunk_rotation_deg is None and s.side_bend is None
 
 
 def test_no_usable_frames():

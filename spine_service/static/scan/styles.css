@@ -21,7 +21,7 @@ kbd { font: 600 13px ui-monospace, monospace; border: 1px solid #4b5d7a; border-
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; letter-spacing: -.3px; white-space: nowrap; }
 .brand .sub { font-weight: 500; color: var(--muted); margin-left: 4px; }
 .mark { width: 14px; height: 30px; border-radius: 8px; background: linear-gradient(var(--accent), #2a8f7c); }
-.progress { flex: 1; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; list-style: none; margin: 0; padding: 0; }
+.progress { flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; list-style: none; margin: 0; padding: 0; }
 .progress li { font-size: 15px; font-weight: 600; color: var(--muted); padding: 8px 0 0; border-top: 5px solid #263a55; text-align: center; transition: color .3s, border-color .3s; }
 .progress li.done { color: var(--accent); border-color: #2c7d6c; }
 .progress li.now { color: var(--text); border-color: var(--accent); }

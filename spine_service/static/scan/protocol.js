@@ -6,6 +6,7 @@ export const LM = {
   L_HIP: 23, R_HIP: 24, L_KNEE: 25, R_KNEE: 26, L_ANK: 27, R_ANK: 28,
 };
 
+export const LEAN_MIN_DEG = 10;   // side bends: upper body tilted at least this far before measuring
 export const HOLD_MS = 2000;      // steady time per repeat
 export const REST_MS = 1500;      // relax between repeats
 export const MIN_OK_FRAMES = 6;   // spine-model frames that passed quality, per repeat
@@ -33,15 +34,21 @@ export const STEPS = [
     checks: ["body", "distance", "back", "still"], repeats: 3, figure: "back",
   },
   {
-    id: "forward_bend", short: "Bend", title: "Bend forward",
-    instruction: "Keep your back to the camera. Slowly bend forward and let your arms hang.",
-    say: "Step four. Keep your back to the camera. Slowly bend forward and let your arms hang down.",
-    checks: ["body", "bend", "still"], repeats: 3, figure: "bend",
+    id: "side_bend_left", short: "Bend L", title: "Bend to your left",
+    instruction: "Keep your back to the camera. Slide your left hand down the side of your leg, as far as is comfortable.",
+    say: "Step four. Keep your back to the camera. Slide your left hand down the side of your leg, as far as is comfortable.",
+    checks: ["body", "back", "leanLeft", "still"], repeats: 2, figure: "bendLeft",
+  },
+  {
+    id: "side_bend_right", short: "Bend R", title: "Bend to your right",
+    instruction: "Keep your back to the camera. Slide your right hand down the side of your leg, as far as is comfortable.",
+    say: "Step five. Now the other way. Slide your right hand down the side of your leg, as far as is comfortable.",
+    checks: ["body", "back", "leanRight", "still"], repeats: 2, figure: "bendRight",
   },
   {
     id: "shoulder_abduction", short: "Arms", title: "Arms out wide",
     instruction: "Face the camera. Lift both arms out to the side, to shoulder height.",
-    say: "Step five. Turn to face the camera. Lift both arms out to the side, up to shoulder height.",
+    say: "Step six. Turn to face the camera. Lift both arms out to the side, up to shoulder height.",
     checks: ["body", "front", "arms", "still"], repeats: 3, figure: "arms",
   },
   {
@@ -60,7 +67,8 @@ export const CHECK_LABELS = {
   side: "Side-on to the camera",
   head: "Head facing forward",
   back: "Back to the camera",
-  bend: "Bent forward",
+  leanLeft: "Leaning to your left",
+  leanRight: "Leaning to your right",
   arms: "Arms out to the side",
   still: "Holding still",
 };
@@ -74,7 +82,8 @@ const HINTS = {
   side: "Turn sideways, one shoulder toward the camera",
   head: "Look straight ahead, not at the screen",
   back: "Turn around, back to the camera",
-  bend: "Slowly bend forward and let your arms hang",
+  leanLeft: "Slide your left hand down the side of your leg",
+  leanRight: "Slide your right hand down the side of your leg",
   arms: "Lift both arms out to the side",
   still: "Great. Now hold still",
 };
@@ -117,16 +126,19 @@ export function analyzePose(lm, aspect = 4 / 3) {
   // inflates the neck angle (real clips: spread <0.10 of torso -> neck 6-14 deg; 0.14-0.20 -> 23-34 deg).
   const earSpread = torso > 0 ? Math.abs(P(LM.L_EAR).x - P(LM.R_EAR).x) / torso : 1;
   const headAhead = present && earSpread < 0.11;
-  // Bending drops the shoulders to about hip level in the image, or (bending along the camera axis)
-  // foreshortens the torso: standing, shoulder width is ~0.6 of torso length; a real bend reached ~2.
-  const bend = present && (shoulderMid.y > hipMid.y - 0.06 || ratio > 1.5);
+  // Side bends: tilt of the hips-to-shoulders line from vertical, + = toward image right. With the back to the
+  // camera, image right is the person's right (evaluated together with the "back" check).
+  const leanDeg = torso > 0 ? (Math.atan2(shoulderMid.x - hipMid.x, hipMid.y - shoulderMid.y) * 180) / Math.PI : 0;
+  const leanLeft = present && leanDeg < -LEAN_MIN_DEG;
+  const leanRight = present && leanDeg > LEAN_MIN_DEG;
   const wristsUp = [[LM.L_WR, LM.L_SH], [LM.R_WR, LM.R_SH]]
     .every(([w, s]) => vis(lm, w) > 0.5 && P(w).y < P(s).y + 0.25 * torso);
   const span = Math.abs(P(LM.L_WR).x - P(LM.R_WR).x);
   const arms = present && wristsUp && span > 2.2 * shoulderW && span > 1.2 * torso;
 
   return {
-    present, body, distance, height, ratio, front, back, side, headAhead, earSpread, bend, arms, shoulderMid, hipMid, torso,
+    present, body, distance, height, ratio, front, back, side, headAhead, earSpread, leanDeg, leanLeft, leanRight, arms,
+    shoulderMid, hipMid, torso,
   };
 }
 
@@ -143,6 +155,8 @@ export function evaluateStep(step, a, still) {
   const failing = checklist.find((c) => !c.ok);
   let message = null;
   if (!a.present) message = HINTS.present;
+  else if (failing?.id === "leanLeft" && a.leanRight) message = "Lean to your left, not your right";
+  else if (failing?.id === "leanRight" && a.leanLeft) message = "Lean to your right, not your left";
   else if (failing) message = failing.id === "distance" ? HINTS[a.distance] : HINTS[failing.id];
   return { ok: !failing, failing: failing ? failing.id : null, message, checklist };
 }
