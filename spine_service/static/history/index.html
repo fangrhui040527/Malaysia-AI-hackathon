@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2446c9">
 <title>CueLab · History</title>
+<link rel="icon" href="/app/logo-stacked.svg">
 <link rel="stylesheet" href="history.css"><script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -13,11 +15,12 @@
 </head>
 <body>
 <header class="top">
-  <strong>CueLab</strong><span class="sub">History</span>
-  <nav><a href="/scan/">Spine scan</a><a href="/body/">Body check</a></nav>
+  <a class="brand" href="/history/"><span class="mark" aria-hidden="true"></span>CueLab<span class="sub">History</span></a>
+  <nav class="toplinks"><a href="/scan/">Spine scan</a><a href="/body/">Body check</a></nav>
 </header>
 
 <main>
+  <div class="intro"><h1>History</h1><p class="muted">Every scan saved to a profile on this computer: past sessions, reports, similar spine shapes and search by meaning.</p></div>
   <p class="banner" id="off" hidden>History storage is off in this service. Start it with <code>python -m spine_service.app</code>.</p>
 
   <section class="card" id="who">
@@ -48,5 +51,6 @@
   <p class="fine">Stored on this computer only (data/cuelab.db). Camera estimates for screening, not diagnoses.</p>
 </main>
 <script type="module" src="history.js"></script>
+<script type="module" src="/app/pagebar.js"></script>
 </body>
 </html>

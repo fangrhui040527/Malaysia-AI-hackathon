@@ -8,6 +8,12 @@
 <link rel="icon" href="/app/logo-stacked.svg">
 <link rel="stylesheet" href="/app/theme.css">
 <link rel="stylesheet" href="/app/report-view.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
 <style>
   .stats { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 16px; }
   .stat { display: grid; gap: 4px; }
@@ -53,10 +59,10 @@
 <script type="module">
   import { requireUser, appointments, setStatus, report, USERS, CARE_TYPES, fmtWhen, fmtDate, esc } from "/app/store.js";
   import { mountShell, ICON, toast } from "/app/shell.js";
-  import { renderReport } from "/app/report-view.js";
+  import { renderReport, wireReport } from "/app/report-view.js";
   const doc = requireUser("doctor");
   const $ = (id) => document.getElementById(id);
-  let tab = "pending", sel = null, open = null;
+  let tab = "pending", sel = null, open = null, unwire = () => {};
 
   function draw() {
     const all = appointments({ doctorId: doc.id });
@@ -100,9 +106,12 @@
       ${a.status === "accepted" ? (reps.length ? `
         <div class="shared-tabs" role="group" aria-label="Shared reports">${reps.map((r) =>
           `<button class="btn sm ${r.id === open ? "primary" : ""}" data-open="${r.id}">${esc(r.title)} · ${fmtDate(r.date)}</button>`).join("")}</div>
-        ${renderReport(report(open))}`
+        <div id="sharedReport" class="rv-stack">${renderReport(report(open))}</div>`
         : `<div class="empty">No reports shared yet. ${esc(p.name.split(" ")[0])} can now send one from their app.</div>`) : ""}
       ${a.status === "pending" ? `<p class="muted" style="font-size:12px">Reports are only shared after you accept and the patient chooses to send them.</p>` : ""}`;
+    unwire(); unwire = () => {};
+    const shared = el.querySelector("#sharedReport");
+    if (shared) unwire = wireReport(shared, report(open), { canMake: false });
     el.querySelector("#accept")?.addEventListener("click", () => { setStatus(a.id, "accepted"); toast("Appointment accepted"); tab = "accepted"; syncTabs(); draw(); });
     el.querySelector("#decline")?.addEventListener("click", () => { setStatus(a.id, "declined"); toast("Request declined"); draw(); });
     el.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => { open = b.dataset.open; drawDetail(a); }));

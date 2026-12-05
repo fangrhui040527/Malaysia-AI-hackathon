@@ -26,7 +26,7 @@ button:hover,button:focus-visible{outline:2px solid #4e8e80;outline-offset:1px}b
 </style>
 </head>
 <body>
-<main><header><b>CueLab</b><a href="/body/">Movement check</a></header>
+<main><header><a href="/body/">← Back to the movement check</a></header>
 <h1>Movement anatomy</h1>
 <div class="layout"><div class="scene"><div id="stage"></div><output class="scenefoot" id="readout" aria-live="polite">Loading skeleton…</output></div>
 <section class="tools" aria-label="Skeleton controls">
@@ -97,4 +97,5 @@ try {
   $("readout").textContent="The 3D viewer could not start. Check WebGL and the three.js connection.";
   console.error(error);
 }
-</script></body></html>
+</script><script type="module" src="/app/pagebar.js"></script>
+</body></html>

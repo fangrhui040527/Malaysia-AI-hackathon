@@ -1,6 +1,6 @@
 // Guided six-step scan: MediaPipe Pose (browser) checks the pose and crops the person,
 // the local spine service (/ws/infer) measures, /summary combines the scan.
-import { addFlipButton, cameraConstraints, cameraError, postToApp } from "/body/mobile.js";
+import { addFlipButton, addToSaved, cameraConstraints, cameraError, postToApp } from "/body/mobile.js";
 import {
   HOLD_MS, MIN_OK_FRAMES, REGION_NAMES, REST_MS, STEPS, STUCK_MS,
   Steadiness, analyzePose, cropBox, evaluateStep, statusCopy,
@@ -355,7 +355,7 @@ function draw() {
 
 function showResults(summary, error) {
   S.phase = "results";
-  postToApp("scan-result", summary ? { date: new Date().toISOString(), summary } : { error: String(error || "") });
+  S.reportId = postToApp("scan-result", summary ? { date: new Date().toISOString(), summary } : { error: String(error || "") });
   buildProgress();
   $("banner").textContent = "";
   showConditions(summary);
@@ -373,7 +373,9 @@ function showResults(summary, error) {
       card.querySelector(".chip").textContent = copy.label;
       card.querySelector("p").textContent = copy.line;
       card.querySelector("small").textContent = values;
-      addExplanation(card, region, summary.quality);
+      const reportId = S.reportId;
+      addExplanation(card, region, summary.quality, (text) => addToSaved(reportId,
+        (p) => ({ ...p, explanations: { ...(p.explanations ?? {}), [region.id]: text } })));
       cards.append(card);
     }
   }
@@ -400,6 +402,7 @@ async function saveToHistory(summary) {
   try {
     const { session_id } = await api("/sessions/spine", { method: "POST", body: { profile_id: profile.id, summary } });
     S.savedId = session_id;
+    addToSaved(S.reportId, (p) => ({ ...p, historyId: session_id }));
     offerPersonal(session_id, summary);
     note.replaceChildren(`Saved to ${profile.name}'s history. `,
       Object.assign(document.createElement("a"), { href: "/history/", textContent: "View history" }));

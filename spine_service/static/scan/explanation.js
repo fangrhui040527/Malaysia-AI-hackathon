@@ -1,7 +1,8 @@
 import { api } from "../history/profiles.js";
 import { REGION_NAMES } from "./protocol.js";
 
-export function addExplanation(card, region, quality) {
+/** `onExplained(text)` gets each real explanation, so the saved report can keep it. */
+export function addExplanation(card, region, quality, onExplained = () => {}) {
   if (!quality?.ok || !["watch", "check"].includes(region.status) || !Object.keys(region.angles).length) return;
 
   const toggle = document.createElement("button");
@@ -29,6 +30,7 @@ export function addExplanation(card, region, quality) {
       incomplete_scan: quality.issues?.includes("incomplete_scan") ?? false,
     } }).then(result => {
       if (typeof result.explanation !== "string" || !result.explanation.trim()) throw new Error("Empty explanation");
+      onExplained(result.explanation);
       return result.explanation;
     }).catch(() => "The scan flagged this area because a measurement on this card fell outside its typical range.");
     panel.textContent = await explanation;

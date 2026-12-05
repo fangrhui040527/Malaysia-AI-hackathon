@@ -41,6 +41,7 @@
   .art canvas { width: 100%; height: 100%; display: block; }
   .section[data-last="true"]::after { content: "Last used"; position: absolute; top: 16px; right: 16px; font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--cb-primary); background: var(--cb-primary-soft); padding: 3px 9px; border-radius: 999px; }
   .two { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px; }
+  .side-cards { display: grid; gap: 20px; align-content: start; }
   a.row { text-decoration: none; color: inherit; }
   @media (max-width: 1100px) { .sections, .lead, .two { grid-template-columns: 1fr; } }
   @media (max-width: 760px) { .art { width: 86px; height: 120px; } .art svg { width: 62px; height: 100px; } .feature { padding: 22px; } .ringwrap { width: 84px; height: 84px; } }
@@ -66,14 +67,14 @@
   <div class="sections" role="list">
     <button class="section" data-section="athlete" role="listitem">
       <div class="txt">
-        <span class="eyebrow">For athletes</span>
-        <h2>Sports movement check</h2>
-        <p class="muted">Record a movement such as a badminton smash, a tennis serve or a jump landing.</p>
+        <span class="eyebrow">Full body</span>
+        <h2>Body movement check</h2>
+        <p class="muted">Move freely for a general check, or pick a guided drill such as a badminton smash, a tennis serve or a jump landing.</p>
         <ul>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 8.5A1.5 1.5 0 0 1 5 7h2.5l1.5-2.5h6L16.5 7H19a1.5 1.5 0 0 1 1.5 1.5v10A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5z"/><circle cx="12" cy="13" r="3.5"/></svg>Live camera or upload a video</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v7M8 21l4-7 4 7M6 10h12"/></svg>Result on a full-body 3D skeleton</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v7M8 21l4-7 4 7M6 10h12"/></svg>Angle ranges, or bones under strain on a 3D skeleton</li>
         </ul>
-        <span class="go">Start movement check <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></span>
+        <span class="go">Start body check <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></span>
       </div>
       <div class="art blue" id="athleteArt" aria-hidden="true">
         <svg viewBox="0 0 92 140" fill="none" stroke="#2f56e0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><circle cx="52" cy="14" r="9" fill="#2f56e0" stroke="none"/><path d="M50 26 44 66M50 30l24-14M74 16l8-12M48 34 26 48l-6 16M44 66l18 22 4 30M44 66 30 92 12 104"/><circle cx="84" cy="4" r="3.5" fill="#6b3f73" stroke="none"/></svg>
@@ -81,12 +82,12 @@
     </button>
     <button class="section" data-section="general" role="listitem">
       <div class="txt">
-        <span class="eyebrow">For everyone else</span>
+        <span class="eyebrow">Spine</span>
         <h2>Spine posture scan</h2>
-        <p class="muted">Six simple guided poses in front of your laptop or phone. Takes about two minutes.</p>
+        <p class="muted">Seven simple guided poses in front of your laptop or phone, including a bend to each side. Takes about two minutes.</p>
         <ul>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 8.5A1.5 1.5 0 0 1 5 7h2.5l1.5-2.5h6L16.5 7H19a1.5 1.5 0 0 1 1.5 1.5v10A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5z"/><circle cx="12" cy="13" r="3.5"/></svg>Live camera, hands-free</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v20"/><rect x="9" y="5" width="6" height="3" rx="1"/><rect x="9" y="11" width="6" height="3" rx="1"/></svg>Result on the spine skeleton only</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v20"/><rect x="9" y="5" width="6" height="3" rx="1"/><rect x="9" y="11" width="6" height="3" rx="1"/></svg>Posture, scoliosis screening and your spine in 3D</li>
         </ul>
         <span class="go">Start spine scan <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></span>
       </div>
@@ -102,6 +103,7 @@
       <div class="card-head"><div><span class="eyebrow">Saved automatically</span><h2 id="recentHead">Recent results</h2></div><a class="btn sm" href="/app/reports.html">See all</a></div>
       <div class="list" id="recent"></div>
     </section>
+    <div class="side-cards">
     <section class="card" aria-labelledby="tipHead" style="background:var(--cb-grad-lilac);border-color:transparent">
       <span class="eyebrow">Before you scan</span>
       <h2 id="tipHead" style="margin:4px 0 12px">Set up in 30 seconds</h2>
@@ -111,13 +113,27 @@
         <li>Clear space to move. For uploads, film side-on in landscape.</li>
       </ol>
     </section>
+    <section class="card links" aria-labelledby="linksHead">
+      <span class="eyebrow">On this computer</span>
+      <h2 id="linksHead" style="margin:4px 0 12px">History and 3D</h2>
+      <div class="list">
+        <a class="row selectable" href="/history/"><span class="ico" id="historyIco"></span>
+          <span class="grow"><b>History</b><small id="historyNote">Profiles, past sessions, similar scans and search</small></span></a>
+        <div class="row"><span class="ico" id="hi3dIco"></span>
+          <span class="grow"><b>Hi3D</b><small id="hi3dNote">Checking…</small></span>
+          <span id="hi3dAction"></span></div>
+      </div>
+    </section>
+    </div>
   </div>
 </main>
 
 <script type="module">
   import { requireUser, reports, appointments, setSection, session, DOCTORS, CARE_TYPES, fmtDate, fmtWhen, levelPill, esc } from "/app/store.js";
-  import { mountShell, ICON } from "/app/shell.js";
+  import { mountShell, ICON, toast } from "/app/shell.js";
+  import { hi3dConnectUrl, restoreAfterHi3d } from "/app/personal-spine.js";
   const user = requireUser("user");
+  const hi3dResult = restoreAfterHi3d();
   if (user) {
     mountShell(user, { page: "home", eyebrow: "Home", title: "Your dashboard" });
     document.getElementById("first").textContent = user.name.split(" ")[0];
@@ -155,6 +171,31 @@
         <span class="grow"><b>${esc(doc.name)}</b><small>${CARE_TYPES[a.type]} · ${fmtWhen(a.when)}</small></span></div>
       <span class="pill ${a.status === "accepted" ? "ok" : "warn"}">${a.status === "accepted" ? "Accepted · you can send reports" : "Waiting for the doctor"}</span>`
       : `<p class="muted">No appointments. Book a check-up, chiropractic care or physiotherapy.</p>`;
+
+    // History (profiles in this computer's database) and the Hi3D connection used for own 3D spines.
+    document.getElementById("historyIco").innerHTML = ICON.history;
+    document.getElementById("hi3dIco").innerHTML = ICON.spine;
+    fetch("/history/status").then((r) => r.json()).then(async (st) => {
+      const note = document.getElementById("historyNote");
+      if (!st.enabled) { note.textContent = "History storage is off in this CueLab service."; return; }
+      const profiles = await fetch("/profiles").then((r) => r.json()).catch(() => []);
+      note.textContent = `${profiles.length} profile${profiles.length === 1 ? "" : "s"} · past sessions, similar scans and search`;
+    }).catch(() => {});
+    async function hi3d() {
+      const note = document.getElementById("hi3dNote"), action = document.getElementById("hi3dAction");
+      let st;
+      try { st = await fetch("/hi3d/status").then((r) => r.json()); } catch { note.textContent = "Not available in this CueLab service."; action.replaceChildren(); return; }
+      note.textContent = st.connected ? "Connected · make your own 3D spine from a saved spine scan in My reports"
+        : "Not connected · connect to make your own 3D spine from a scan";
+      action.innerHTML = st.connected ? `<button class="btn sm" type="button">Disconnect</button>`
+        : `<a class="btn sm primary" href="${hi3dConnectUrl()}">Connect</a>`;
+      action.querySelector("button")?.addEventListener("click", async () => {
+        await fetch("/hi3d/disconnect", { method: "POST" }).catch(() => {});
+        toast("Hi3D disconnected"); hi3d();
+      });
+    }
+    hi3d();
+    if (hi3dResult) toast(hi3dResult === "connected" ? "Hi3D connected" : "Hi3D login didn't finish. Try again.");
   }
 </script>
 </body>

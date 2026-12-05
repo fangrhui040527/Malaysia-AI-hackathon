@@ -7,6 +7,7 @@ export const ICON = {
   run: P('<circle cx="14" cy="4.5" r="2"/><path d="m6 21 3-6 3 2v4M8.5 11l2.5-3.5 3 1.5 2 3 3 1M11 7.5 9 13"/>'),
   spine: P('<path d="M12 2v20"/><rect x="9" y="4" width="6" height="3" rx="1.2"/><rect x="8.5" y="9" width="7" height="3" rx="1.2"/><rect x="8.5" y="14" width="7" height="3" rx="1.2"/><path d="M10 20h4"/>'),
   report: P('<path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>'),
+  history: P('<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v4.5h4.5M12 7.5V12l3 2"/>'),
   calendar: P('<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/>'),
   inbox: P('<path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z"/>'),
   users: P('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.7.8 2.8 2.6 3 5.2"/>'),
@@ -22,7 +23,8 @@ export const ICON = {
 };
 
 const NAV = {
-  user: [["home", "Home", "/app/home.html", "home"], ["reports", "My reports", "/app/reports.html", "report"], ["care", "Appointments", "/app/care.html", "calendar"]],
+  user: [["home", "Home", "/app/home.html", "home"], ["reports", "My reports", "/app/reports.html", "report"], ["care", "Appointments", "/app/care.html", "calendar"],
+    ["history", "History", "/history/", "history"]],
   doctor: [["doctor", "Requests", "/app/doctor.html", "inbox"], ["patients", "Shared reports", "/app/doctor.html#shared", "users"]],
 };
 

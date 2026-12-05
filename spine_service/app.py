@@ -32,6 +32,9 @@ from spine_service.scan_explanation import ScanExplanation, ScanFinding, explain
 UI_ORIGINS = [f"http://{host}:{port}" for host in ("localhost", "127.0.0.1") for port in (5173, 3000, 8001)]
 # Opt-in (--tunnel): Cloudflare quick-tunnel pages, so a phone can use this machine's service over HTTPS.
 TUNNEL_ORIGIN_RE = r"https://[a-z0-9-]+\.trycloudflare\.com"
+# Pages the Hi3D login may return to (/hi3d/connect?next=...): CueLab's own pages, no query or other site.
+HI3D_RETURN_RE = re.compile(r"/(?:app|scan|body|history)/(?:[A-Za-z0-9_-]+\.html)?")
+HI3D_RETURN_COOKIE = "cuelab_hi3d_return"
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
 MAX_MESSAGE_BYTES = 3 * 1024 * 1024
 MAX_IMAGE_PIXELS = 1920 * 1080
@@ -381,22 +384,36 @@ def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None, coach: Coach 
         return hi3d.status()
 
     @app.get("/hi3d/connect", include_in_schema=False)
-    def hi3d_connect(request: Request):
+    def hi3d_connect(request: Request, next: str | None = None):
         try:
-            return RedirectResponse(hi3d.start_auth(str(request.url_for("hi3d_callback"))))
+            response = RedirectResponse(hi3d.start_auth(str(request.url_for("hi3d_callback"))))
         except Hi3DError as exc:
             raise hi3d_failure(exc)
+        # Where the login comes back to: one of CueLab's own pages only, never another site.
+        if next and HI3D_RETURN_RE.fullmatch(next):
+            response.set_cookie(HI3D_RETURN_COOKIE, next, max_age=900, path="/hi3d", httponly=True, samesite="lax")
+        else:
+            response.delete_cookie(HI3D_RETURN_COOKIE, path="/hi3d")
+        return response
 
     @app.get("/hi3d/callback", include_in_schema=False)
-    def hi3d_callback(code: str | None = None, state: str | None = None, error: str | None = None):
+    def hi3d_callback(request: Request, code: str | None = None, state: str | None = None, error: str | None = None):
+        back = request.cookies.get(HI3D_RETURN_COOKIE, "")
+        page = back if HI3D_RETURN_RE.fullmatch(back) else "/scan/"
+
+        def done(result: str) -> RedirectResponse:
+            response = RedirectResponse(f"{page}?hi3d={result}")
+            response.delete_cookie(HI3D_RETURN_COOKIE, path="/hi3d")
+            return response
+
         if error or not code or not state:
-            return RedirectResponse("/scan/?hi3d=error")
+            return done("error")
         try:
             hi3d.finish_auth(code, state)
         except Hi3DError:
             log.warning("Hi3D login could not be completed")
-            return RedirectResponse("/scan/?hi3d=error")
-        return RedirectResponse("/scan/?hi3d=connected")
+            return done("error")
+        return done("connected")
 
     @app.post("/hi3d/disconnect")
     def hi3d_disconnect(request: Request):
