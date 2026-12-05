@@ -13,29 +13,45 @@ const ICON = {
 };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-// Top-bar title for each screen of the page (#start, #live, #results).
-const SCREENS = {
-  start: ["Body check", "General body check"],
-  live: ["Body check · live", "Do the drill in front of your camera"],
-  results: ["Body check · results", "Your movement report"],
+// Pages that use this shell. Each lists its screens in priority order: the first one that is
+// not hidden sets the top-bar title (the last entry is the fallback, e.g. scan's live stage).
+const PAGES = {
+  body: {
+    href: "/body/",
+    screens: [
+      ["results", "Body check · results", "Your movement report"],
+      ["live", "Body check · live", "Do the drill in front of your camera"],
+      ["start", "Body check", "General body check"],
+    ],
+  },
+  scan: {
+    href: "/scan/",
+    screens: [
+      ["results", "Spine scan · results", "Your posture snapshot"],
+      ["intro", "Spine scan", "Posture scan"],
+      [null, "Spine scan · live", "Hold each pose until it moves on"],
+    ],
+  },
 };
+const PAGE_ID = location.pathname.startsWith("/scan") ? "scan" : "body";
+const PAGE = PAGES[PAGE_ID];
 
 const user = me();
 
 if (user && user.role === "user") {
   const nav = [
-    ["/body/", "Body check", "run", true],
+    ["/body/", "Body check", "run"],
     ["/scan/", "Spine scan", "spine"],
     ["/app/reports.html", "My reports", "report"],
     ["/app/care.html", "Appointments", "calendar"],
-  ].map(([href, label, ico, cur]) =>
-    `<a href="${href}"${cur ? ' aria-current="page"' : ""}>${ICON[ico]}<span>${label}</span></a>`).join("");
+  ].map(([href, label, ico]) =>
+    `<a href="${href}"${href === PAGE.href ? ' aria-current="page"' : ""}>${ICON[ico]}<span>${label}</span></a>`).join("");
 
   const shell = document.createElement("div");
-  shell.className = "bs-shell";
+  shell.className = `bs-shell bs-${PAGE_ID}`;
   shell.innerHTML = `
     <aside class="bs-rail">
-      <a class="logo" href="/body/" aria-label="CueLab body check"><img src="/app/logo-wide.svg" alt="CueLab"></a>
+      <a class="logo" href="/body/" aria-label="CueLab home"><img src="/app/logo-wide.svg" alt="CueLab"></a>
       <p class="label">Menu</p>
       <nav aria-label="Main">${nav}<a href="/app/" data-logout>${ICON.logout}<span>Sign out</span></a></nav>
       <div class="note"><b><span class="dot" aria-hidden="true"></span>Video stays on this device</b>Pose tracking runs in this browser. Only joint angles and flags are sent.</div>
@@ -60,15 +76,14 @@ if (user && user.role === "user") {
   // Keep the top-bar title in step with whichever screen app.js is showing.
   const eyebrow = shell.querySelector("[data-eyebrow]");
   const title = shell.querySelector("[data-title]");
-  const screens = Object.keys(SCREENS).map((id) => document.getElementById(id)).filter(Boolean);
+  const screens = PAGE.screens.map(([id, e, t]) => [id ? document.getElementById(id) : null, e, t]);
   const sync = () => {
-    const shown = screens.find((s) => !s.hidden) ?? screens[0];
-    const [e, t] = SCREENS[shown?.id] ?? SCREENS.start;
+    const [, e, t] = screens.find(([el]) => !el || !el.hidden) ?? screens.at(-1);
     eyebrow.textContent = e; title.textContent = t;
   };
   sync();
   const mo = new MutationObserver(sync);
-  for (const s of screens) mo.observe(s, { attributes: true, attributeFilter: ["hidden"] });
+  for (const [s] of screens) if (s) mo.observe(s, { attributes: true, attributeFilter: ["hidden"] });
 } else {
   const top = document.querySelector("header.top");
   if (top) {
@@ -76,6 +91,9 @@ if (user && user.role === "user") {
     top.append(a);
   }
 }
+
+// Spine scan has no cancel of its own: reloading the page stops the camera and returns to setup.
+document.getElementById("scanCancel")?.addEventListener("click", () => location.assign("/scan/"));
 
 document.addEventListener("cuelab:saved", () => {
   const t = document.createElement("div");
