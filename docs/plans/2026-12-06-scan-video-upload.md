@@ -33,8 +33,8 @@ The full-body ownership plan in `docs/plans/2026-12-05-fullbody-mvp.md` does not
 2. Read the recording guide: seven actions in order, full required framing, good lighting, sufficient holds, and arms out at shoulder height. Select a profile for History/personal-spine features, retaining the existing report-saving consent rules.
 3. Select one MP4 or WebM. Validate size, duration, video dimensions and decoding support. Show an actionable error for invalid files.
 4. Preview the recording with playback/seek controls. No timestamps need to be marked.
-5. Click **Analyze video**. Start at the beginning, automatically identify actions in the required order, and show the detected action, hold progress and overall processing progress. The user does not repeat the movements live. Provide pause/resume and reset.
-6. If an action is missing, out of order, too short, ambiguous or fails quality checks, continue analyzing later detectable actions and keep the missing action(s) in browser memory. At the end, ask the user to upload a retake containing only those actions, in order, and only the remaining required holds. Do not guess a label or silently count an action as passed.
+5. Click **Analyze video**. Start at the beginning, track all seven actions independently, and show the currently detected action, its hold progress and overall processing progress. The user does not repeat the movements live. Provide pause/resume and reset.
+6. If an action is missing, too short, ambiguous or fails quality checks, continue tracking the other actions and keep the missing action(s) in browser memory. At the end, ask the user to upload a retake containing only those actions, in protocol order, and only the remaining required holds. Do not guess a label or silently count an action as passed.
 7. Merge retake measurements with the already measured actions in memory. Only when all seven actions pass, use the existing summary/results path and saved-report/follow-up behavior.
 8. Where eligible, preserve the free personal Hi3D quote followed by explicit approval of the points cost or decline. Hi3D receives rendered spine-model views derived from the results, never video frames of the person.
 
@@ -46,15 +46,15 @@ Reuse existing `analyzePose`, `evaluateStep`, `Steadiness`, `cropBox` and the se
 - Back stance can also pass during a side bend.
 - Walking currently checks only person presence, which cannot distinguish walking from standing still.
 
-Add upload-only sequential transition logic rather than modifying webcam thresholds or behavior:
+Add upload-only independent action tracking rather than modifying webcam thresholds or behavior:
 
-- Track the expected action, confirmed action, repeat progress and recent timestamped pose evidence. Advance only after the current action is complete and the next action has sustained qualifying evidence.
+- Evaluate all seven action signals from the same pose landmarks on each sampled frame; do not make detection of one action wait for completion of another. Maintain separate hold, repeat, rest and staged-quality state for each action. The video guide still recommends the protocol order, but valid out-of-order actions retain their own labels.
 - Add upload-specific exclusions for overlapping poses: neutral front stance excludes raised arms; neutral back stance excludes side bends. Use the existing shoulder-height arms and bend-direction checks from the correct baseline.
-- Detect sustained later actions with action-specific pose signals, independently of measurement gates such as distance, stillness, full-body framing and inference quality. If the clip visibly moves to a later action before completing the current one, record the missing action and continue; never count transition-only signals as measured evidence.
-- Ignore turning/transition frames instead of treating them as measurements. Require sustained evidence and separate entry/exit thresholds to avoid changing actions on one noisy frame. The confirmation window should be tested and tuned on real clips; a roughly 600 ms candidate window is an initial proposal, not a validated accuracy claim.
-- Retain a bounded window of candidate landmark/timestamp evidence so confirmation does not discard the start of a hold. Do not retain a full decoded-frame buffer. If the controller replays a candidate interval for inference, reset temporal tracker state and do not count samples twice.
+- Use action-specific pose signals to identify candidates separately from measurement gates such as distance, stillness, full-body framing and inference quality. Only candidates that pass the existing measurement checks may send a frame for inference; only quality-passing replies count toward a hold. If multiple actions are simultaneously plausible, do not assign the ambiguous frame.
+- Ignore turning/transition frames instead of treating them as measurements. Require sustained evidence before sampling an action and preserve the existing 600 ms candidate window; this is a heuristic, not a validated accuracy claim.
+- Derive holds from sampled media timestamps. Do not retain a full decoded-frame buffer. If the controller replays a candidate interval for inference, reset temporal tracker state and do not count samples twice.
 - Preserve protocol hold duration, repeat count, rest and minimum quality-frame requirements. In the reviewed seven-action baseline these are two-second holds, six quality-passing replies per hold, 1.5-second rests, three repeats for front/side/back/arms and two repeats per bend.
-- For walking, require the arms-out action to finish, arms to lower, and sustained movement evidence before starting the six-second measurement interval. Evaluate image-space approach/retreat and leg/ankle movement from visible landmarks. Camera motion, standing sway and arm lowering alone must not count as walking. If the needed evidence is obscured or ambiguous, fail clearly rather than substituting the existing presence-only check.
+- Track walking independently, requiring arms lowered and sustained movement evidence before starting its six-second measurement interval. Evaluate image-space approach/retreat and leg/ankle movement from visible landmarks. Camera motion, standing sway and arm lowering alone must not count as walking. If the needed evidence is obscured or ambiguous, fail clearly rather than substituting the existing presence-only check.
 - Keep detection heuristics inside the upload module. Do not introduce a new model, external vision provider or shared-contract field.
 - Require all seven actions to pass before saving an upload result. The server's `incomplete_scan` flag checks step coverage; it does not prove every frontend hold/repeat completed.
 
@@ -68,7 +68,7 @@ Automatic detection is the intended normal flow. Reliability must be established
 | `spine_service/static/scan/styles.css` | Upload layout and correctly aligned clip/overlay display |
 | `spine_service/static/scan/app.js` | Source routing, upload integration and reuse of existing inference/results functions |
 | New `spine_service/static/scan/upload-video.js` | Validation, object URL ownership, media sampling and cleanup |
-| New `spine_service/static/scan/upload-session.js` | Pure sequential action detection, timing, repeats and quality state |
+| New `spine_service/static/scan/upload-session.js` | Independent per-action detection, timing, repeats and quality state |
 | New `tests/js/scan-upload.test.mjs` | Media lifecycle, sampling, rate and transport tests using fakes |
 | New `tests/js/scan-upload-session.test.mjs` | Automatic transitions, ambiguous sequences, timing and quality tests |
 | `tests/test_scan_page.py` | New static assets and start-screen controls |
@@ -123,8 +123,8 @@ Focused automated coverage:
 
 - MP4/WebM acceptance, missing MIME, unsupported codecs, corrupt/empty/audio-only files and metadata timeout.
 - Exactly 120 seconds / 500,000,000 bytes accepted; values above rejected; shorter clips checked for evidence rather than an arbitrary 60-second minimum.
-- Seven correctly ordered actions detected without markers; front-with-arms and back-with-bend overlap cannot prematurely complete neutral stances.
-- Single-frame noise and turning frames cannot advance steps; missing/out-of-order actions do not silently succeed.
+- Seven actions detected without markers, including out-of-order actions; front-with-arms and back-with-bend overlap cannot prematurely complete neutral stances.
+- Single-frame noise and turning frames cannot count as completed actions; missing/ambiguous actions do not silently succeed.
 - Arms lowering alone, standing sway, camera motion and a stationary person cannot count as walking. Verify real approach/retreat and reject insufficient landmark visibility.
 - Existing hold/repeat/quality thresholds, pause/resume, duplicate timestamps, gaps, slow replies, errors and reset isolation.
 - EOF at every stage, final pending reply, exactly-once summary/save, bounded resources and object URL cleanup.
@@ -173,28 +173,27 @@ fast-forwarded to origin/main at e390152 before implementation. The seven-action
 protocol is present. Spine UI and processing are now implemented.
 Add a source choice at the existing scan start screen, then upload preview,
 start, pause/resume, retry/reset and actionable early-end errors. Connect this
-only after the sequential upload processor passes quality and walking checks;
+only after the independent-action upload processor passes quality and walking checks;
 reuse existing finish/report/Hi3D quote-and-approve paths. Do not offer a spine
 upload control that only runs badminton analysis.
 
 
 ## Implemented integration
 
-`scan/upload-session.js` owns sequential holds/repeats and walking evidence.
+`scan/upload-session.js` owns independent per-action holds/repeats and walking evidence.
 `scan/upload-video.js` owns a dedicated, bounded-request WebSocket, cropped
 inference and per-run tracker. `body/upload-media.js` and the UI controller in
 `body/upload.js` share local preview, validation, cancellation and pause/retry
 handling. No shared contract or backend upload endpoint was added.
 
-Confirmation starts after steadiness and 600 ms qualifying evidence; qualifying
-candidate time contributes to the hold without buffering pixels. Only successful
-repeat measurements enter the report. Invalid pose resets the current attempt
-conservatively. If sustained evidence shows that the clip has moved to a later
-action, analysis skips the unfinished action, records it as missing, and continues.
-At EOF it lists missing actions and asks the user to record them again; incomplete
-scans are never summarized or saved. Progress also includes the current
-hold/quality hint. The guide recommends 12 seconds for each three-repeat pose to
-leave transition time. Walking requires visible legs, relative ankle motion and
+Each action is evaluated from every sampled pose frame and owns separate hold,
+repeat, rest and staged-quality state. A detected action does not wait for an
+earlier action to complete; only its own valid, quality-passing inference replies
+count. Ambiguous multi-action frames are not assigned. At EOF the engine lists
+every action with remaining holds and asks the user to record only those again;
+incomplete scans are never summarized or saved. Progress reports the detected
+action and its hold/quality hint. The guide recommends 12 seconds for each
+three-repeat pose. Walking requires visible legs, relative ankle motion and
 torso scale change; completion also requires approach and retreat. These are
 heuristics, not proof of walking accuracy or robust camera-motion discrimination
 in all clips. Real clips must validate them before release; never lower gates just
@@ -203,4 +202,4 @@ to pass a demo.
 Both source options are visible at /scan/. Existing finish/summary, History and
 personal Hi3D functions are reused. The upload never calls camera capture or uses
 webcam force/skip. The processing preview is unmirrored and intentionally has no
-skeleton overlay. Progress reports the expected action and completed holds.
+skeleton overlay. Progress reports the detected action and completed holds.

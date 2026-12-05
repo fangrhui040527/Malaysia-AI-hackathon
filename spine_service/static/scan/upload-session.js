@@ -50,108 +50,141 @@ export function createScanUpload(requirements = STEPS.map((item) => ({ id: item.
       || completedBefore < 0 || totalRepeats <= completedBefore || totalRepeats > action.repeats) {
       throw new Error(`Invalid repeat coverage for scan action: ${id}`);
     }
-    return { ...action, repeats: totalRepeats - completedBefore, completedBefore, totalRepeats };
+    return {
+      ...action, repeats: totalRepeats - completedBefore, completedBefore, totalRepeats,
+      completed: completedBefore, start: null, restUntil: 0, staged: [], lastCandidate: null,
+    };
   });
   if (!actions.length) throw new Error('At least one scan action is required.');
-  let step = 0, rep = 0, start = null, restUntil = 0, last = -Infinity, staged = [], accepted = [];
-  let still = new Steadiness(), walk = new WalkingEvidence(), lastCandidate = null, mismatch = null, missing = [];
-  let hint = 'Looking for a front-facing stance.';
-  const reset = () => { start = null; staged = []; lastCandidate = null; };
+  let last = -Infinity, accepted = [], displayIndex = 0;
+  let still = new Steadiness(), walk = new WalkingEvidence();
+  let hint = `Looking for “${actions[0].title}”.`;
+  const resetAction = (action) => {
+    action.start = null;
+    action.staged = [];
+    action.lastCandidate = null;
+  };
+  const firstIncomplete = () => actions.findIndex((action) => action.completed < action.totalRepeats);
   return {
-    get done() { return step === actions.length; },
+    get done() { return actions.every((action) => action.completed >= action.totalRepeats); },
     get progress() {
+      const step = firstIncomplete();
+      const shown = actions[this.done ? -1 : (displayIndex < actions.length ? displayIndex : step)];
       return {
-        step, rep, title: actions[step]?.title ?? 'Complete', repeats: actions[step]?.repeats ?? 0,
-        hint, missing: missing.map((item) => item.title),
+        step: step < 0 ? actions.length : step,
+        rep: shown ? shown.completed - shown.completedBefore : 0,
+        title: shown?.title ?? 'Complete', repeats: shown?.repeats ?? 0,
+        hint,
+        missing: actions.filter((action) => action.completed < action.totalRepeats).map((action) => action.title),
       };
     },
     prepare(t, lm, aspect) {
-      if (step === actions.length || !Number.isFinite(t) || t <= last) return null;
-      if (t - last > 150) { reset(); still = new Steadiness(); walk = new WalkingEvidence(); mismatch = null; }
+      if (this.done || !Number.isFinite(t) || t <= last) return null;
+      if (t - last > 150) {
+        actions.forEach(resetAction);
+        still = new Steadiness();
+        walk = new WalkingEvidence();
+      }
       last = t;
-      const a = analyzePose(lm, aspect), spec = actions[step];
+      const a = analyzePose(lm, aspect);
       still.push(t, a);
       const steady = still.isStill(t);
-      const evaluation = evaluateStep(spec, a, steady);
-      let ok = evaluation.ok;
-      if (spec.id === 'front_stance') ok &&= !a.arms && Math.abs(a.leanDeg) < 8;
-      if (spec.id === 'back_stance') ok &&= Math.abs(a.leanDeg) < 8;
       const walking = walk.push(t, a, lm);
-      if (spec.id === 'walking') {
-        ok = walking;
-        if (start === null && !walk.moving()) { hint = 'Walk toward the camera, then return, with both feet visible.'; return null; }
-      }
-      if (!ok || t < restUntil) {
-        reset();
-        const later = actions.find((candidate, index) => (
-          index > step &&
-          signalsAction(candidate, a)
-        )) ?? (walk.moving() ? actions.find((candidate, index) => index > step && candidate.id === 'walking') : null);
-        if (later) {
-          if (mismatch?.id !== later.id) mismatch = { id: later.id, since: t };
-          hint = `Now detecting “${later.title}”. The unfinished action will be listed at the end.`;
-          if (t - mismatch.since >= 1000) {
-            const laterIndex = actions.indexOf(later);
-            for (const skipped of actions.slice(step, laterIndex)) {
-              missing.push({
-                id: skipped.id,
-                title: skipped.title,
-                completed: skipped.completedBefore + (skipped.id === spec.id ? rep : 0),
-                required: skipped.totalRepeats,
-              });
-            }
-            step = laterIndex;
-            rep = 0;
-            restUntil = 0;
-            reset();
-            still = new Steadiness();
-            walk = new WalkingEvidence();
-            mismatch = null;
-            hint = `Continuing with “${later.title}”. Missing actions will be listed when the clip ends.`;
-          }
-        } else {
-          mismatch = null;
-          hint = evaluation.message || `Hold “${spec.title}” steady for all ${spec.repeats} required repeats.`;
+      const moving = walking && walk.moving();
+      const active = [], detected = [], resting = [];
+      for (const [index, action] of actions.entries()) {
+        action.lastCandidate = null;
+        if (action.completed >= action.totalRepeats) continue;
+
+        const signal = action.id === 'walking'
+          ? walking && (action.start !== null || moving)
+          : signalsAction(action, a);
+        if (!signal) {
+          resetAction(action);
+          continue;
         }
+
+        const evaluation = evaluateStep(action, a, steady);
+        let ok = evaluation.ok;
+        if (action.id === 'front_stance') ok &&= !a.arms && Math.abs(a.leanDeg) < 8;
+        if (action.id === 'back_stance') ok &&= Math.abs(a.leanDeg) < 8;
+        if (action.id === 'walking') ok = walking && (action.start !== null || moving);
+        displayIndex = index;
+
+        if (!ok) {
+          resetAction(action);
+          if (evaluation.message) detected.push({ index, message: evaluation.message });
+          continue;
+        }
+        if (t < action.restUntil) {
+          resetAction(action);
+          resting.push(action);
+          continue;
+        }
+
+        action.start ??= t;
+        active.push({ action, index, evaluation });
+      }
+
+      if (active.length > 1) {
+        active.forEach(({ action }) => resetAction(action));
+        hint = 'Keep one movement in view at a time so each can be checked clearly.';
         return null;
       }
-      mismatch = null;
-      start ??= t;
-      if (t - start < 600) { hint = `Hold “${spec.title}” steady.`; return null; }
-      hint = `Collecting quality checks: ${staged.length}/${MIN_OK_FRAMES}. Keep holding still.`;
-      lastCandidate = { step: spec.id, index: step, rep, t };
-      return lastCandidate;
+      if (active.length === 1) {
+        const { action, index } = active[0];
+        if (t - action.start < 600) {
+          hint = action.id === 'walking'
+            ? 'Walk toward the camera, then return, with both feet visible.'
+            : `Hold “${action.title}” steady.`;
+          return null;
+        }
+        action.lastCandidate = { step: action.id, index, rep: action.completed, t };
+        hint = `Collecting quality checks for “${action.title}”: ${action.staged.length}/${MIN_OK_FRAMES}.`;
+        return action.lastCandidate;
+      }
+      if (detected.length) {
+        const item = detected[0];
+        displayIndex = item.index;
+        hint = item.message;
+      } else if (resting.length) {
+        const action = resting[0];
+        displayIndex = actions.indexOf(action);
+        hint = `Relax before the next “${action.title}” hold.`;
+      } else {
+        const step = firstIncomplete();
+        displayIndex = step;
+        const action = actions[step];
+        const evaluation = evaluateStep(action, a, steady);
+        hint = evaluation.message || `Hold “${action.title}” steady for all ${action.repeats} required repeats.`;
+      }
+      return null;
     },
     accept(candidate, data) {
-      if (!candidate || candidate !== lastCandidate || candidate.index !== step || candidate.rep !== rep) return;
-      lastCandidate = null;
-      if (data?.quality?.ok) staged.push(data);
-      const spec = actions[step];
-      hint = `Collecting quality checks: ${staged.length}/${MIN_OK_FRAMES}. Keep holding still.`;
-      if (candidate.t - start < (spec.timedMs ?? HOLD_MS) || staged.length < MIN_OK_FRAMES) return;
-      if (spec.id === 'walking' && !walk.returned(start)) return;
-      accepted.push(...staged); rep++;
-      restUntil = candidate.t + REST_MS;
-      reset();
-      hint = `Hold “${spec.title}” for repeat ${Math.min(rep + 1, spec.repeats)} of ${spec.repeats}.`;
-      if (rep === spec.repeats) {
-        step++; rep = 0; restUntil = 0; still = new Steadiness(); walk = new WalkingEvidence();
-        hint = step < actions.length ? `Get ready: ${actions[step].title}.` : 'All requested actions passed.';
-      }
+      const action = candidate && actions[candidate.index];
+      if (!action || action.lastCandidate !== candidate || candidate.rep !== action.completed) return;
+      action.lastCandidate = null;
+      if (data?.quality?.ok) action.staged.push(data);
+      hint = `Collecting quality checks for “${action.title}”: ${action.staged.length}/${MIN_OK_FRAMES}.`;
+      if (candidate.t - action.start < (action.timedMs ?? HOLD_MS) || action.staged.length < MIN_OK_FRAMES) return;
+      if (action.id === 'walking' && !walk.returned(action.start)) return;
+      accepted.push(...action.staged);
+      action.completed++;
+      action.restUntil = candidate.t + REST_MS;
+      resetAction(action);
+      hint = `Recorded “${action.title}” hold ${action.completed - action.completedBefore} of ${action.repeats}.`;
+      if (this.done) hint = 'All requested actions passed.';
     },
     end() {
-      const missingById = new Map(missing.map((item) => [item.id, item]));
-      for (const [index, unfinished] of actions.slice(step).entries()) {
-        if (!missingById.has(unfinished.id)) {
-          missingById.set(unfinished.id, {
-            id: unfinished.id,
-            title: unfinished.title,
-            completed: unfinished.completedBefore + (index === 0 ? rep : 0),
-            required: unfinished.totalRepeats,
-          });
-        }
-      }
-      return { frames: accepted, missing: [...missingById.values()] };
+      return {
+        frames: accepted,
+        missing: actions.filter((action) => action.completed < action.totalRepeats).map((action) => ({
+          id: action.id,
+          title: action.title,
+          completed: action.completed,
+          required: action.totalRepeats,
+        })),
+      };
     },
   };
 }

@@ -22,9 +22,10 @@ function pose(kind, phase = 0) {
   }
   return lm;
 }
-function sequence({ quality = true, omit = null } = {}) {
+const orderedActions = [['front',11],['side',11],['back',11],['left',8],['right',8],['arms',11],['walk',9]];
+function sequence({ quality = true, omit = null, order = orderedActions } = {}) {
   const engine = createScanUpload(); let t = 0;
-  for (const [kind, seconds] of [['front',11],['side',11],['back',11],['left',8],['right',8],['arms',11],['walk',9]]) {
+  for (const [kind, seconds] of order) {
     if (kind === omit) continue;
     for (let n=0;n<seconds*15;n++,t+=1000/15) {
       const candidate = engine.prepare(t,pose(kind,n/15),1);
@@ -41,64 +42,82 @@ test('all seven ordered actions preserve repeats, holds and quality before succe
   assert.equal(new Set(frames.map(f=>f.step)).size,7);
   assert.ok(frames.every(f=>f.quality.ok));
 });
+test('all seven actions are tracked independently when performed out of order', () => {
+  const e = sequence({ order: [['side',11],['front',11],['arms',11],['back',11],['right',8],['left',8],['walk',9]] });
+  assert.equal(e.done, true);
+  assert.deepEqual(e.end().missing, []);
+  assert.equal(new Set(e.end().frames.map(frame => frame.step)).size, 7);
+});
 test('missing action and failed inference quality never create a successful report', () => {
   const omitted = sequence({omit:'left'}).end();
   assert.deepEqual(omitted.missing.map(item => item.title), ['Bend to your left']);
   const noQuality = sequence({quality:false}).end();
   assert.ok(noQuality.missing.some(item => item.title === 'Face the camera'));
 });
-test('continues through later actions and lists an incomplete earlier action at the end', () => {
+test('a later action accumulates its own holds while an earlier action remains incomplete', () => {
   const e = createScanUpload(); let t = 0;
   for (; t < 8000; t += 1000 / 15) {
     const candidate = e.prepare(t, pose('front'), 1);
-    if (candidate) e.accept(candidate, { quality: { ok: true } });
+    if (candidate) e.accept(candidate, { step: candidate.step, quality: { ok: true } });
   }
   assert.equal(e.progress.rep, 2);
-  assert.match(e.progress.hint, /Face the camera/);
-  for (let n = 0; n < 30; n++, t += 1000 / 15) {
+  for (let n = 0; n < 45; n++, t += 1000 / 15) {
     const candidate = e.prepare(t, pose('side'), 1);
-    if (candidate) e.accept(candidate, { quality: { ok: true } });
+    if (candidate) e.accept(candidate, { step: candidate.step, quality: { ok: true } });
   }
-  assert.equal(e.progress.step, 1);
-  assert.deepEqual(e.progress.missing, ['Face the camera']);
+  assert.equal(e.progress.step, 0);
+  assert.equal(e.progress.title, 'Turn sideways');
+  assert.equal(e.progress.rep, 1);
   const incomplete = e.end();
-  assert.equal(incomplete.missing[0].completed, 2);
-  const repair = createScanUpload([incomplete.missing[0]]);
+  assert.deepEqual(incomplete.missing.slice(0, 2).map(item => [item.id, item.completed]), [
+    ['front_stance', 2], ['side_stance', 1],
+  ]);
+  const repair = createScanUpload(incomplete.missing.slice(0, 2));
   assert.equal(repair.progress.repeats, 1);
-  for (let t = 0; t < 4000; t += 1000 / 15) {
-    const candidate = repair.prepare(t, pose('front'), 1);
-    if (candidate) repair.accept(candidate, { quality: { ok: true } });
+  let repairTime = 0;
+  for (const [kind, seconds] of [['front',4],['side',8]]) {
+    for (let n = 0; n < seconds * 15; n++, repairTime += 1000 / 15) {
+      const candidate = repair.prepare(repairTime, pose(kind), 1);
+      if (candidate) repair.accept(candidate, { step: candidate.step, quality: { ok: true } });
+    }
   }
   assert.deepEqual(repair.end().missing, []);
 });
-test('recognizes a later pose even when it fails the stricter measurement distance check', () => {
+test('recognizes an action candidate but never measures it when distance checks fail', () => {
   const e = createScanUpload(); let t = 0;
   for (; t < 8000; t += 1000 / 15) {
     const candidate = e.prepare(t, pose('front'), 1);
-    if (candidate) e.accept(candidate, { quality: { ok: true } });
+    if (candidate) e.accept(candidate, { step: candidate.step, quality: { ok: true } });
   }
-  for (let n = 0; n < 30; n++, t += 1000 / 15) {
+  for (let n = 0; n < 45; n++, t += 1000 / 15) {
     const tooFarSidePose = pose('side');
     for (const point of tooFarSidePose) point.y = .5 + (point.y - .5) * .4;
     if (n === 0) assert.equal(analyzePose(tooFarSidePose, 1).distance, 'far');
     const candidate = e.prepare(t, tooFarSidePose, 1);
-    if (candidate) e.accept(candidate, { quality: { ok: true } });
+    if (candidate) e.accept(candidate, { step: candidate.step, quality: { ok: true } });
   }
-  assert.equal(e.progress.step, 1);
-  assert.deepEqual(e.progress.missing, ['Face the camera']);
+  assert.equal(e.progress.title, 'Turn sideways');
+  assert.match(e.progress.hint, /closer/);
+  assert.deepEqual(e.end().missing.map(item => item.id), ['front_stance', 'side_stance', 'back_stance',
+    'side_bend_left', 'side_bend_right', 'shoulder_abduction', 'walking']);
 });
-test('raised arms cannot satisfy the initial neutral stance and missing earlier actions are retained', () => {
+test('raised arms complete only their own independently tracked action', () => {
   const e = createScanUpload();
-  for (let t = 0; t < 3000; t += 1000 / 15) e.prepare(t, pose('arms'), 1);
-  assert.equal(e.progress.step, 5);
-  assert.ok(e.progress.missing.includes('Face the camera'));
-  assert.ok(e.progress.missing.includes('Turn sideways'));
+  for (let t = 0; t < 11000; t += 1000 / 15) {
+    const candidate = e.prepare(t, pose('arms'), 1);
+    if (candidate) e.accept(candidate, { step: candidate.step, quality: { ok: true } });
+  }
+  const result = e.end();
+  assert.ok(result.frames.some(frame => frame.step === 'shoulder_abduction'));
+  assert.ok(!result.frames.some(frame => frame.step === 'front_stance'));
+  assert.ok(result.missing.some(item => item.id === 'front_stance'));
+  assert.ok(!result.missing.some(item => item.id === 'shoulder_abduction'));
   const fresh = createScanUpload();
   let c = null;
   for (let t = 0; t <= 1400; t += 70) c = fresh.prepare(t, pose('front'), 1) ?? c;
   assert.ok(c);
   assert.equal(fresh.prepare(c.t, pose('front'), 1), null);
-  fresh.accept(c, { quality: { ok: true } });
+  fresh.accept(c, { step: c.step, quality: { ok: true } });
   assert.ok(fresh.end().missing.some(item => item.title === 'Face the camera'));
 });
 test('a follow-up clip can analyze only the missing action and complete the combined coverage', () => {
@@ -106,7 +125,7 @@ test('a follow-up clip can analyze only the missing action and complete the comb
   const retake = createScanUpload(first.missing);
   for (let t = 0; t < 8000; t += 1000 / 15) {
     const candidate = retake.prepare(t, pose('left', t / 1000), 1);
-    if (candidate) retake.accept(candidate, { quality: { ok: true } });
+    if (candidate) retake.accept(candidate, { step: candidate.step, quality: { ok: true } });
   }
   const second = retake.end();
   assert.deepEqual(second.missing, []);

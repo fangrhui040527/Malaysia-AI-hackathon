@@ -50,11 +50,13 @@ holds, 1.5-second rests, at least six passing inference replies per repeat;
 front/side/back/arms each three repeats, bends two each, walking six seconds.
 The guide recommends about 12 seconds per three-repeat pose, 7 per bend and at
 least 8 seconds of walking with both feet visible and a stationary camera.
-If a later action is sustained before the current one is complete, continue with
-the later action and keep a list of missing actions; at EOF prompt the user to
-upload a retake containing only those actions and remaining holds, in order.
-Merge only derived frames in browser memory and reuse the scan session ID. Do not
-summarize or save an incomplete scan. No force/skip controls for uploaded clips.
+Track all seven actions independently on every pose frame, even when the user
+performs them out of the guide's order. Each action keeps its own hold, repeat,
+rest and quality-passing measurements; ambiguous frames are not assigned. At EOF
+prompt the user to upload a retake containing only actions with remaining holds,
+listed in protocol order. Merge only derived frames in browser memory and reuse
+the scan session ID. Do not summarize or save an incomplete scan. No force/skip
+controls for uploaded clips.
 
 2. Body check /body/: Guided checks → Badminton → Upload a video. Preserve camera
 and demo choices. Use the existing browser MediaPipe lunge detector, rules,
@@ -90,8 +92,9 @@ and requires the existing explicit points quote approval. Test Hi3D with mocks.
   improvement versus past sessions. reports.py preserves the warning in History.
 - body/capture.js: existing helpers exported, replay mirror defaults unchanged;
   uploaded replay uses original orientation.
-- scan/upload-session.js: pure sequential action state, staging of passing repeat
-  measurements, overlap exclusions, steadiness and upload-only walking heuristics.
+- scan/upload-session.js: independent per-action hold/repeat state, staging of
+  passing measurements, overlap exclusions, steadiness and upload-only walking
+  heuristics.
 - scan/upload-video.js: fresh tracker and dedicated WebSocket, cropped local
   inference, rate limit, request matching, EOF and payload-size guard.
 - scan/index.html, styles.css, app.js: source choice and recording directions,
@@ -111,8 +114,12 @@ processing, reports, tests and docs integration across the older ownership table
 - Dependencies installed with `uv sync --locked --all-groups`; no lockfile change.
   Node 22 is available; no npm/bundler dependency was added.
 - `node --test tests/js/*.test.mjs`: 137 passed.
+- After independent per-action scan tracking: `node --test tests/js/*.test.mjs`:
+  142 passed, 0 failed.
 - `.venv/Scripts/python.exe -m pytest -q`: 290 passed, 3 skipped.
 - JS syntax checks and git diff --check passed.
+- Independent scan-session tests pass: ordered and out-of-order actions, partial
+  per-action progress, quality gates, missing-only retakes and walking heuristics.
 - Browser smoke checks confirmed both entry points and upload screens, instructions,
   disabled start/pause before selection, and visible reset/back controls.
 - Browser smoke checks used a static server on 127.0.0.1:8000, not the model-backed
@@ -121,9 +128,11 @@ processing, reports, tests and docs integration across the older ownership table
 
 Windows sandbox caveat: sandboxed Python runs stalled or reported a FAISS DLL
 initialization error. Running the same suite with approved escalation passed.
-Port 5173 binding also failed in the tool environment; an approved static server
-on port 8000 worked. Do not misreport these sandbox failures as feature defects.
-A static preview server may remain running; inspect before starting another.
+The current sandbox also denied access to the local 127.0.0.1:5173 service, so
+the supplied clip still needs real inference validation after loopback access is
+allowed. An approved static server on port 8000 was used for browser smoke tests.
+Do not misreport these sandbox failures as feature defects. A static preview
+server may remain running; inspect before starting another.
 
 ## Required next-agent work
 
