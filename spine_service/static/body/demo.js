@@ -24,8 +24,8 @@ const SCRIPTS = {
     side: (i) => (i % 2 ? "L" : "R"),
     events: (side, i, k, n) => ({
       bottom: side === "R"
-        ? { knee_flex_R: n(96, 5), knee_valgus_R: n(11 + 10 * k, 1), ankle_roll_R: n(8, 3), hip_flex_R: n(88, 5), trunk_lat: n(4, 2) }
-        : { knee_flex_L: n(94, 5), knee_valgus_L: n(4, 1.5), ankle_roll_L: n(7, 2), hip_flex_L: n(86, 5), trunk_lat: n(-2, 2) },
+        ? { knee_flex_R: n(96, 5), knee_valgus_R: n(11 + 10 * k, 1), ankle_roll_R: n(8, 3), hip_flex_R: n(88, 5), knee_flex_L: 86 + (i % 3) * 2, hip_flex_L: -10 - (i % 3) * 2, trunk_lat: n(4, 2) }
+        : { knee_flex_L: n(94, 5), knee_valgus_L: n(4, 1.5), ankle_roll_L: n(7, 2), hip_flex_L: n(86, 5), knee_flex_R: 86 + (i % 3) * 2, hip_flex_R: -10 - (i % 3) * 2, trunk_lat: n(-2, 2) },
     }),
   },
   jump_land: {
@@ -33,7 +33,7 @@ const SCRIPTS = {
     side: () => null,
     events: (_s, i, k, n) => ({
       contact: { knee_flex_L: n(22, 4), knee_flex_R: n(24, 4), knee_valgus_L: n(6, 2), knee_valgus_R: n(4, 2), hip_height: n(0.18, 0.02, 2) },
-      deepest: { knee_flex_L: n(58 - 8 * k, 5), knee_flex_R: n(66, 5), knee_valgus_L: n(11 + 5 * k, 1.5), knee_valgus_R: n(5, 1.5), absorb_ms: n(170, 25, 0) },
+      deepest: { knee_flex_L: n(58 - 8 * k, 5), knee_flex_R: n(66, 5), knee_valgus_L: n(11 + 5 * k, 1.5), knee_valgus_R: n(5, 1.5), hip_flex_L: 52 + (i % 3) * 3, hip_flex_R: 54 + (i % 2) * 3, trunk_ext: -20, absorb_ms: n(170, 25, 0) },
     }),
   },
   serve: {
@@ -87,10 +87,11 @@ const FATIGUE_KEY = {
 function symmetry(reps) {
   const sums = {};
   for (const rep of reps) {
+    const only = DRILLS[rep.drill]?.side ? rep.side : null;
     for (const ev of Object.values(rep.events)) {
       for (const [key, v] of Object.entries(ev.metrics)) {
         const m = /^(.+)_(L|R)$/.exec(key);
-        if (!m || !Number.isFinite(v)) continue;
+        if (!m || !Number.isFinite(v) || (only && m[2] !== only)) continue;
         sums[m[1]] ??= { L: [], R: [] };
         sums[m[1]][m[2]].push(v);
       }

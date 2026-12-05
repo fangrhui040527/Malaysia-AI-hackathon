@@ -70,3 +70,15 @@ test("symmetry flags on low-confidence metrics stay at watch", () => {
   assert.equal(symmetryFlags(elbow, ctx, "hold_front").length, 0, "elbows don't matter in a posture hold");
   assert.equal(symmetryFlags(elbow, ctx, "overhead_reach").length, 1);
 });
+
+test("demo lunge poses the back leg, and symmetry compares only the front legs", () => {
+  const block = demoSession("badminton").blocks.find((b) => b.drill === "lunge");
+  for (const rep of block.reps) {
+    const back = rep.side === "L" ? "R" : "L";
+    const m = rep.events.bottom.metrics;
+    assert.ok(m[`hip_flex_${back}`] < 0, "back hip extended");
+    assert.ok(m[`hip_flex_${rep.side}`] > 60, "front hip bent");
+  }
+  const { L, R } = block.symmetry.knee_flex;
+  assert.ok(L > 90 && R > 90, `front knees only: ${L} / ${R}`);
+});

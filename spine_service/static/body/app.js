@@ -312,6 +312,13 @@ async function setupPoses() {
   const worst = worstRep(top);
   const metrics = worst ? { ...worst.rep.peak, ...worst.rep.events[worst.event].metrics }
     : { ...(S.session.blocks[0]?.reps[0]?.peak ?? {}) };
+  // A live lunge may only measure the front leg; give the back leg a typical shape so it reads as a lunge.
+  const rep = worst?.rep;
+  if (rep?.drill === "lunge" && (rep.side === "L" || rep.side === "R")) {
+    const back = rep.side === "L" ? "R" : "L";
+    metrics[`hip_flex_${back}`] ??= -12;
+    metrics[`knee_flex_${back}`] ??= 88;
+  }
   try {
     const pose = await import("./skeleton-pose.js");
     const now = pose.poseFromMetrics(metrics);

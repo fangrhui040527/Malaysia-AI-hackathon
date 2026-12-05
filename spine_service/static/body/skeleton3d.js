@@ -15,6 +15,10 @@ const vector = xyz => new THREE.Vector3(...xyz);
 const unitY = vector([0,1,0]);
 const standard = () => new THREE.MeshStandardMaterial({color:IVORY,roughness:.7});
 const clamp = THREE.MathUtils.clamp;
+// Leg bones that can touch the floor. After posing, the pelvis drops (or rises) so the lowest of them is back on the
+// floor: without this a lunge (hip and knee at 90°) shows as a knee lift with the standing leg straight.
+const GROUND_BONES = ["foot_L","foot_R","tibia_L","tibia_R","fibula_L","fibula_R","patella_L","patella_R"];
+const GROUND_SAMPLES = 400;
 
 function primitive(s) {
   if (s.type === "egg") return new THREE.SphereGeometry(1,16,12).scale(...s.size).rotateZ(s.tilt).translate(...s.at);
@@ -119,6 +123,8 @@ export function mountSkeleton(el, {model = "models/skeleton.glb"} = {}) {
   const quatA=new THREE.Quaternion(), quatB=new THREE.Quaternion(), euler=new THREE.Euler();
   const highlights=new Map(), callbacks=new Set(), labels=[];
   let now={}, fixed={}, spine={}, morph=0, scale=1, rig, ghost, disposed=false;
+  let pelvisRest=null, restFloor=0;
+  const probe=new THREE.Vector3(), pelvisWorld=new THREE.Vector3();
   let w=1,h=1, hover=null, focusId=null, down=null, dirtyLabels=true, view="front";
   let manual=false;
 
@@ -193,6 +199,31 @@ export function mountSkeleton(el, {model = "models/skeleton.glb"} = {}) {
     });
     dirtyLabels=false;
   }
+  // Lowest world y over a sample of the leg-bone vertices (cheap: a few thousand points per pose change).
+  function lowestLegPoint() {
+    let min=Infinity;
+    for (const id of GROUND_BONES) {
+      for (const m of rig.bones.get(id)?.pieces ?? []) {
+        const pos=m.geometry.attributes.position, step=Math.max(1,Math.floor(pos.count/GROUND_SAMPLES));
+        for (let i=0;i<pos.count;i+=step) {
+          probe.fromBufferAttribute(pos,i).applyMatrix4(m.matrixWorld);
+          if (probe.y<min) min=probe.y;
+        }
+      }
+    }
+    return min;
+  }
+  function ground() {
+    const pelvis=rig.joints.get("pelvis");
+    if (!pelvisRest || !pelvis) return;
+    pelvis.position.copy(pelvisRest);
+    scene.updateMatrixWorld(true);
+    const drop=lowestLegPoint()-restFloor;
+    if (!Number.isFinite(drop) || Math.abs(drop)<1e-4) return;
+    pelvis.getWorldPosition(pelvisWorld);
+    pelvisWorld.y-=drop;
+    pelvis.position.copy(pelvis.parent ? pelvis.parent.worldToLocal(pelvisWorld) : pelvisWorld);
+  }
   function applyPose() {
     if (!rig) return;
     let changed=false;
@@ -205,6 +236,7 @@ export function mountSkeleton(el, {model = "models/skeleton.glb"} = {}) {
       j.quaternion.copy(quatA.slerp(quatB,morph));
       changed ||= Math.abs(j.quaternion.w)<.9999999;
     }
+    ground();
     ghost.visible=changed;
     scene.updateMatrixWorld(true); dirtyLabels=true;
   }
@@ -275,6 +307,9 @@ export function mountSkeleton(el, {model = "models/skeleton.glb"} = {}) {
     const ghostMat=new THREE.MeshBasicMaterial({color:0xa7cddc,transparent:true,opacity:.14,depthWrite:false});
     ghost.traverse(o=>{ if (o.isMesh) o.material=ghostMat; });
     scene.add(ghost,root);
+    scene.updateMatrixWorld(true);
+    pelvisRest=rig.joints.get("pelvis")?.position.clone() ?? null;
+    restFloor=lowestLegPoint();
     credit.textContent=source==="bodyparts3d"?CREDIT:"";
     applyPose(); paint(); refreshLabels(); render(performance.now());
     return {source,bones:[...rig.bones.keys()]};
