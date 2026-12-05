@@ -155,3 +155,7 @@ kbd { font: 600 13px ui-monospace, monospace; border: 1px solid #4b5d7a; border-
   .progress { order: 3; flex-basis: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+.upload-preview { max-width: 600px; margin: 1rem auto; }
+.upload-preview video { display: block; width: 100%; }
+#uploadScreen { overflow-y: auto; align-items: start; }

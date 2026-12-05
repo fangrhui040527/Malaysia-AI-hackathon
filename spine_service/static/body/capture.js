@@ -48,7 +48,7 @@ async function createTracker(base, model, hands = false) {
   try { return await create("GPU"); } catch { return create("CPU"); }
 }
 
-async function loadTracker(hands = false) {
+export async function loadTracker(hands = false) {
   let model = MP_MODEL;
   if (hands) {
     const path = new URL("./models/hand_landmarker.task", import.meta.url).href;
@@ -143,7 +143,7 @@ function stopSource(video) {
   if (video.hasAttribute("src")) { video.removeAttribute("src"); video.load(); }
 }
 
-function drawPose(canvas, video, lm, sample) {
+export function drawPose(canvas, video, lm, sample) {
   if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
@@ -315,7 +315,7 @@ async function runMovement(ui, state, motionTest) {
 }
 
 /** Strongest rule hit in a rep: value past its limit, as a ratio (0 = clean). */
-function repScore(rep, ctx) {
+export function repScore(rep, ctx) {
   let best = 0;
   for (const name of Object.keys(rep.events ?? {})) {
     for (const f of evaluateEvent(rep, name, ctx)) {
@@ -326,7 +326,7 @@ function repScore(rep, ctx) {
   return best;
 }
 
-function buildReplay(blocks, recorder, ctx, aspect) {
+export function buildReplay(blocks, recorder, ctx, aspect, mirror = true) {
   const ranked = blocks.flatMap((b) => b.reps).map((rep) => ({ rep, score: repScore(rep, ctx) }))
     .filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
   for (const { rep } of ranked) {
@@ -339,7 +339,7 @@ function buildReplay(blocks, recorder, ctx, aspect) {
     for (const f of flags) if (/^[a-z_]+(_L|_R)?$/.test(f.metric)) targets[f.metric] = f.value > f.threshold ? f.threshold * 0.5 : f.threshold;
     return {
       play: (canvas) => playReplay(canvas, clip, {
-        freezeAt: rep.events[top.event]?.t, highlight, level: top.level,
+        freezeAt: rep.events[top.event]?.t, highlight, level: top.level, mirror,
         ghost: (lm) => correctedLandmarks(lm, targets, aspect),
       }),
       note: `Rep ${rep.index}${rep.side ? ` (${rep.side === "L" ? "left" : "right"})` : ""}: ${top.title}. Quarter speed; the dashed outline is the target shape.`,
