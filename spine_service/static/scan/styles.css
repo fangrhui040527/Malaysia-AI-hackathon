@@ -88,6 +88,7 @@ kbd { font: 600 13px ui-monospace, monospace; border: 1px solid #4b5d7a; border-
 .region { border-radius: 16px; padding: 18px; background: #0d1626; border: 1px solid var(--line); display: grid; gap: 6px; align-content: start; --tone: #4b5d7a; }
 .region::before { content: ""; width: 40px; height: 6px; border-radius: 3px; background: var(--tone); }
 .region h3 { margin: 0; font-size: 20px; }
+.region .explain { justify-self: start; margin-top: 4px; padding: 6px 10px; font-size: 14px; }
 .region .chip { font-weight: 700; font-size: 17px; }
 .region p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
 .region small { color: #7f93ad; font-size: 13px; }

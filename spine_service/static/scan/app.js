@@ -6,6 +6,7 @@ import {
 } from "./protocol.js";
 import { FIGURES } from "./figures.js";
 import { conditionView } from "./conditions.js";
+import { addExplanation } from "./explanation.js";
 import { curveDiagram, EXAGGERATE } from "./curve-diagram.js";
 import { api, mountPicker } from "/history/profiles.js";
 
@@ -368,6 +369,7 @@ function showResults(summary, error) {
       card.querySelector(".chip").textContent = copy.label;
       card.querySelector("p").textContent = copy.line;
       card.querySelector("small").textContent = values;
+      addExplanation(card, region, summary.quality);
       cards.append(card);
     }
   }
