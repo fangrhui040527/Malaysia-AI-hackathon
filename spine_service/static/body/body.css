@@ -123,6 +123,17 @@ input, select {
 
 /* Free movement */
 #movementResults { max-width: 860px; }
+#movementResults:has(#motionTest:not([hidden])) { max-width: 1064px; }
+#motionControls label, .frame-control { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+#motionCards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin: 16px 0; }
+#motionCards > div { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; text-align: center; overflow: hidden; padding-top: 8px; }
+#motionCards canvas, #motionCards img { display: block; width: 100%; height: auto; margin-top: 8px; }
+#motionCards img { transform: scaleX(-1); }
+#motionCards small { display: block; color: var(--muted); overflow-wrap: anywhere; }
+#motionCards a { display: block; padding: 8px 0; }
+#motionPrompts li { font-size: 14px; margin-bottom: 14px; }
+@media (max-width: 520px) { #motionCards { grid-template-columns: 1fr; } }
+.frame-control input { flex: 1; accent-color: var(--watch); padding: 0; }
 #movementResults h1 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 #movementInsight { font-size: 19px; }
 #motionGif { display: block; max-width: 100%; height: auto; border-radius: 12px; margin: 12px auto; }

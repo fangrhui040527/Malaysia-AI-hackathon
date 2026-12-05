@@ -7,6 +7,7 @@ import { checkSetup, countdown, mountGuide } from "./camera.js";
 import { DRILLS, LEVELS, MODES } from "./contract.js";
 import { createRecorder, playReplay } from "./replay.js";
 import { SYMMETRY_METRICS, evaluateEvent } from "./rules.js";
+import { captureMs } from "./motion-clip.js";
 import { createSession } from "./session.js";
 import { createMovementCheck, movementTable } from "./movement.js";
 import { beep, say, setMuted } from "./voice.js";
@@ -122,11 +123,16 @@ async function runMovement(ui, state, motionTest) {
   const check = createMovementCheck(motionTest);
   ui.liveTitle.textContent = "General body check";
   ui.liveInstruction.textContent = motionTest
-    ? "Move freely for at least 3 seconds. Keep your shoulders and hips in view to include the spine."
+    ? "Move now. The camera will stop automatically."
     : "Move freely. Keep the body parts you want to track in view.";
   ui.liveNext.textContent = "Finish check";
   let lastUpdate = -Infinity;
-  while (!state.cancelled && !state.next) {
+  const until = motionTest ? performance.now() + captureMs : Infinity;
+  while (!state.cancelled && !state.next && performance.now() < until) {
+    if (motionTest) {
+      ui.cue.hidden = false;
+      ui.cue.textContent = `Move now · ${Math.ceil((until - performance.now()) / 1000)} s`;
+    }
     const frame = readFrame(ui, state);
     const angles = frame ? check.push(frame) : {};
     const now = performance.now();
@@ -143,7 +149,10 @@ async function runMovement(ui, state, motionTest) {
         ui.liveMeta.textContent = "Camera stopped. Finish to see the angles tracked so far.";
       }
     }
-    await new Promise(resolve => setTimeout(resolve, 33));
+    await new Promise(resolve => setTimeout(resolve, Math.min(33, until - performance.now())));
+  }
+  if (motionTest && !state.cancelled && !Object.keys(check.positions).length) {
+    throw new Error("Too little movement data in those 4 seconds. Keep the moving body parts in view and try again.");
   }
   return state.cancelled ? null : check.result();
 }
@@ -212,13 +221,38 @@ export async function runLive({ mode, ctx, ui, motionTest = false }) {
   ui.fatigueNote.hidden = ui.symMeter.hidden = true;
   ui.liveNext.textContent = general ? "Finish check" : "Finish this drill";
   ui.liveNext.disabled = true;
+  const timed = general && motionTest;
+  ui.liveNext.hidden = timed;
 
   trackerReady ??= loadTracker().catch(err => { trackerReady = null; throw err; });
   state.tracker = await Promise.race([trackerReady, cancel]);
   if (state.cancelled) return null;
-  ui.liveInstruction.textContent = "Starting the camera…";
   let recorder;
+  function stopHidden() {
+    if (document.hidden) {
+      ui.liveCancel.onclick();
+      stopSource(ui.video);
+    }
+  }
   try {
+    if (timed) {
+      document.addEventListener("visibilitychange", stopHidden);
+      if (document.hidden) return null;
+      // Warm up inference on an empty canvas so first-use compilation does
+      // not eat into the capture or reuse a prior session's tracked pose.
+      const blank = document.createElement("canvas");
+      blank.getContext("2d").fillRect(0,0,blank.width,blank.height);
+      state.tracker.detectForVideo(blank,performance.now());
+      ui.liveInstruction.textContent = "Camera off. Step into place and wait for Move now.";
+      ui.count.hidden = false;
+      for (let i = 5; i > 0; i--) {
+        ui.count.textContent = String(i);
+        await Promise.race([new Promise(resolve => setTimeout(resolve, 1000)), cancel]);
+        if (state.cancelled) return null;
+      }
+      ui.count.hidden = true;
+    }
+    ui.liveInstruction.textContent = "Starting the camera. Allow access if asked.";
     await Promise.race([startSource(ui.video, state), cancel]);
     if (state.cancelled) return null;
     if (general) return await runMovement(ui, state, motionTest);
@@ -235,6 +269,7 @@ export async function runLive({ mode, ctx, ui, motionTest = false }) {
     if (!blocks.length) throw new Error("No complete reps were recorded. Check the camera view and try again.");
     return { mode, demo: false, blocks, replay: buildReplay(blocks, recorder, ctx, aspect) };
   } finally {
+    if (timed) document.removeEventListener("visibilitychange", stopHidden);
     recorder?.clear();
     stopSource(ui.video);
     ui.overlay.getContext("2d").clearRect(0, 0, ui.overlay.width, ui.overlay.height);

@@ -53,7 +53,7 @@
         <label class="switch guided-only"><input id="simple" type="checkbox"><span class="track" aria-hidden="true"></span>Plain words (good for kids)</label>
       </div>
       <p class="meta general-only">Height and weight are optional and don’t affect the angle estimates. Your camera footage isn’t saved or uploaded.</p>
-      <p id="testMode" class="meta general-only" hidden>Tracking test enabled. Compare the camera view and 3D estimate in a 3-second skeleton GIF.</p>
+      <p id="testMode" class="meta general-only" hidden>Tracking test · 5-second countdown with the camera off, then 4 seconds to move freely. Wait for Move now. The camera stops automatically. Review your poses before spending any Hi3D credits.</p>
       <div class="guided-only">
         <h3>Does anything hurt? <span class="muted">Tap the spot, optional</span></h3>
         <div id="painmap" class="painwrap"></div>
@@ -123,15 +123,34 @@
   <p id="movementInsight"></p>
   <p id="positionInsight" class="meta"></p>
   <section id="motionTest" class="block" aria-labelledby="motionTitle" hidden>
-    <h2 id="motionTitle">Tracking test · 3D movement replay</h2>
+    <h2 id="motionTitle">Tracking test · Three key poses</h2>
+    <div id="motionControls">
+      <label>Inspect <select id="motionFocus">
+        <option value="">Whole body</option><option value="head">Head</option>
+        <option value="torso">Torso and hips</option>
+        <option value="arm_L">Left arm</option><option value="arm_R">Right arm</option>
+        <option value="leg_L">Left leg</option><option value="leg_R">Right leg</option>
+      </select></label>
+      <p class="meta">Gold marks the selected area. The app starts with the area that moved most across the frame. Missing points and blank areas indicate limited visibility.</p>
+      <div id="motionCards"></div>
+      <p>Compare the poses with what you did. Hi3D will generate a fresh solid figure for each pose. It can swap sides, miss a bend or invent parts the camera couldn’t see.</p>
+      <details><summary>Review the pose descriptions sent to Hi3D</summary><ol id="motionPrompts"></ol></details>
+      <p class="meta">Only these descriptions and a generic art reference go to Hi3D. Images and models stay in your Hi3D account. Camera footage, joint coordinates and profile details stay here.</p>
+      <p class="meta">The two paid steps are three pose images (up to 30 credits) and three private Flash models (up to 15 credits). Review each quote before spending. Keep this tab open during generation.</p>
+      <div class="actions">
+        <button class="primary" id="motionGenerate">Get free Hi3D quote</button>
+        <a id="motionConnect" href="/hi3d/connect" target="_blank" rel="noopener" hidden>Connect Hi3D</a>
+      </div>
+    </div>
     <p id="motionStatus" class="meta" role="status"></p>
     <div id="motionPreview" hidden>
-      <img id="motionGif" width="768" height="576" alt="Mirrored skeleton replay beside the tracked camera points">
+      <img id="motionGif" width="960" height="736" alt="Three solid Hi3D figures beside the corresponding mirrored camera points">
+      <label class="frame-control">Inspect a pose <input type="range" id="motionFrame" min="0" max="2" step="1" value="0"></label>
       <div class="actions">
         <button id="motionPlay"></button>
-        <a class="button primary" id="motionDownload" download="cuelab-motion.gif">Download GIF</a>
+        <a class="button primary" id="motionDownload" download="cuelab-hi3d-poses.gif">Download GIF</a>
       </div>
-      <p class="meta">Both views are mirrored. Compare the 3D estimate with the points tracked in the image. Missing parts indicate limited visibility. The teal Hi3D spine follows the torso and head.</p>
+      <p class="meta">Each model is centered and held for one second. Use the model links above to rotate or zoom. The camera points preserve movement across the frame.</p>
     </div>
     <details>
       <summary>Compare camera-view angles for the whole check</summary>

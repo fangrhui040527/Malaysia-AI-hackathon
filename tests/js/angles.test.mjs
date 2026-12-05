@@ -2,6 +2,8 @@
 import assert from "node:assert/strict";
 import { computeMetrics, correctedLandmarks, movementAngles } from "../../spine_service/static/body/angles.js";
 import { createMovementCheck, demoMovement, positionHighlight } from "../../spine_service/static/body/movement.js";
+import { initialFocus, keyPoses, poseDescription } from "../../spine_service/static/body/motion-clip.js";
+import { stageCost } from "../../spine_service/static/body/hi3d-poses.js";
 
 const rad = d => d * Math.PI / 180;
 const close = (a,b,tol=.01) => assert.ok(Number.isFinite(a) && Math.abs(a-b)<tol, `${a} != ${b}`);
@@ -45,34 +47,53 @@ test("free movement summarizes a single bend without reps and excludes spikes an
   assert.deepEqual(check.ranges.knee_flex_L, { min: 0, max: 90, ms: 1000 });
   assert.equal(check.ranges.knee_flex_R, undefined);
   assert.deepEqual(push(5700), {});
-  const { start, end, frames } = check.result().clip;
-  assert.ok(end <= 700 || start >= 5000);
+  const { frames } = check.result().clip;
+  assert.ok(frames.at(-1).t <= 700);
   assert.ok(frames.every(f => !f.points[28]));
 });
 
-test("replay selects bounded continuous travel even with steady joint angles", () => {
+test("key poses detect whole-body travel and never use points after four seconds", () => {
   const check = createMovementCheck(true);
   const world = front();
   for (let t = 0; t <= 18000; t += 25) {
-    const travel = .2 * Math.max(0, Math.min(1, (t - 6000) / 3000));
+    const travel = t < 4000 ? .2 * t / 3950 : -.3;
     const lm = world.map(p => ({...p, x:p.x + travel}));
     check.push({t, lm, world});
   }
-  const {frames,start,end} = check.result().clip;
-  assert.equal(end-start, 3000);
-  assert.ok(frames.length <= 62);
+  const {frames} = check.result().clip;
+  assert.ok(frames.at(-1).t < 4000);
+  assert.ok(frames.length <= 80);
   close(frames.at(-1).points[23][0] - frames[0].points[23][0], .2);
-  assert.deepEqual(Object.keys(frames[0]).sort(), ["image","points","score","t"]);
+  const poses = keyPoses({frames});
+  assert.equal(poses.length,3);
+  assert.ok(poses[0].t < poses[1].t && poses[1].t < poses[2].t && poses[2].t < 4000);
+  assert.deepEqual(Object.keys(frames[0]).sort(), ["image","points","t"]);
+  assert.deepEqual(keyPoses(null),[]);
 });
 
 test("demo angle summary and 3D replay describe the same left arm lift", () => {
   const {ranges,clip,projected} = demoMovement(true);
   assert.deepEqual(projected.shoulder_elev_L, ranges.shoulder_elev_L);
-  assert.equal(clip.end-clip.start, 3000);
+  assert.equal(initialFocus(clip),"arm_L");
+  const poses = keyPoses(clip);
+  assert.ok(poses.some(f => f.points[15][1] > f.points[11][1]));
+  assert.ok(poseDescription(poses[0]).includes("Left upper arm"));
+  assert.equal(poseDescription(poses[0]),poseDescription({...poses[0],age:15,pain:"arm"}));
   assert.ok(ranges.shoulder_elev_L.max - ranges.shoulder_elev_L.min > 125);
   const low = clip.frames[0].points, high = clip.frames[30].points;
   assert.ok(low[15][1] < low[11][1] && high[15][1] > high[11][1]);
   assert.ok(high[16][1] < high[12][1]);
+});
+
+test("Hi3D requires three distinct, current quotes within the approved stage and balance", () => {
+  const q = [1,2,3].map(id => ({quote_id:String(id), can_submit:true,
+    estimated_points:5, available_points:40, expires_at:new Date(Date.now()+60000).toISOString()}));
+  assert.equal(stageCost(q,false),15);
+  assert.equal(stageCost(q.map(a=>({...a,estimated_points:10})),true),30);
+  for (const change of [{quote_id:"2"},{expires_at:"1970-01-01"},{estimated_points:6},
+    {estimated_points:"5"},{available_points:14},{can_submit:false}]) {
+    assert.throws(()=>stageCost([{...q[0],...change},q[1],q[2]],false));
+  }
 });
 
 test("an isolated hand movement counts even with no angle, and normal checks never collect a replay", () => {

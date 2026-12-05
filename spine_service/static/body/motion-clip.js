@@ -1,7 +1,29 @@
 // MediaPipe's 3D skeleton is hip-centred. Fit one scale and translation to
 // the image so steps and jumps survive while preserving the measured angles.
 const landmarks = [0,7,8,11,12,13,14,15,16,19,20,23,24,25,26,27,28,29,30,31,32];
-const duration = 3000;
+export const captureMs = 4000;
+export const groups = {
+  head:[0,7,8], torso:[11,12,23,24], arm_L:[11,13,15,19], arm_R:[12,14,16,20],
+  leg_L:[23,25,27,29,31], leg_R:[24,26,28,30,32],
+};
+
+// Initial highlight is a viewing aid, based only on motion within this replay.
+export function initialFocus(clip) {
+  let span = .02, focus = "";
+  for (const [name, ids] of Object.entries(groups)) {
+    for (const id of ids) {
+      const samples = clip.frames.map(f => f.image[id]).filter(Boolean);
+      if (samples.length < 4) continue;
+      for (const axis of [0,1]) {
+        const values = samples.map(p => p[axis]).sort((a,b) => a-b);
+        const trim = Math.floor(values.length*.1);
+        const travel = values.at(-1-trim)-values[trim];
+        if (travel > span) { span = travel; focus = name; }
+      }
+    }
+  }
+  return focus;
+}
 
 function skeletonPoints({ lm, world, aspect = 1 }) {
   const ids = landmarks.filter(i => {
@@ -28,52 +50,132 @@ function skeletonPoints({ lm, world, aspect = 1 }) {
   return {points,image};
 }
 
-// Only two short windows of joint positions are retained, never camera pixels.
+// Only take samples inside the four-second capture. Never interpolate across a
+// tracking gap. Each selected pose is an actual observation with its timestamp.
 export function createMotionClip() {
-  let recent = [], best = [], bestScore = 0, previous = {}, start;
-  function push(frame, angles) {
-    start ??= frame.t;
-    const t = frame.t - start;
-    const dt = t - (recent.at(-1)?.t ?? -Infinity);
-    const {points,image} = skeletonPoints(frame);
-    const count = Object.keys(points).length;
-    if (!count || dt > 400) {
-      recent = [];
-      previous = {};
-    }
-    if (!count || dt < 50) return;
-    // Prefer visible body parts and sustained change. Cap isolated jumps.
-    let change = 0;
-    for (const [key, angle] of Object.entries(angles)) {
-      change += Math.min(10, Math.abs(angle - (previous[key] ?? angle)));
-    }
-    previous = angles;
-    // Whole-body travel can leave every joint angle unchanged.
-    const last = recent.at(-1)?.points;
+  let start;
+  const frames = [];
+  return {
+    push(frame) {
+      start ??= frame.t;
+      const t = frame.t-start;
+      if (t >= captureMs || t - (frames.at(-1)?.t ?? -Infinity) < 50) return;
+      const sample = skeletonPoints(frame);
+      if (Object.keys(sample.points).length) frames.push({t,...sample});
+    },
+    finish: () => frames.length ? {frames} : null,
+  };
+}
+
+// Start with a well-observed early pose. Select the two most distinct
+// subsequent states by their distance from the closest already-selected pose.
+export function keyPoses(clip) {
+  const frames = clip?.frames ?? [];
+  const count = f => Object.keys(f.points).length;
+  const max = Math.max(...frames.map(count));
+  const candidates = frames.filter(f => count(f) >= .6*max);
+  if (candidates.length < 3) return [];
+  function distance(a,b) {
+    const time = Math.abs(a.t-b.t);
+    if (time < 250) return -1;
+    let d = 0;
     for (const id of landmarks) {
-      if (!points[id] || !last?.[id]) continue;
-      const distance = Math.hypot(...points[id].map((v, i) => v - last[id][i]));
-      change += Math.min(2, distance * 80);
+      if (!a.points[id] || !b.points[id]) continue;
+      const [x,y] = a.image[id], [u,v] = b.image[id];
+      // Depth is less reliable. Give it half the weight of projected travel.
+      d += Math.min(.4, Math.hypot(x-u,y-v,(a.points[id][2]-b.points[id][2])*.5));
     }
-    const score = recent.length ? count + change * 30 / dt : count;
-    recent.push({ t, points, image, score });
-    while (recent.length > 1 && t - recent[1].t >= duration) recent.shift();
-    let total = 0;
-    for (let i = 1; i < recent.length; i++) {
-      total += recent[i].score * (recent[i].t - Math.max(recent[i - 1].t, t - duration));
+    return d + time / captureMs * .03;
+  }
+  const selected = [candidates[0]];
+  while (selected.length < 3) {
+    let best, score = -1;
+    for (const f of candidates) {
+      const value = Math.min(...selected.map(other => distance(f,other)));
+      if (value > score) { best = f; score = value; }
     }
-    // Prefer a full-length replay when one is available.
-    const full = t - recent[0].t >= duration;
-    const bestFull = best.length > 0 && best.at(-1).t - best[0].t >= duration;
-    if ((full && !bestFull) || (full === bestFull && total > bestScore)) {
-      bestScore = total;
-      best = recent.slice();
+    if (!best) return [];
+    selected.push(best);
+  }
+  return selected.sort((a,b) => a.t-b.t);
+}
+
+const edges = [[11,12],[23,24],[0,7],[0,8],[7,8]];
+for (const s of [0,1]) {
+  for (const [a,b] of [[11,23],[11,13],[13,15],[15,19],[23,25],[25,27],[27,29],[27,31],[29,31]]) {
+    edges.push([a+s,b+s]);
+  }
+}
+
+// A common scale keeps the camera points comparable across the three stills.
+export function drawPoints(ctx, poses, i, width, height, focus) {
+  const all = poses.flatMap(f => Object.values(f.image));
+  const [x,y] = [0,1].map(axis => {
+    const values = all.map(p => p[axis]);
+    const min = Math.min(...values), max = Math.max(...values);
+    return {center:(min+max)/2, span:Math.max(.12,max-min)};
+  });
+  const scale = Math.min((width-46)/x.span, (height-54)/y.span);
+  const points = poses[i].image, highlighted = groups[focus] ?? [];
+  const xy = id => [width/2+(x.center-points[id][0])*scale, height/2+(y.center-points[id][1])*scale];
+  ctx.fillStyle = "#0b1425";
+  ctx.fillRect(0,0,width,height);
+  ctx.lineCap = "round";
+  for (const [a,b] of edges) {
+    if (!points[a] || !points[b]) continue;
+    const hit = highlighted.includes(a) && highlighted.includes(b);
+    ctx.strokeStyle = hit ? "#ffd275" : "#83b1c9";
+    ctx.lineWidth = hit ? 7 : 4;
+    ctx.beginPath();
+    ctx.moveTo(...xy(a));
+    ctx.lineTo(...xy(b));
+    ctx.stroke();
+  }
+  for (const id of Object.keys(points)) {
+    const hit = highlighted.includes(+id);
+    ctx.fillStyle = hit ? "#ffd275" : "#d8f3ff";
+    ctx.beginPath();
+    ctx.arc(...xy(id),hit ? 6 : 4,0,2*Math.PI);
+    ctx.fill();
+  }
+}
+
+// Only directions and rounded angles may leave the tab. No coordinates,
+// images of the person, identifiers, body measurements or symptoms.
+export function poseDescription({points:p, image:q}) {
+  const directions = [];
+  const deg = r => Math.round(r * 180 / Math.PI / 5)*5;
+  function segment(name,a,b) {
+    if (!p[a] || !p[b]) return;
+    const x = q[b][0]-q[a][0], y = q[b][1]-q[a][1], z = p[b][2]-p[a][2];
+    if (Math.hypot(x,y,z) < .002) return;
+    const angle = Math.abs(deg(Math.atan2(x,-y)));
+    const depth = deg(Math.atan2(z,Math.hypot(x,y)));
+    const dir = angle <= 10 ? "straight down" : angle >= 170 ? "straight up" :
+      `${angle}° from straight down towards the ${x > 0 ? "right" : "left"} edge of the picture`;
+    const tilt = Math.abs(depth) < 20 ? "" : `, tilted ${Math.abs(depth)}° ${depth > 0 ? "towards" : "away from"} the camera`;
+    directions.push(`${name} points ${dir}${tilt}.`);
+  }
+  if (p[11] && p[12]) {
+    const yaw = deg(Math.atan2(p[12][2]-p[11][2],p[11][0]-p[12][0]));
+    directions.push(`Chest turned ${Math.abs(yaw)}° from facing the camera towards picture ${yaw > 0 ? "right" : "left"}.`);
+  }
+  if (p[7] && p[8] && p[0]) {
+    const [x,y,z] = p[0].map((v,j) => v-(p[7][j]+p[8][j])/2);
+    const yaw = deg(Math.atan2(x,z)), pitch = deg(Math.atan2(y,Math.hypot(x,z)));
+    directions.push(`Face turned ${Math.abs(yaw)}° from camera to picture ${yaw>0 ? "right" : "left"}, tilted ${Math.abs(pitch)}° ${pitch>0 ? "up" : "down"}.`);
+  }
+  for (const s of [0,1]) {
+    const side = s ? "Right" : "Left";
+    for (const [label,a,b] of [["hip to shoulder",23,11],["upper arm",11,13],["forearm",13,15],
+      ["hand",15,19],["thigh",23,25],["shin",25,27],["foot",27,31]]) {
+      segment(side+" "+label,a+s,b+s);
     }
   }
-  function finish() {
-    if (!best.length) return null;
-    const end = best.at(-1).t;
-    return { frames: best, start: Math.max(best[0].t, end - duration), end };
-  }
-  return { push, finish };
+  if (!directions.length) return "";
+  return "Show one lifelike solid ivory human sculpture wearing fitted shorts, full body with a margin, "
+    + "orthographic view, plain dark background, no base or text. Keep the same figure across poses. "
+    + "Replace the reference pose entirely. Limb names are the person's own left and right. "
+    + "Directions run from each joint to the next, in the picture plane. Use neutral positions for unspecified parts. "
+    + directions.join(" ");
 }

@@ -66,7 +66,7 @@ export function createMovementCheck(preview = false) {
     positions.update(xy, dt);
     if (clip) {
       projected.update(movementAngles(lm, plane), dt);
-      clip.push(frame, current);
+      clip.push(frame);
     }
     return current;
   }
