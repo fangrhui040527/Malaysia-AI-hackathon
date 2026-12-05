@@ -8,7 +8,7 @@ import {
 import { mountPainMap } from "./painmap.js";
 import { mountBones2D } from "./bones2d.js";
 import { demoSession } from "./demo.js";
-import { demoMovement, movementHighlight, movementTable, positionHighlight } from "./movement.js";
+import { areaSummary, demoMovement, movementHighlight, movementTable, positionHighlight } from "./movement.js";
 import { reviewPoses } from "./motion-clip.js";
 import { makeShareCard, saveHistory, summarize } from "./share.js";
 import { api, mountPicker } from "/history/profiles.js";
@@ -125,7 +125,7 @@ function refreshGo() {
     msg = `${task} Start about ${distance.toFixed(1)} m from the laptop.`;
   }
   $("startLive").disabled = !ok;
-  $("startLive").textContent = general && motionTest ? "Start countdown" : "Start with camera";
+  $("startLive").textContent = general && motionTest ? "Check camera framing" : "Start with camera";
   $("startDemo").disabled = !ok;
   note(msg, false);
 }
@@ -176,7 +176,7 @@ async function startLive() {
 
 function liveUI() {
   const ids = ["video", "overlay", "guide", "count", "cue", "liveTitle", "liveMeta", "liveInstruction", "repNum", "repOf",
-    "symMeter", "symFill", "fatigueNote", "liveAngles", "liveNext", "mute", "liveCancel"];
+    "symMeter", "symFill", "fatigueNote", "liveAngles", "liveNext", "mute", "liveCancel", "framingMode","handStatus"];
   return Object.fromEntries(ids.map((id) => [id, $(id)]));
 }
 
@@ -191,11 +191,16 @@ function computeFlags() {
 async function showResults() {
   if (S.mode === "general") {
     S.flags = [];
-    const { demo, ranges } = S.session;
+    const { demo, ranges, partial } = S.session;
+    $("partialCapture").hidden = !partial;
+    if (partial) {
+      $("framingNote").textContent = `Tracking was limited at ${(partial.t/1000).toFixed(1)} s. ${partial.issue}. The replay and analysis may miss part of the movement.`;
+    }
     $("movementMeta").textContent = resultMeta("General body check");
     $("movementDemo").hidden = !demo;
     $("movementReferral").hidden = demo || !Object.values(safety().red_flags).some(Boolean);
     $("movementRanges").innerHTML = movementTable(ranges, true);
+    $("areaNotes").innerHTML = areaSummary(S.session.review);
     $("movementInsight").textContent = movementHighlight(ranges);
     $("positionInsight").textContent = positionHighlight(S.session.positions);
     show("movementResults");
@@ -630,6 +635,7 @@ function wire() {
   $("simple").addEventListener("change", refreshGo);
   $("startDemo").onclick = () => startDemo();
   $("startLive").onclick = () => startLive();
+  $("retryFraming").onclick = () => { again(); $("startLive").click(); };
   $("flags").addEventListener("click", (e) => {
     const bone = e.target.closest("[data-bone]")?.dataset.bone;
     if (bone) { selectBone(bone); $("viewer").scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
