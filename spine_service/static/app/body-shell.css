@@ -312,3 +312,17 @@ body:has(.bs-scan) { display: block; overflow: auto; font-size: 15px; }
 }
 .top #mute:hover { filter: brightness(.96); }
 .top #mute:focus-visible { outline: 3px solid var(--cb-primary); outline-offset: 2px; }
+
+/* Camera screens (body live, scan live) fill the window: no side menu, no top bar. */
+.bs-shell.bs-full { grid-template-columns: minmax(0, 1fr); background: var(--cb-bg); }
+.bs-full .bs-rail, .bs-full .bs-topbar { display: none; }
+.bs-full .bs-canvas { margin: 0; border-radius: 0; min-height: 100dvh; }
+.bs-full .screen-live { height: 100dvh; margin: 0; border-radius: 0; box-shadow: none; }
+.bs-full.bs-scan header.top { padding: 10px 20px; }
+.bs-full.bs-scan .stage { height: calc(100dvh - 68px); margin: 0; border-radius: 0; box-shadow: none; }
+@media (max-width: 760px) {
+  .bs-full .screen-live, .bs-full.bs-scan .stage { height: auto; min-height: 100dvh; }
+}
+
+/* Signed in: no "Save results to" profile picker (results go to My reports instead). */
+.bs-signed-in #profilePicker { display: none !important; }

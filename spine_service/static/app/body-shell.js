@@ -15,13 +15,14 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 
 // Pages that use this shell. Each lists its screens in priority order: the first one that is
 // not hidden sets the top-bar title (the last entry is the fallback, e.g. scan's live stage).
+// "full" marks a camera screen: it fills the window, without the side menu or top bar.
 const PAGES = {
   body: {
     href: "/body/",
     screens: [
       ["movementResults", "Body check · results", "Your results"],
       ["results", "Body check · results", "Your movement report"],
-      ["live", "Body check · live", "Do the drill in front of your camera"],
+      ["live", "Body check · live", "Do the drill in front of your camera", "full"],
       ["start", "Body check", "General body check"],
     ],
   },
@@ -30,7 +31,7 @@ const PAGES = {
     screens: [
       ["results", "Spine scan · results", "Your posture snapshot"],
       ["intro", "Spine scan", "Posture scan"],
-      [null, "Spine scan · live", "Hold each pose until it moves on"],
+      [null, "Spine scan · live", "Hold each pose until it moves on", "full"],
     ],
   },
 };
@@ -40,6 +41,11 @@ const PAGE = PAGES[PAGE_ID];
 const user = me();
 
 if (user && user.role === "user") {
+  // Signed-in results go to My reports, so the old "Save results to" profile picker is hidden.
+  // Forget any profile picked earlier so results are not saved to it unseen (the picker falls back to guest).
+  try { localStorage.removeItem("cuelab.profile"); } catch { /* private mode */ }
+  document.documentElement.classList.add("bs-signed-in");
+
   const nav = [
     ["/body/", "Body check", "run"],
     ["/scan/", "Spine scan", "spine"],
@@ -77,10 +83,11 @@ if (user && user.role === "user") {
   // Keep the top-bar title in step with whichever screen app.js is showing.
   const eyebrow = shell.querySelector("[data-eyebrow]");
   const title = shell.querySelector("[data-title]");
-  const screens = PAGE.screens.map(([id, e, t]) => [id ? document.getElementById(id) : null, e, t]);
+  const screens = PAGE.screens.map(([id, e, t, full]) => [id ? document.getElementById(id) : null, e, t, full]);
   const sync = () => {
-    const [, e, t] = screens.find(([el]) => !el || !el.hidden) ?? screens.at(-1);
+    const [, e, t, full] = screens.find(([el]) => !el || !el.hidden) ?? screens.at(-1);
     eyebrow.textContent = e; title.textContent = t;
+    shell.classList.toggle("bs-full", full === "full");
   };
   sync();
   const mo = new MutationObserver(sync);
