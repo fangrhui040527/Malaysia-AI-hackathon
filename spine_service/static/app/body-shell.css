@@ -222,3 +222,66 @@ body:has(.bs-scan) { display: block; overflow: auto; font-size: 15px; }
   .bs-scan .stage { height: auto; margin: 0; border-radius: 0; }
 }
 .panel #scanCancel { margin-top: auto; width: 100%; flex: none; }
+
+/* ======================= Movement summary (general check results) ======================= */
+.mr { max-width: 1320px; }
+.mr-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.mr-head h1 { margin: 0; font-size: 24px; display: flex; align-items: center; gap: 10px; }
+.mr-head .meta { margin: 4px 0 0; }
+.mr-head .actions { display: flex; gap: 8px; margin: 0; }
+.mr .block { padding: 20px 22px; margin: 0 0 18px; }
+.mr .block h2 { margin: 0 0 10px; font-size: 17px; }
+
+.mr-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: 18px; align-items: start; }
+.mr-grid:has(#motionModel[hidden]) { grid-template-columns: 1fr; }
+.mr-cardhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.mr-cardhead h2 { margin: 0 !important; }
+.mr-replay canvas { display: block; width: 100%; height: auto; border-radius: 18px; background: #0d1633; margin: 12px 0; }
+.mr-replay .replay-options { gap: 10px; }
+.mr-replay #motionFrame { flex: 1; min-width: 140px; }
+.mr-legend { display: flex; gap: 16px; margin: 10px 0 0; font-size: 12.5px; color: var(--cb-muted); }
+.mr-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.mr-legend .k { width: 14px; height: 4px; border-radius: 2px; }
+.mr-legend .k.red { background: #ff495e; } .mr-legend .k.grey { background: #8ea0bd; }
+
+.mr-side { display: grid; gap: 0; }
+.mr-glance { background: var(--cb-grad-blue) !important; color: #fff; border: 0 !important; }
+.mr-glance h2 { color: rgba(255, 255, 255, .75); font-size: 11px !important; letter-spacing: .14em; text-transform: uppercase; }
+.mr-big { margin: 0; font-size: 19px; font-weight: 600; line-height: 1.35; }
+#positionInsight { display: none; } /* long, camera-noise-sensitive detail; the replay shows it better */
+
+/* Areas: short cards, no long explainer. */
+.mr-areas #areaNotes > details:last-child { display: none; } /* "How the app chooses an area" (see About these results) */
+.mr-areas #areaNotes article { border: 0; margin: 10px 0; padding: 14px 16px; border-radius: 16px; background: var(--cb-bad-soft); }
+.mr-areas #areaNotes article h3 { margin: 0 0 6px; font-size: 15px; color: var(--cb-bad); }
+.mr-areas #areaNotes article > p { font-size: 13px; color: #5b4643; }
+.mr-areas #areaNotes strong { color: var(--cb-ink); }
+.mr-areas #areaNotes li { font-size: 13.5px; }
+.mr-areas #areaNotes details { font-size: 13px; margin: 6px 0 0; }
+.mr-areas #areaNotes summary { color: var(--cb-primary); }
+.mr-areas #areaNotes > p { color: var(--cb-muted); font-size: 13.5px; }
+
+#motionCards button { border-radius: 16px; background: #f7f9fc; border-color: var(--cb-line); }
+#motionCards button[aria-pressed="true"] { border-color: var(--cb-primary); box-shadow: 0 0 0 3px rgba(47, 86, 224, .12); }
+.mr details > summary { cursor: pointer; color: var(--cb-primary); font-weight: 600; font-size: 13.5px; }
+
+/* Angle table: lighter, easier to scan. */
+.mr .angle-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.mr .angle-table th, .mr .angle-table td { padding: 10px 8px; border-bottom: 1px solid var(--cb-line); text-align: left; vertical-align: top; }
+.mr .angle-table thead th { color: var(--cb-muted); font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; }
+.mr .angle-table small { color: var(--cb-muted); font-size: 11.5px; }
+.mr .angle-bar { background: #e5eaf3; }
+.mr .angle-bar i { background: var(--cb-primary); }
+
+.mr-about { margin: 4px 0 10px; padding: 14px 18px; border-radius: 18px; background: #fff; border: 1px solid var(--cb-line); }
+.mr-about ul { margin: 10px 0 0; padding-left: 18px; color: var(--cb-muted); font-size: 13px; display: grid; gap: 6px; }
+.mr .fine { font-size: 12px; }
+
+@media (max-width: 900px) {
+  .mr-grid { grid-template-columns: 1fr; }
+}
+@media print {
+  .mr-grid { grid-template-columns: 1fr; }
+  .mr-head .actions, .mr-about { display: none; }
+  .mr-glance { background: #fff !important; color: #000; border: 1px solid #ccc !important; }
+}

@@ -19,6 +19,7 @@ const PAGES = {
   body: {
     href: "/body/",
     screens: [
+      ["movementResults", "Body check · results", "Your results"],
       ["results", "Body check · results", "Your movement report"],
       ["live", "Body check · live", "Do the drill in front of your camera"],
       ["start", "Body check", "General body check"],
