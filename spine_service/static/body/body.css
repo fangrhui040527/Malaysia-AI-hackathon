@@ -123,24 +123,25 @@ input, select {
 
 /* Free movement */
 #movementResults { max-width: 860px; }
-#savedAnalysis, #movementResults:has(#motionTest:not([hidden])) { max-width: 1064px; }
-#motionControls label, .frame-control { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+#movementResults:has(#motionTest:not([hidden])) { max-width: 1064px; }
+.replay-options { display: flex; justify-content: center; flex-wrap: wrap; align-items: center; gap: 12px; }
+.replay-options label { display: flex; align-items: center; gap: 8px; font-size: 15px; }
 #motionCards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin: 16px 0; }
-#motionCards > div { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; text-align: center; overflow: hidden; padding-top: 8px; }
-#motionCards canvas, #motionCards img { display: block; width: 100%; height: auto; margin-top: 8px; }
-#motionCards img { transform: scaleX(-1); }
-#motionCards small { display: block; color: var(--muted); overflow-wrap: anywhere; }
-#motionCards a { display: block; padding: 8px 0; }
-#gifBudget:empty { display: none; }
-@media (max-width: 520px) { #motionCards { grid-template-columns: 1fr; } }
-.frame-control input { flex: 1; accent-color: var(--watch); padding: 0; }
+#motionCards button { display: block; text-align: center; overflow: hidden; padding: 8px 0 0; }
+#motionCards button[aria-pressed="true"] { border-color: var(--accent); }
+#motionCards canvas { display: block; width: 100%; height: auto; margin-top: 8px; }
+#motionFrame { flex: 1; min-width: 120px; accent-color: var(--accent); padding: 0; }
+#motionCanvas { display: block; width: min(100%, 86vh); margin: 12px auto; border-radius: 12px; }
+#motionModel .meta { margin-top: 12px; }
+#motionStatus:empty { display: none; }
+@media (max-width: 520px) {
+  #motionFrame { flex-basis: 100%; order: -1; }
+  #motionCards button { font-size: 13px; }
+  #motionModel { padding-inline: 8px; }
+}
 #movementResults h1 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 #movementInsight { font-size: 19px; }
 #motionModel { margin-top: 16px; }
-#motionStatus + #motionPreview { margin-top: 12px; }
-#motionPreview { text-align: center; }
-#motionGif { display: block; max-width: 100%; max-height: max(360px, 55vh); border-radius: 12px; margin: 12px auto; }
-#motionPreview .actions, #modelLinks { display: flex; justify-content: center; flex-wrap: wrap; align-items: center; gap: 14px; margin: 12px 0; }
 #motionTest details { margin-top: 16px; }
 #motionTest summary { cursor: pointer; color: var(--accent); }
 @media print { #motionTest, #motionModel, #trackingTitle { display: none; } }

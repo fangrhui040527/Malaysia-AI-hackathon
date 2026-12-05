@@ -4,11 +4,9 @@ import base64
 import hashlib
 import json
 import secrets
-import sqlite3
 import ssl
 import threading
 import time
-from contextlib import closing
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
@@ -247,36 +245,13 @@ class Hi3DClient:
 
     def call_tool(self, name: str, arguments: dict) -> dict:
         if name == "cuelab_saved_skeleton":
-            # Optional offline replay. Never forward this request to Hi3D.
-            path = self.store.with_name("saved-skeleton.json")
-            try:
-                replay = json.loads(path.read_text(encoding="utf-8"))
-            except FileNotFoundError:
-                replay = None
-            except (OSError, ValueError) as exc:
-                raise Hi3DError("Couldn't read the saved skeleton on this device.") from exc
-            return {"structuredContent": {"replay": replay}}
+            # Old tabs must never receive a model from a different recording.
+            return {"structuredContent": {"replay": None}}
         if name in ("cuelab_pose_budget", "cuelab_reserve_pose_gif"):
-            return {"structuredContent": self._pose_budget(name == "cuelab_reserve_pose_gif")}
+            raise Hi3DError("Paid webcam generation is disabled. Reload the page for local skeleton playback.")
         with self.lock:
             self._ensure_session()
             return self._rpc("tools/call", {"name": name, "arguments": arguments})
-
-    def _pose_budget(self, reserve: bool) -> dict:
-        # Local to the webcam test. Reserve the entire six-task estimate
-        # atomically across tabs/restarts before making any paid calls.
-        self.store.parent.mkdir(parents=True, exist_ok=True)
-        with closing(sqlite3.connect(self.store.with_name("pose-credits.db"))) as db, db:
-            db.execute("CREATE TABLE IF NOT EXISTS reservations (credits INTEGER NOT NULL)")
-            if reserve:
-                db.execute("BEGIN IMMEDIATE")
-            remaining = 100 - db.execute("SELECT COALESCE(SUM(credits), 0) FROM reservations").fetchone()[0]
-            if reserve:
-                if remaining < 45:
-                    raise Hi3DError(f"Only {remaining} credits remain in the 100-credit webcam test budget.")
-                db.execute("INSERT INTO reservations VALUES (45)")
-                remaining -= 45
-            return {"remaining": remaining, "reserved": 45 if reserve else 0}
 
 
 def _parse_reply(r: httpx.Response, msg_id: int) -> dict:

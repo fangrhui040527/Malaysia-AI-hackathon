@@ -9,29 +9,12 @@ import { mountPainMap } from "./painmap.js";
 import { mountBones2D } from "./bones2d.js";
 import { demoSession } from "./demo.js";
 import { demoMovement, movementHighlight, movementTable, positionHighlight } from "./movement.js";
-import { checkBudget, gifCost, reviewPoses, showSavedSkeleton } from "./hi3d-poses.js";
+import { reviewPoses } from "./motion-clip.js";
 import { makeShareCard, saveHistory, summarize } from "./share.js";
 import { api, mountPicker } from "/history/profiles.js";
 
 const $ = (id) => document.getElementById(id);
 const motionTest = new URLSearchParams(location.search).get("preview") === "motion";
-let autoGif = false;
-
-async function refreshGifBudget() {
-  if (!motionTest || new URLSearchParams(location.search).has("video")) return;
-  autoGif = false;
-  refreshGo();
-  try {
-    const remaining = await checkBudget();
-    autoGif = remaining >= gifCost;
-    $("gifBudget").textContent = autoGif
-      ? "Starting approves 3 Hi3D skeleton images at 10 credits each and 3 private models at 5 each. Only pose descriptions leave this device. Keep this tab open while your GIF is made."
-      : `No new Hi3D model for this check. A three-pose GIF needs ${gifCost} credits and ${remaining} remain in the test budget.`;
-  } catch {
-    $("gifBudget").textContent = "Couldn’t check the Hi3D budget. Tracking is free.";
-  }
-  refreshGo();
-}
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const MODE_INFO = {
@@ -142,8 +125,7 @@ function refreshGo() {
     msg = `${task} Start about ${distance.toFixed(1)} m from the laptop.`;
   }
   $("startLive").disabled = !ok;
-  $("startLive").textContent = general && motionTest
-    ? (autoGif ? `Start countdown & approve ${gifCost} credits` : "Start countdown") : "Start with camera";
+  $("startLive").textContent = general && motionTest ? "Start countdown" : "Start with camera";
   $("startDemo").disabled = !ok;
   note(msg, false);
 }
@@ -166,7 +148,6 @@ async function startDemo() {
 
 async function startLive() {
   if (S.busy) return;
-  const approved = autoGif && S.mode === "general";
   S.busy = true;
   $("start").inert = true;
   let capture;
@@ -184,7 +165,7 @@ async function startLive() {
     const session = await capture.runLive({ mode: S.mode, ctx: ctx(), ui: liveUI(), motionTest });
     if (!session) { show("start"); return; } // cancelled
     S.session = session;
-    await showResults(approved);
+    await showResults();
   } catch (err) {
     show("start");
     note(err?.message || String(err), true);
@@ -207,7 +188,7 @@ function computeFlags() {
   S.flags = mergeFlags(rule, extra);
 }
 
-async function showResults(approved = false) {
+async function showResults() {
   if (S.mode === "general") {
     S.flags = [];
     const { demo, ranges } = S.session;
@@ -220,7 +201,7 @@ async function showResults(approved = false) {
     show("movementResults");
     if (motionTest) {
       $("projectedRanges").innerHTML = movementTable(S.session.projected, true);
-      S.replayStop = reviewPoses(S.session, approved);
+      S.replayStop = reviewPoses(S.session);
     }
     return;
   }
@@ -641,7 +622,6 @@ function again() {
   S.coach = null;
   show("start");
   refreshGo();
-  refreshGifBudget();
 }
 
 // ---------- wiring ----------
@@ -686,18 +666,6 @@ function wire() {
 }
 
 async function init() {
-  if (motionTest && new URLSearchParams(location.search).get("saved") === "1") {
-    $("start").hidden = true;
-    $("savedAnalysis").hidden = false;
-    $("savedResult").append($("motionStatus"), $("motionPreview"));
-    $("motionStatus").textContent = "Opening the saved Hi3D skeleton…";
-    try {
-      $("motionStatus").textContent = await showSavedSkeleton() ? "" : "No saved skeleton on this device.";
-    } catch (err) {
-      $("motionStatus").textContent = err.message;
-    }
-    return;
-  }
   $("motionTest").hidden = $("testMode").hidden = !motionTest;
   $("motionModel").hidden = $("trackingTitle").hidden = !motionTest;
   buildModes();
@@ -711,7 +679,6 @@ async function init() {
     return;
   }
   buildSafety();
-  await refreshGifBudget();
   refreshGo();
   mountPicker($("profilePicker"), {
     onChange: (p) => { // fill the age from the profile when it is blank
