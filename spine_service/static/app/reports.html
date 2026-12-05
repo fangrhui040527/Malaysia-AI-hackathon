@@ -8,6 +8,12 @@
 <link rel="icon" href="/app/logo-stacked.svg">
 <link rel="stylesheet" href="/app/theme.css">
 <link rel="stylesheet" href="/app/report-view.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
 <style>
   .split { display: grid; grid-template-columns: minmax(280px, 350px) 1fr; gap: 20px; align-items: start; }
   .side { display: grid; gap: 12px; }
@@ -36,9 +42,11 @@
 <script type="module">
   import { requireUser, reports, report, deleteReport, appointments, shareReport, DOCTORS, CARE_TYPES, fmtDate, fmtWhen, levelPill, esc } from "/app/store.js";
   import { mountShell, ICON, toast } from "/app/shell.js";
-  import { renderReport } from "/app/report-view.js";
+  import { renderReport, wireReport } from "/app/report-view.js";
+  import { restoreAfterHi3d } from "/app/personal-spine.js";
   const user = requireUser("user");
-  let filter = "all";
+  const hi3dResult = restoreAfterHi3d(); // back from the Hi3D login: same report, with a note
+  let filter = "all", unwire = () => {};
 
   function drawList() {
     const sel = location.hash.slice(1);
@@ -57,6 +65,7 @@
     const rs = drawList();
     const r = report(location.hash.slice(1)) || rs[0];
     const el = document.getElementById("detail");
+    unwire(); unwire = () => {};
     if (!r || r.userId !== user.id) { el.innerHTML = `<div class="empty" style="align-self:center">Pick a report on the left.</div>`; return; }
     const accepted = appointments({ userId: user.id }).filter((a) => a.status === "accepted");
     el.innerHTML = renderReport(r) + `
@@ -72,6 +81,7 @@
         <a class="btn soft" href="${r.kind === "body" ? "/body/" : "/scan/"}">${ICON.camera}Scan again</a>
         <button class="btn ghost danger" id="del">Delete this report</button>
       </div>`;
+    unwire = wireReport(el, r, { canMake: true });
     el.querySelectorAll("[data-send]").forEach((b) => b.addEventListener("click", () => { shareReport(b.dataset.send, r.id); toast("Report sent to the doctor"); drawDetail(); }));
     el.querySelector("#del").addEventListener("click", () => {
       if (!confirm("Delete this report? Doctors you sent it to will no longer see it.")) return;
@@ -88,6 +98,7 @@
     }));
     addEventListener("hashchange", drawDetail);
     drawDetail();
+    if (hi3dResult) toast(hi3dResult === "connected" ? "Hi3D connected" : "Hi3D login didn't finish. Try again.");
   }
 </script>
 </body>

@@ -65,13 +65,25 @@ export function cameraError(err) {
   return `Could not start the camera (${name || err}).`;
 }
 
-import { saveResult } from "/app/store.js";
+import { saveResult, updateResult } from "/app/store.js";
 
 /**
  * Sends a result to the Expo app when running inside it, and saves it to the signed-in
  * user's reports when they agreed to automatic saving at login (angles and flags only).
+ * Returns the saved report's id, or null when nothing was saved.
  */
 export function postToApp(type, payload) {
-  try { if (/-result$/.test(type) && saveResult(type, payload)) document.dispatchEvent(new CustomEvent("cuelab:saved", { detail: { type } })); } catch { /* ignore */ }
+  let saved = null;
+  try {
+    saved = /-result$/.test(type) ? saveResult(type, payload) : null;
+    if (saved) document.dispatchEvent(new CustomEvent("cuelab:saved", { detail: { type } }));
+  } catch { /* ignore */ }
   try { window.ReactNativeWebView?.postMessage(JSON.stringify({ source: "cuelab", type, payload })); } catch { /* ignore */ }
+  return saved?.id ?? null;
+}
+
+/** Adds later parts of a result (coach answer, explanation, History id) to the report postToApp saved. */
+export function addToSaved(reportId, update) {
+  if (!reportId) return;
+  try { updateResult(reportId, update); } catch { /* ignore */ }
 }

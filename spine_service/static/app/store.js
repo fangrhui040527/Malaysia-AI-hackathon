@@ -64,13 +64,31 @@ export function saveResult(type, payload) {
   return r;
 }
 
-const MODE_NAMES = { badminton: "Badminton", tennis: "Tennis", basketball: "Basketball", running: "Running", swimming: "Swimming (dryland)", pickleball: "Pickleball", posture: "Everyday posture", kids: "Kids posture" };
-function titleFor(kind, p) {
+/**
+ * Adds what arrives after the result screen opens (the coach's answer, an AI explanation, the History
+ * session id) to a saved report. `update(payload)` returns the new payload. Returns the report or null.
+ */
+export function updateResult(id, update) {
+  let out = null;
+  const all = read(K.reports, []).map((r) => {
+    if (r.id !== id) return r;
+    const payload = update({ ...(r.payload || {}) });
+    out = { ...r, payload, title: titleFor(r.kind, payload), level: levelFor(r.kind, payload) };
+    return out;
+  });
+  if (out) write(K.reports, all);
+  return out;
+}
+
+const MODE_NAMES = { general: "General body", badminton: "Badminton", tennis: "Tennis", basketball: "Basketball", running: "Running", swimming: "Swimming (dryland)", pickleball: "Pickleball", posture: "Everyday posture", kids: "Kids posture" };
+export function titleFor(kind, p) {
   if (kind === "spine") return "Spine posture scan";
   const m = String(p.mode || "");
   return `${MODE_NAMES[m] || (m ? m[0].toUpperCase() + m.slice(1).replace(/[-_]/g, " ") : "Movement")} check`;
 }
-function levelFor(kind, p) {
+export function levelFor(kind, p) {
+  // A general check has no rules or flags: its highlighted moments are worth a look, not a warning.
+  if (kind === "body" && p.mode === "general") return p.review?.areas?.length ? "watch" : "ok";
   const levels = kind === "body"
     ? (p.flags || []).map((f) => f.level)
     : [...(p.summary?.regions || []).map((r) => r.status), ...(p.summary?.conditions || []).map((c) => ({ likely: "check", possible: "watch" }[c.level]))];
@@ -80,6 +98,11 @@ function levelFor(kind, p) {
 /** Short lines describing a saved report, for cards and the doctor's view. */
 export function findings(r) {
   const p = r.payload || {};
+  if (r.kind === "body" && p.mode === "general") {
+    return (p.review?.areas || []).map((a) => ({
+      text: `${a.label}${a.projected ? " · elbow above shoulder" : a.angle != null ? ` · about ${Math.round(a.angle)}°` : ""}`, level: "watch",
+    }));
+  }
   if (r.kind === "body") return (p.flags || []).filter((f) => f.level !== "info").map((f) => ({ text: f.title + (f.side ? ` (${f.side})` : ""), level: f.level }));
   const s = p.summary || {};
   const out = (s.conditions || []).filter((c) => c.level === "likely" || c.level === "possible")

@@ -21,8 +21,14 @@ async function init() {
   $("profile").replaceChildren(new Option(profiles.length ? "Choose a profile…" : "No profiles yet", ""),
     ...profiles.map((p) => new Option(p.name, String(p.id))));
   $("profile").onchange = () => choose(Number($("profile").value) || null);
-  const remembered = profiles.find((p) => p.id === currentProfileId());
+  // /history/?session=ID (a link from My reports) opens that session under its own profile.
+  const wanted = Number(new URLSearchParams(location.search).get("session")) || null;
+  let target = null;
+  if (wanted) target = await api(`/sessions/${wanted}`).catch(() => null);
+  const remembered = profiles.find((p) => p.id === (target?.profile_id ?? currentProfileId()));
   if (remembered) { $("profile").value = String(remembered.id); await choose(remembered.id); }
+  if (target && remembered) await open(target.id);
+  else if (wanted) $("searchNote").textContent = "That saved session isn't in this computer's History.";
 }
 
 async function choose(id) {

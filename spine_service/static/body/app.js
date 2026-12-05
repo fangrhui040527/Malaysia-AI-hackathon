@@ -12,7 +12,7 @@ import { areaSummary, demoMovement, movementHighlight, movementTable, positionHi
 import { reviewPoses } from "./motion-clip.js";
 import { makeShareCard, saveHistory, summarize } from "./share.js";
 import { api, mountPicker } from "/history/profiles.js";
-import { postToApp } from "./mobile.js";
+import { addToSaved, postToApp } from "./mobile.js";
 
 const $ = (id) => document.getElementById(id);
 const motionTest = new URLSearchParams(location.search).get("preview") === "motion";
@@ -211,13 +211,15 @@ async function showResults() {
       $("projectedRanges").innerHTML = movementTable(S.session.projected, true);
       S.replayStop = reviewPoses(S.session);
     }
+    S.reportId = postToApp("body-result", generalReport());
     return;
   }
   show("results");
   computeFlags();
   const now = summarize(S.mode, S.flags);
   S.prev = S.session.demo ? null : saveHistory(now);
-  postToApp("body-result", { ...now, demo: !!S.session.demo });
+  const stats = { reps: S.session.blocks.reduce((n, b) => n + b.reps.length, 0), drills: S.session.blocks.length };
+  S.reportId = postToApp("body-result", { ...now, demo: !!S.session.demo, bones: boneHighlights(S.flags), stats });
   renderHead();
   renderStats();
   renderFlags();
@@ -233,7 +235,44 @@ async function showResults() {
   S.savedId = null;
   $("savedNote").textContent = "";
   await refreshCoach();
+  addToSaved(S.reportId, (p) => ({ ...p, coach: coachForReport() }));
   await saveSession();
+  if (S.savedId) addToSaved(S.reportId, (p) => ({ ...p, historyId: S.savedId }));
+}
+
+/**
+ * What a saved general check keeps: angle ranges and the highlighted moments, never frames or landmarks.
+ * The replay itself plays only on this screen.
+ */
+function generalReport() {
+  const { demo, ranges, positions, review, partial, clip } = S.session;
+  return {
+    mode: "general", date: new Date().toISOString(), demo: !!demo, ranges, positions,
+    review: {
+      areas: (review?.areas ?? []).map(({ id, label, part, side, angle, t, projected }) => ({ id, label, part, side, angle, t, projected })),
+      limited: review?.limited ?? [],
+    },
+    partial: partial ? { t: partial.t, issue: partial.issue } : null,
+    hands: clip ? (clip.handsUnavailable ? "unavailable" : "tracked") : null,
+    highlight: movementHighlight(ranges), position: positionHighlight(positions),
+  };
+}
+
+/** The coach's answer with exercise names and steps filled in, so a saved report reads on its own. */
+function coachForReport() {
+  const c = S.coach;
+  if (!c) return null;
+  const byId = Object.fromEntries((S.tables?.exercises?.exercises ?? []).map((e) => [e.id, e]));
+  const words = simple() || minor();
+  return {
+    headline: c.headline ?? "", source: c.source ?? "offline", red_flag: !!c.red_flag, refer_text: c.refer_text ?? "",
+    outlook: c.outlook ? { keep: c.outlook.keep ?? [], fix: c.outlook.fix ?? [], caveat: c.outlook.caveat ?? "" } : null,
+    exercises: c.red_flag ? [] : (c.exercises ?? []).filter((p) => byId[p.id]).map((p) => {
+      const e = byId[p.id];
+      return { name: words ? e.simple : e.name, dose: e.dose, why: p.why ?? "", steps: e.steps ?? [] };
+    }),
+    bones: (c.bones ?? []).map((b) => ({ bone: b.bone, why: b.why })),
+  };
 }
 
 async function saveSession() {
