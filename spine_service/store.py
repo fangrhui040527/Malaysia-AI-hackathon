@@ -12,7 +12,7 @@ import numpy as np
 
 from spine_service.contract import SpinalStatus
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # 2: personal_models (CREATE IF NOT EXISTS upgrades version 1 files in place)
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS profiles (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -46,6 +46,12 @@ CREATE INDEX IF NOT EXISTS reports_by_session ON reports (session_id);
 -- owner_id is a session id (spine_shape) or a report id (report_text); removed explicitly on delete.
 CREATE TABLE IF NOT EXISTS vectors (
   space TEXT NOT NULL, owner_id INTEGER NOT NULL, vec BLOB NOT NULL, PRIMARY KEY (space, owner_id));
+-- A spine scan's own Hi3D model (personal.py); the GLB itself is data/personal/<session_id>.glb.
+CREATE TABLE IF NOT EXISTS personal_models (
+  session_id INTEGER PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+  status TEXT NOT NULL CHECK (status IN ('quoted', 'running', 'ready', 'failed')),
+  quote_id TEXT, points REAL, task_id TEXT, progress INTEGER, model_page_url TEXT, error TEXT,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
 """
 
 
@@ -216,6 +222,33 @@ class Store:
     def reports_without_vectors(self) -> list[dict]:
         return self._rows("SELECT id, text FROM reports WHERE id NOT IN "
                           "(SELECT owner_id FROM vectors WHERE space = 'report_text') ORDER BY id")
+
+    # ---------- personal Hi3D models ----------
+    PERSONAL_FIELDS = ("status", "quote_id", "points", "task_id", "progress", "model_page_url", "error")
+
+    def get_personal(self, session_id: int) -> dict | None:
+        rows = self._rows("SELECT * FROM personal_models WHERE session_id = ?", (session_id,))
+        return rows[0] if rows else None
+
+    def put_personal(self, session_id: int, **fields):
+        """Insert or update; fields not given keep their stored value."""
+        unknown = set(fields) - set(self.PERSONAL_FIELDS)
+        if unknown:
+            raise ValueError(f"unknown fields: {sorted(unknown)}")
+        now = now_iso()
+        with self.lock, self.db:
+            if self.get_personal(session_id) is None:
+                cols = ["session_id", *fields, "created_at", "updated_at"]
+                self.db.execute(f"INSERT INTO personal_models ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
+                                (session_id, *fields.values(), now, now))
+            else:
+                sets = ", ".join(f"{k} = ?" for k in [*fields, "updated_at"])
+                self.db.execute(f"UPDATE personal_models SET {sets} WHERE session_id = ?",
+                                (*fields.values(), now, session_id))
+
+    def personal_with_status(self, status: str) -> list[int]:
+        return [r["session_id"] for r in self._rows(
+            "SELECT session_id FROM personal_models WHERE status = ? ORDER BY session_id", (status,))]
 
     # ---------- vectors ----------
     def put_vector(self, space: str, owner_id: int, vec: np.ndarray):

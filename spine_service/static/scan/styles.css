@@ -134,6 +134,15 @@ kbd { font: 600 13px ui-monospace, monospace; border: 1px solid #4b5d7a; border-
 .spine3d-tools .seg span { color: var(--muted); font-size: 13px; margin-right: 4px; }
 .spine3d .spine3d-tools button { font-size: 14px; padding: 6px 11px; border-radius: 9px; }
 .spine3d-tools button[aria-pressed="true"] { background: #29415e; border-color: var(--accent); }
+.personal { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: #0d1626; }
+.personal p { margin: 0; font-size: 15px; line-height: 1.45; }
+.personal-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.personal-actions:not(:has(:not([hidden]))) { display: none; }
+.personal-actions button { font-size: 15px; padding: 8px 14px; }
+.personal .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.personal .seg[hidden] { display: none; }
+.personal .seg button { font-size: 14px; padding: 6px 11px; border-radius: 9px; }
+.personal .seg button[aria-pressed="true"] { background: #29415e; border-color: var(--accent); }
 .spine3d-hint { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
 @media (max-width: 900px) { .result-body { grid-template-columns: 1fr; } }
 

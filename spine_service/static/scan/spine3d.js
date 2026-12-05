@@ -16,8 +16,10 @@ import {
   scaleAngles, threeRotation,
 } from "./spinemap.js";
 
-// First file that exists wins: split parts, then the web preview, then the full-quality original.
-export const MODEL_CANDIDATES = ["models/spine-parts.glb", "models/spine-hi3d-preview.glb", "models/spine-hi3d.glb"];
+// First file that exists wins: split parts, then the web preview, then the full-quality original. Resolved
+// against this module, so pages outside /scan/ (history) find the same models.
+export const MODEL_CANDIDATES = ["models/spine-parts.glb", "models/spine-hi3d-preview.glb", "models/spine-hi3d.glb"]
+  .map((path) => new URL(path, import.meta.url).href);
 export const SCALES = [1, 2, 3];
 const TONES = { watch: 0xf7d079, check: 0xff9b84 };
 // Hi3D's split ("split-to-print") colours every part differently; show one bone colour instead.
@@ -38,8 +40,16 @@ async function firstExisting(urls) {
   return null;
 }
 
-/** Mounts the viewer in `el`. Returns { ready, setPosed(bool), setScale(k), setView(name), dispose() }. */
-export function mountSpine(el, summary = null) {
+// Pictures for Hi3D, in the order the standard spine's own source pictures used: front, back, left, right.
+// The model's front faces +Z, so the person's left side is +X.
+export const SNAPSHOT_VIEWS = [["front", 0], ["back", Math.PI], ["left", Math.PI / 2], ["right", -Math.PI / 2]];
+// Like the source pictures: a shaded bone colour that stands out from the white page, spine filling ~90% of the height.
+const SNAPSHOT_BONE = { color: 0xd9c9a3, roughness: 0.55, metalness: 0 };
+const SNAPSHOT_R = 2.15, SNAPSHOT_EXPOSURE = 0.8;
+
+/** Mounts the viewer in `el`. Returns { ready, setPosed(bool), setScale(k), setView(name), snapshots(), dispose() }.
+ *  `modelUrl` shows that one model as it is (a scan's own Hi3D spine): no tint, no posing. */
+export function mountSpine(el, summary = null, { modelUrl = null } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -66,7 +76,7 @@ export function mountSpine(el, summary = null) {
   controls.addEventListener("start", () => { controls.autoRotate = false; turn = null; });
 
   const lineMats = [];
-  let rig = null, ghost = null, guide = null, labels = [], posed = false, scale = 2, turn = null;
+  let rig = null, ghost = null, guide = null, labels = [], posed = false, scale = 2, turn = null, bone = null;
   let w = 400, h = 480;
 
   const render = () => {
@@ -102,7 +112,7 @@ export function mountSpine(el, summary = null) {
 
   let real = {};
   const ready = (async () => {
-    const url = await firstExisting(MODEL_CANDIDATES);
+    const url = modelUrl ?? await firstExisting(MODEL_CANDIDATES);
     if (!url) throw new Error("No 3D spine model on this computer yet (see docs: Hi3D spine model).");
     const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
     const model = gltf.scene;
@@ -119,8 +129,8 @@ export function mountSpine(el, summary = null) {
     const meshes = [];
     model.traverse((o) => { if (o.isMesh) meshes.push(o); });
     let tinted = 0;
-    if (meshes.length > 1) {
-      const bone = new THREE.MeshStandardMaterial(BONE);
+    if (meshes.length > 1 && !modelUrl) {
+      bone = new THREE.MeshStandardMaterial(BONE);
       meshes.forEach((m) => { m.material = bone; });
       const parts = measureParts(meshes);
       if (summary) tinted = tintRegions(parts, summary);
@@ -132,6 +142,14 @@ export function mountSpine(el, summary = null) {
       guide = makeGuide(lineMats, w, h);
       scene.add(guide.group);
       labels = makeLabels(overlay, rig, real, summary);
+    } else {
+      // One model shown as it is (e.g. a shape-only Hi3D model): plain bone colour where it has no texture.
+      // Shape-only Hi3D files carry no surface normals, which light as solid black; compute them here.
+      const plain = new THREE.MeshStandardMaterial(BONE);
+      meshes.forEach((m) => {
+        if (!m.geometry.attributes.normal) m.geometry.computeVertexNormals();
+        if (!m.material?.map) m.material = plain;
+      });
     }
     render();
     return {
@@ -218,6 +236,42 @@ export function mountSpine(el, summary = null) {
     },
     /** Current lean of the drawn neck line from vertical (degrees, forward positive), or null. */
     neckLeanDeg: () => (rig?.neck ? rig.neck.lean() : null),
+    /** PNG data URLs in SNAPSHOT_VIEWS order: the spine bent at the scan's real angles (not exaggerated),
+     *  plain bone colour on white, no outline or labels. The input for this person's own Hi3D spine. */
+    snapshots(size = 1024) {
+      if (!rig) throw new Error("This 3D model can't be bent to a scan");
+      renderer.setAnimationLoop(null);
+      const keep = { position: camera.position.clone(), target: controls.target.clone() };
+      rig.pose(anglesFor(1));
+      rig.paint(null);
+      const shade = new THREE.MeshStandardMaterial(SNAPSHOT_BONE);
+      for (const m of rig.meshes) m.material = shade;
+      ghost.visible = false;
+      guide.group.visible = false;
+      scene.background = new THREE.Color(0xffffff);
+      const exposure = renderer.toneMappingExposure;
+      renderer.toneMappingExposure = SNAPSHOT_EXPOSURE;
+      renderer.setPixelRatio(1);
+      renderer.setSize(size, size, false);
+      camera.aspect = 1;
+      camera.updateProjectionMatrix();
+      const shots = SNAPSHOT_VIEWS.map(([, az]) => {
+        camera.position.set(SNAPSHOT_R * Math.sin(az), CAM_Y, SNAPSHOT_R * Math.cos(az));
+        camera.lookAt(0, 0, 0);
+        renderer.render(scene, camera);
+        return renderer.domElement.toDataURL("image/png");
+      });
+      shade.dispose();
+      scene.background = null;
+      renderer.toneMappingExposure = exposure;
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      camera.position.copy(keep.position);
+      controls.target.copy(keep.target);
+      apply(); // back to what the person was looking at (pose, colours, outline)
+      resize();
+      renderer.setAnimationLoop(render);
+      return shots;
+    },
     /** Turn the camera to "front", "side", "back" or "neck" (side close-up of the neck). */
     setView(name) {
       controls.autoRotate = false;
@@ -352,7 +406,7 @@ function buildRig(model, parts, bone) {
 
   const heatMats = HEAT.map((c) => (c ? new THREE.MeshStandardMaterial({ ...BONE, color: c, emissive: c, emissiveIntensity: 0.22 }) : bone));
   return {
-    groups, mids, neck,
+    groups, mids, neck, meshes: parts.map((p) => p.mesh),
     pose(angles) {
       for (const [id, g] of groups) g.rotation.set(...threeRotation(angles?.[id] ?? [0, 0, 0]));
       model.updateMatrixWorld(true);
