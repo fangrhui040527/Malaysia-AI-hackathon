@@ -3,7 +3,6 @@
 
 const TITLES = {
   scoliosis: "Scoliosis (sideways curve)",
-  uneven_side_bend: "Uneven side bending",
   kyphosis: "Rounded upper back (kyphosis)",
   hyperlordosis: "Deep lower-back curve (lordosis)",
   flat_back: "Flat lower back",
@@ -20,12 +19,6 @@ const LINES = {
     possible: "A sideways curve may be present. Worth a check with a doctor or physiotherapist.",
     likely: "A clear sideways curve shows in this scan. Please see a doctor; an X-ray can measure it properly.",
   },
-  uneven_side_bend: {
-    low: "Bends about as far to each side.",
-    possible: "Bends a little further to one side. Keep an eye on it.",
-    likely: "Bends clearly further to one side. Worth a check with a physiotherapist; it can go with a sideways "
-      + "curve or with tight muscles.",
-  },
   default: {
     low: "Within the typical range in this scan.",
     possible: "A bit more than typical. Keep an eye on it.",
@@ -40,7 +33,6 @@ export function conditionView(c) {
   if (c.angle_deg != null) {
     angle = `≈ ${Math.round(c.angle_deg)}°`;
     if (c.id === "scoliosis" && c.pattern) angle += ` (${PATTERNS[c.pattern] ?? c.pattern})`;
-    if (c.id === "uneven_side_bend") angle += " difference";
   }
   return {
     title: TITLES[c.id] ?? c.id,

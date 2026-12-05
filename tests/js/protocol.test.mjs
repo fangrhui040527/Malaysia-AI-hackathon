@@ -29,43 +29,15 @@ const SIDE = {
   [LM.NOSE]: [0.55, 0.12], [LM.L_EAR]: [0.505, 0.11], [LM.R_EAR]: [0.495, 0.11],
 };
 const ARMS = { ...FRONT, [LM.L_WR]: [0.9, 0.26], [LM.R_WR]: [0.1, 0.26] };
-// Back to the camera, upper body shifted sideways: torso 0.25 long, shoulders 0.08 over -> about 18 degrees.
-// Seen from behind, the person's left is the image left.
-const shiftTop = (pts, dx) => Object.fromEntries(Object.entries(pts).map(([i, [x, y, v]]) =>
-  [i, Number(i) <= LM.R_WR ? [x + dx, y, v] : [x, y, v]]));
-const LEAN_LEFT = shiftTop(BACK, -0.08);
-const LEAN_RIGHT = shiftTop(BACK, 0.08);
+const BEND = {
+  ...BACK, [LM.L_SH]: [0.42, 0.52], [LM.R_SH]: [0.58, 0.52], [LM.NOSE]: [0.5, 0.6], [LM.L_EAR]: [0.47, 0.58], [LM.R_EAR]: [0.53, 0.58],
+};
 
 const step = (id) => STEPS.find((s) => s.id === id);
 
-test("step ids match the service contract (side bends replaced the forward bend)", () => {
+test("step ids match the service contract", () => {
   assert.deepEqual(STEPS.map((s) => s.id),
-    ["front_stance", "side_stance", "back_stance", "side_bend_left", "side_bend_right", "shoulder_abduction", "walking"]);
-  assert.equal(step("side_bend_left").repeats, 2);
-  assert.equal(step("side_bend_right").repeats, 2);
-});
-
-test("side bends: lean direction seen from behind", () => {
-  const left = analyzePose(pose(LEAN_LEFT), 1), right = analyzePose(pose(LEAN_RIGHT), 1);
-  assert.ok(left.back && left.leanDeg < -10 && left.leanLeft && !left.leanRight);
-  assert.ok(right.back && right.leanDeg > 10 && right.leanRight && !right.leanLeft);
-  assert.equal(evaluateStep(step("side_bend_left"), left, true).ok, true);
-  assert.equal(evaluateStep(step("side_bend_right"), right, true).ok, true);
-});
-
-test("side bends: standing straight or leaning the wrong way gets a hint", () => {
-  const upright = evaluateStep(step("side_bend_left"), analyzePose(pose(BACK), 1), true);
-  assert.equal(upright.failing, "leanLeft");
-  assert.equal(upright.message, "Slide your left hand down the side of your leg");
-  const wrong = evaluateStep(step("side_bend_left"), analyzePose(pose(LEAN_RIGHT), 1), true);
-  assert.equal(wrong.message, "Lean to your left, not your right");
-  const wrongR = evaluateStep(step("side_bend_right"), analyzePose(pose(LEAN_LEFT), 1), true);
-  assert.equal(wrongR.message, "Lean to your right, not your left");
-});
-
-test("side bends need the back to the camera", () => {
-  const facing = analyzePose(pose(shiftTop(FRONT, -0.08)), 1);
-  assert.equal(evaluateStep(step("side_bend_left"), facing, true).failing, "back");
+    ["front_stance", "side_stance", "back_stance", "forward_bend", "shoulder_abduction", "walking"]);
 });
 
 test("front pose passes front step and fails side/back", () => {
@@ -83,10 +55,12 @@ test("back and side poses are recognised", () => {
   assert.equal(evaluateStep(step("side_stance"), analyzePose(pose(SIDE), 1), true).ok, true);
 });
 
-test("arms out", () => {
+test("arms out and forward bend", () => {
   assert.ok(analyzePose(pose(ARMS), 1).arms);
   assert.ok(!analyzePose(pose(FRONT), 1).arms);
   assert.equal(evaluateStep(step("shoulder_abduction"), analyzePose(pose(ARMS), 1), true).ok, true);
+  assert.ok(analyzePose(pose(BEND), 1).bend);
+  assert.ok(!analyzePose(pose(BACK), 1).bend);
 });
 
 test("side view passes with the far knee hidden", () => {
@@ -108,6 +82,17 @@ test("side view with the head turned to the camera fails the head check", () => 
   assert.ok(analyzePose(pose(SIDE), 1).headAhead);
   // Only the side step cares where the head points.
   assert.ok(!step("front_stance").checks.includes("head"));
+});
+
+test("forward bend toward the camera: shoulders stay above hips but the torso foreshortens", () => {
+  // Real clip: shoulders 0.06 above hips, shoulder width about twice the visible torso.
+  const towardCamera = {
+    ...FRONT, [LM.L_SH]: [0.58, 0.44], [LM.R_SH]: [0.42, 0.44], [LM.NOSE]: [0.5, 0.42], [LM.L_EAR]: [0.53, 0.41], [LM.R_EAR]: [0.47, 0.41],
+  };
+  const a = analyzePose(pose(towardCamera), 1);
+  assert.ok(a.ratio > 1.5);
+  assert.ok(a.bend);
+  assert.equal(evaluateStep(step("forward_bend"), a, true).ok, true);
 });
 
 test("hints: not present, cut-off feet, too far, not still", () => {

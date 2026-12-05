@@ -4,7 +4,6 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from spine_service.app import FrameIn, create_app
-from spine_service.contract import SCAN_STEPS
 from spine_service.pipeline import Pipeline
 from spine_service.status import DEFAULT_THRESHOLDS, load_thresholds
 
@@ -36,5 +35,5 @@ def test_body_contract_served():
 def test_protocol_step_ids_match_frame_contract():
     allowed = set(FrameIn.model_fields["step"].annotation.__args__)
     ids = re.findall(r'id: "([a-z_]+)", short:', (SCAN / "protocol.js").read_text(encoding="utf-8"))
-    assert ids == list(SCAN_STEPS)
-    assert set(ids) <= allowed
+    assert ids == ["front_stance", "side_stance", "back_stance", "forward_bend", "shoulder_abduction", "walking"]
+    assert set(ids) == allowed

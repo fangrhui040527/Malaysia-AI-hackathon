@@ -45,14 +45,6 @@ def test_ws_forward_bend_carries_the_browser_rib_hump_estimate():
         assert "error" in ws.receive_json()
 
 
-@pytest.mark.parametrize("step", ["side_bend_left", "side_bend_right"])
-def test_ws_side_bend_steps_return_the_lean(step):
-    with client().websocket_connect("/ws/infer") as ws:
-        ws.send_json({"session_id": "s", "step": step, "timestamp_ms": 5, "image_b64": jpeg_b64()})
-        reply = ws.receive_json()
-        assert reply["step"] == step and reply["side_bend_deg"] is not None
-
-
 def test_ws_bad_message_returns_error_and_stays_open():
     with client().websocket_connect("/ws/infer") as ws:
         ws.send_text(json.dumps({"session_id": "s", "step": "nope", "timestamp_ms": 5, "image_b64": ""}))
@@ -117,18 +109,3 @@ def test_runtime_failure_replies_error_then_recovers():
         for expected in ["error", "regions"]:
             ws.send_json({"session_id": "s", "step": "walking", "timestamp_ms": 0, "image_b64": jpeg_b64()})
             assert expected in ws.receive_json()
-
-
-def test_tunnel_origin_only_trusted_when_opted_in():
-    from starlette.websockets import WebSocketDisconnect
-    pipe = Pipeline(lambda img: make_raw(upright_body(), straight_spine()), load_thresholds(DEFAULT_THRESHOLDS))
-    tunnel = {"origin": "https://qty-rec-demo.trycloudflare.com"}
-    with pytest.raises(WebSocketDisconnect):
-        with TestClient(create_app(pipe)).websocket_connect("/ws/infer", headers=tunnel):
-            pass
-    with TestClient(create_app(pipe, allow_tunnel=True)).websocket_connect("/ws/infer", headers=tunnel):
-        pass
-    with pytest.raises(WebSocketDisconnect):
-        with TestClient(create_app(pipe, allow_tunnel=True)).websocket_connect(
-                "/ws/infer", headers={"origin": "https://evil.trycloudflare.com.example"}):
-            pass

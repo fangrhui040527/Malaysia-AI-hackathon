@@ -13,7 +13,7 @@ Open [the interactive test bench](http://127.0.0.1:8001/debug), click **Load pub
 
 ## Guided scan (webcam)
 
-Open [the guided scan](http://127.0.0.1:8001/scan/), check the setup card, and click **Start scan**. The page walks one person through seven steps with large on-screen instructions and spoken cues: face the camera → turn sideways → back to the camera → bend to the left → bend to the right → arms out → walk toward the camera. MediaPipe Pose in the browser checks framing, orientation, stillness and, for the side bends, that the upper body leans at least 10° the right way; each step advances automatically after a steady 2-second hold (three holds per standing step, two per side bend, one 6-second walk). The side bends replaced the forward bend (Dec 2026); the service still accepts `forward_bend` frames from older clients. If a step will not pass after 10 seconds, **Space** captures anyway and **S** skips. Results show a plain-language card per region.
+Open [the guided scan](http://127.0.0.1:8001/scan/), check the setup card, and click **Start scan**. The page walks one person through the six steps with large on-screen instructions and spoken cues: face the camera → turn sideways → back to the camera → bend forward → arms out → walk toward the camera. MediaPipe Pose in the browser checks framing, orientation and stillness; each step advances automatically after a steady 2-second hold (three holds per standing step, one 6-second walk). If a step will not pass after 10 seconds, **Space** captures anyway and **S** skips. Results show a plain-language card per region.
 
 - Offline venue: run `uv run python -m scripts.setup_scan_assets` once to keep MediaPipe in `spine_service/static/scan/vendor/` (git-ignored). Without it, the page loads MediaPipe from the jsDelivr/Google CDN.
 - Rehearsal without a person: `/scan/?source=<image or video URL>` replaces the webcam, e.g. `/scan/?source=/debug/sample`.
@@ -23,14 +23,13 @@ The service binds only to `127.0.0.1:8001`. Use `--device cpu` for explicit CPU 
 
 ## Spinal conditions (camera screening)
 
-The results screen lists named conditions, each with an estimated angle and a level (low / possible / likely / not measured): scoliosis, uneven side bending, rounded upper back (kyphosis), deep lower-back curve (lordosis), flat lower back, forward head posture and pelvic tilt. These are camera estimates for screening, not diagnoses; only an X-ray can confirm a curve and its Cobb angle.
+The results screen lists named conditions, each with an estimated angle and a level (low / possible / likely / not measured): scoliosis, rounded upper back (kyphosis), deep lower-back curve (lordosis), flat lower back, forward head posture and pelvic tilt. These are camera estimates for screening, not diagnoses; only an X-ray can confirm a curve and its Cobb angle.
 
 - **Scoliosis** (`spine_service/scoliosis.py`): each back-view frame carries `back_profile`, the 7 spine points in the neck-to-hip frame (% of trunk length, x toward the person's right). The summary takes the per-point median, finds curves (offsets beyond 1.5% of trunk length), and reports the pattern (straight, C or S), each curve's direction, apex (upper / mid / lower back) and a Cobb-style angle between the most-tilted segments above and below the apex.
-- **Side bending**: each side-bend frame carries `side_bend_deg`, the tilt of the neck-to-hip spine line from vertical seen from behind (+ = toward the person's right). The summary's `side_bend` holds the median per side (holds leaning the wrong way are ignored) and their difference. The **Uneven side bending** card is low below 5°, possible 5–10°, likely above 10°; when possible or likely, the scoliosis card gets the hint "Bends unevenly to the sides" without changing its level (uneven bending can also come from tight muscles).
-- **Rib hump**: the guided scan no longer has the forward bend, so it no longer measures the rib hump. The service still accepts `trunk_rotation_deg` on `forward_bend` frames from older clients and uses it when present.
-- **Levels** (`spine_service/conditions.py`, cut-offs in `config/conditions.json`, uncalibrated): scoliosis is possible from 10°, likely above 20°, and at least possible with a rib hump of 7° or more (older scans). Side-view conditions use the `config/thresholds.json` bands (normal → low, watch → possible, check → likely); flat back is flagged below 5°.
+- **Rib hump**: during the forward bend the page turns on MediaPipe's body mask and measures the tilt of the bent back's top edge (`static/scan/ribhump.js`), a camera stand-in for a scoliosis meter. Only the number (`trunk_rotation_deg`, + = right side higher) is sent; the mask is never sent or kept. Works best with the camera at hip height.
+- **Levels** (`spine_service/conditions.py`, cut-offs in `config/conditions.json`, uncalibrated): scoliosis is possible from 10°, likely above 20°, and at least possible with a rib hump of 7° or more. Side-view conditions use the `config/thresholds.json` bands (normal → low, watch → possible, check → likely); flat back is flagged below 5°.
 - **Display**: condition cards, a back-view diagram of the spine line with apex and end-plate lines (`static/scan/curve-diagram.js`, sideways offsets drawn ×2), and the 3D spine posed with the back-view sideways bend. **Pose from my scan** turns to the back view when scoliosis is flagged.
-- Contract: `back_profile`, `trunk_rotation_deg`, `side_bend_deg`, `side_bend` and `conditions` are optional additions to SpinalStatus 1.0, and `side_bend_left` / `side_bend_right` are added steps; frames without them still summarize, with those conditions marked not measured. `SCAN_STEPS` in `contract.py` is the guided scan; a summary missing any of them is marked `incomplete_scan`.
+- Contract: `back_profile`, `trunk_rotation_deg` and `conditions` are optional additions to SpinalStatus 1.0; frames without them still summarize, with scoliosis marked not measured.
 
 ## Profiles and history (SQLite + FAISS)
 
@@ -42,17 +41,6 @@ Pick or create a profile under **Save results to** on the spine scan or body che
 - **Coach memory**: with a profile chosen, `/coach` and `/coach/ask` add that person's 3 most relevant saved reports (text only) to the request; Claude may note progress but cannot change today's flags. Answers to follow-up questions are stored with the session.
 - Routes: `GET /history/status`, `GET|POST /profiles`, `GET|DELETE /profiles/{id}`, `GET /profiles/{id}/sessions`, `POST /sessions/spine`, `POST /sessions/body`, `GET /sessions/{id}`, `GET /sessions/{id}/similar?scope=mine|all`, `GET /search?q=&profile_id=`. Writes are accepted only from the local UI origin. `--data-dir` moves the store.
 - This is personal health data in an unencrypted local file with no passwords: use it on a machine you control, and delete profiles when they are no longer needed.
-
-## Own 3D spine per scan (Hi3D)
-
-Every scan still starts from the same standard spine (`spine-parts.glb`), bent and coloured by the scan. When the scan is saved to a profile and Hi3D is connected, the results screen can also make **that scan's own 3D spine** with Hi3D:
-
-1. The page takes four pictures of the standard spine bent at the scan's real angles (front, back, left, right; plain bone on white, the same views the standard spine was made from). No picture of the person is sent.
-2. The service uploads them and asks Hi3D for the price (free): v3.0 "quality", shape only, private, currently 30 points.
-3. Nothing is charged until the person presses **Approve N points** (Hi3D requires approval of each price). Then Hi3D makes the model in a few minutes; the page shows progress.
-4. The model is saved as `data/personal/<session>.glb` and linked to the scan in SQLite (`personal_models`). The 3D viewer switches between **Standard spine** and **Your own 3D spine**; the history page shows it per scan. Deleting the profile deletes the files. Jobs still running when the service stops are picked up again on start.
-
-The own spine is a picture for explaining the result: Hi3D may smooth the curve, and the measured angles still come from the scan. First real run (2026-12-05, 30 points, test S-curve): ready in about 5 minutes; a 34 MB single-mesh GLB (2 million triangles, no surface normals, so the viewer computes them); the side-view curves were kept, the mild sideways S-curve came back weaker. Routes: `GET /sessions/{id}/personal-spine`, `POST …/personal-spine/quote` (four base64 PNGs), `POST …/personal-spine/approve` (`quote_id`), `GET /sessions/{id}/personal-spine.glb`. Code: `spine_service/personal.py`, `snapshots()` in `static/scan/spine3d.js`.
 
 ## 3D spine and Hi3D
 

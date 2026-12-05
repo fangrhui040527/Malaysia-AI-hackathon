@@ -2,6 +2,5 @@
   "_note": "UNCALIBRATED screening cut-offs for camera estimates. Scoliosis bands follow the clinical Cobb bands (10 deg = scoliosis, >20 deg = usually referred) and the 7 deg scoliometer referral point, but the camera angles have not been compared with X-rays yet. Side-view conditions use config/thresholds.json bands.",
   "scoliosis": {"possible_deg": 10, "likely_deg": 20, "trunk_rotation_possible_deg": 7},
   "flat_back": {"below_deg": 5},
-  "side_bend": {"possible_deg": 5, "likely_deg": 10},
   "noise_pct": 1.5
 }

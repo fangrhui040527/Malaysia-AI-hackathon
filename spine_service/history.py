@@ -23,7 +23,6 @@ class SearchOff(RuntimeError):
 class History:
     def __init__(self, store: Store, data_dir, embedder=None):
         self.store, self.embedder = store, embedder
-        self.personal_dir = Path(data_dir) / "personal"
         faiss_dir = Path(data_dir) / "faiss"
         self.shape = VectorIndex(faiss_dir / f"{SHAPE}.index", SHAPE_DIM, "l2")
         self.text = VectorIndex(faiss_dir / f"{TEXT}.index", embedder.dim, "cosine") if embedder else None
@@ -67,8 +66,6 @@ class History:
         self.shape.remove(gone["sessions"])
         if self.text:
             self.text.remove(gone["reports"])
-        for sid in gone["sessions"]:  # each scan's own Hi3D model (personal.py)
-            (self.personal_dir / f"{sid}.glb").unlink(missing_ok=True)
         return gone
 
     # ---------- saving ----------

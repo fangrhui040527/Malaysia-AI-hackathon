@@ -3,12 +3,6 @@ const S = 'fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="ro
 const A = 'fill="none" stroke="var(--accent-2)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"';
 const svg = (body, label) =>
   `<svg viewBox="0 0 160 180" role="img" aria-label="${label}">${body}</svg>`;
-// Seen from behind, so the person's left is on the left; the right bend is this drawing mirrored.
-const bendLeft = `
-    <circle cx="51" cy="25" r="15" ${S}/>
-    <path d="M80 104 L59 46 M41 63 L83 48 M41 63 L58 136 M83 48 L101 98 M80 104 L66 166 M80 104 L94 166" ${S}/>
-    <path d="M78 98 L62 54" ${A} stroke-dasharray="4 7"/>
-    <path d="M104 26 Q90 4 68 8 M76 2 L68 8 L76 15" ${A}/>`;
 
 export const FIGURES = {
   front: svg(`
@@ -27,9 +21,11 @@ export const FIGURES = {
     <path d="M58 52 H102 M80 42 V104 M58 52 L52 104 M102 52 L108 104 M80 104 L66 166 M80 104 L94 166" ${S}/>
     <path d="M80 50 V100" ${A} stroke-dasharray="4 7"/>`,
   "Standing with the back to the camera"),
-  bendLeft: svg(bendLeft, "Back to the camera, bending to the left, left hand sliding down the leg"),
-  bendRight: svg(`<g transform="translate(160 0) scale(-1 1)">${bendLeft}</g>`,
-    "Back to the camera, bending to the right, right hand sliding down the leg"),
+  bend: svg(`
+    <path d="M112 84 L42 92 M112 84 L106 166 M112 84 L122 166 M54 92 L52 140" ${S}/>
+    <circle cx="28" cy="102" r="14" ${S}/>
+    <path d="M60 60 Q86 40 110 62 M102 52 L110 62 L98 66" ${A}/>`,
+  "Bending forward at the hips, arms hanging down"),
   arms: svg(`
     <circle cx="80" cy="26" r="15" ${S}/>
     <circle cx="74" cy="25" r="1.8" fill="currentColor"/><circle cx="86" cy="25" r="1.8" fill="currentColor"/>

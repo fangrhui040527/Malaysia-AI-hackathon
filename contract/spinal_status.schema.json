@@ -5,7 +5,6 @@
         "id": {
           "enum": [
             "scoliosis",
-            "uneven_side_bend",
             "kyphosis",
             "hyperlordosis",
             "flat_back",
@@ -225,55 +224,6 @@
       ],
       "title": "Region",
       "type": "object"
-    },
-    "SideBend": {
-      "description": "How far the trunk tilts when bending to each side, seen from behind (median of the holds).",
-      "properties": {
-        "left_deg": {
-          "anyOf": [
-            {
-              "maximum": 90.0,
-              "minimum": 0.0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Left Deg"
-        },
-        "right_deg": {
-          "anyOf": [
-            {
-              "maximum": 90.0,
-              "minimum": 0.0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Right Deg"
-        },
-        "difference_deg": {
-          "anyOf": [
-            {
-              "maximum": 90.0,
-              "minimum": 0.0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Difference Deg"
-        }
-      },
-      "title": "SideBend",
-      "type": "object"
     }
   },
   "properties": {
@@ -297,8 +247,6 @@
         "forward_bend",
         "shoulder_abduction",
         "walking",
-        "side_bend_left",
-        "side_bend_right",
         "summary"
       ],
       "title": "Step",
@@ -389,31 +337,6 @@
       },
       "title": "Conditions",
       "type": "array"
-    },
-    "side_bend_deg": {
-      "anyOf": [
-        {
-          "maximum": 90.0,
-          "minimum": -90.0,
-          "type": "number"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Side Bend Deg"
-    },
-    "side_bend": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/SideBend"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null
     }
   },
   "required": [

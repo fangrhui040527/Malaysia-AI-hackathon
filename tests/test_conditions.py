@@ -4,7 +4,7 @@ import json
 import pytest
 
 from spine_service.conditions import DEFAULT_RULES, assess, load_rules
-from spine_service.contract import CONDITION_IDS, Region, SideBend
+from spine_service.contract import CONDITION_IDS, Region
 from spine_service.scoliosis import back_profile
 from tests.test_scoliosis import spine_from_tilts
 
@@ -17,7 +17,7 @@ TH = {
     "shoulders.height_diff_deg": {"normal": [0, 2], "watch": [2, 4]},
 }
 RULES = {"scoliosis": {"possible_deg": 10, "likely_deg": 20, "trunk_rotation_possible_deg": 7},
-         "flat_back": {"below_deg": 5}, "side_bend": {"possible_deg": 5, "likely_deg": 10}, "noise_pct": 1.5}
+         "flat_back": {"below_deg": 5}, "noise_pct": 1.5}
 
 
 def regions(**angles):
@@ -93,31 +93,6 @@ def test_side_view_conditions_use_the_existing_bands(cid, region, metric, value,
     assert c.level == level and c.angle_deg == value
 
 
-@pytest.mark.parametrize("left,right,level", [(25, 21, "low"), (25, 20, "possible"), (28, 18, "possible"),
-                                               (28, 16, "likely"), (16, 28, "likely")])
-def test_uneven_side_bend_level_from_the_difference(left, right, level):
-    bend = SideBend(left_deg=left, right_deg=right, difference_deg=abs(left - right))
-    c = by_id(assess(regions(), None, None, TH, RULES, bend))["uneven_side_bend"]
-    assert c.level == level and c.angle_deg == abs(left - right)
-    assert c.evidence == [f"Bends {left}° to the left and {right}° to the right."]
-
-
-def test_uneven_side_bend_needs_both_sides():
-    one = SideBend(left_deg=25, right_deg=None, difference_deg=None)
-    assert by_id(assess(regions(), None, None, TH, RULES, one))["uneven_side_bend"].level == "unknown"
-    assert by_id(assess(regions(), None, None, TH, RULES, None))["uneven_side_bend"].level == "unknown"
-
-
-def test_uneven_bending_adds_a_hint_to_scoliosis_without_raising_its_level():
-    uneven = SideBend(left_deg=28, right_deg=16, difference_deg=12)
-    even = SideBend(left_deg=25, right_deg=23, difference_deg=2)
-    straight = profile([0] * 6)
-    sco = by_id(assess(regions(), straight, None, TH, RULES, uneven))["scoliosis"]
-    assert sco.level == "low" and "Bends unevenly to the sides (12° difference)." in sco.evidence
-    calm = by_id(assess(regions(), straight, None, TH, RULES, even))["scoliosis"]
-    assert not any("unevenly" in e for e in calm.evidence)
-
-
 def test_missing_threshold_rule_gives_unknown_instead_of_crashing():
     c = by_id(assess(regions(neck={"forward_deg": 30}), None, None, {}, RULES))["forward_head"]
     assert c.level == "unknown"
@@ -131,7 +106,6 @@ def test_default_rules_file_loads():
 @pytest.mark.parametrize("change", [
     {"scoliosis": {"possible_deg": 30, "likely_deg": 20, "trunk_rotation_possible_deg": 7}},
     {"flat_back": {"below_deg": -1}},
-    {"side_bend": {"possible_deg": 12, "likely_deg": 10}},
     {"noise_pct": "x"},
 ])
 def test_invalid_rules_rejected(tmp_path, change):

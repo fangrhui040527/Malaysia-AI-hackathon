@@ -5,7 +5,7 @@ import json
 import math
 from pathlib import Path
 
-from spine_service.contract import CONDITION_IDS, Condition, Level, Region, SideBend
+from spine_service.contract import CONDITION_IDS, Condition, Level, Region
 from spine_service.scoliosis import find_curves
 from spine_service.status import Thresholds, classify
 
@@ -24,12 +24,11 @@ Rules = dict
 def load_rules(path) -> Rules:
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
     try:
-        sc, fb, sb, noise = raw["scoliosis"], raw["flat_back"], raw["side_bend"], raw["noise_pct"]
-        values = [sc["possible_deg"], sc["likely_deg"], sc["trunk_rotation_possible_deg"], fb["below_deg"],
-                  sb["possible_deg"], sb["likely_deg"], noise]
+        sc, fb, noise = raw["scoliosis"], raw["flat_back"], raw["noise_pct"]
+        values = [sc["possible_deg"], sc["likely_deg"], sc["trunk_rotation_possible_deg"], fb["below_deg"], noise]
         if not all(isinstance(v, (int, float)) and math.isfinite(v) and 0 <= v <= 90 for v in values):
             raise ValueError("cut-offs must be numbers between 0 and 90")
-        if sc["possible_deg"] >= sc["likely_deg"] or sb["possible_deg"] >= sb["likely_deg"]:
+        if sc["possible_deg"] >= sc["likely_deg"]:
             raise ValueError("possible must be below likely")
     except (TypeError, KeyError) as exc:
         raise ValueError("invalid condition rules") from exc
@@ -55,15 +54,6 @@ def _flat_back(regions, rules) -> Condition:
         return Condition(id="flat_back", level="unknown")
     return Condition(id="flat_back", level="possible" if value < rules["flat_back"]["below_deg"] else "low",
                      angle_deg=value)
-
-
-def _uneven_side_bend(side_bend: SideBend | None, rules) -> Condition:
-    if side_bend is None or side_bend.difference_deg is None:
-        return Condition(id="uneven_side_bend", level="unknown")
-    sb, diff = rules["side_bend"], side_bend.difference_deg
-    level: Level = "likely" if diff > sb["likely_deg"] else "possible" if diff >= sb["possible_deg"] else "low"
-    return Condition(id="uneven_side_bend", level=level, angle_deg=diff,
-                     evidence=[f"Bends {side_bend.left_deg:.0f}° to the left and {side_bend.right_deg:.0f}° to the right."])
 
 
 def _scoliosis(regions, profile, trunk_rotation, thresholds, rules) -> Condition:
@@ -98,11 +88,8 @@ def _scoliosis(regions, profile, trunk_rotation, thresholds, rules) -> Condition
 
 
 def assess(regions: list[Region], profile, trunk_rotation: float | None,
-           thresholds: Thresholds, rules: Rules, side_bend: SideBend | None = None) -> list[Condition]:
-    uneven = _uneven_side_bend(side_bend, rules)
-    scoliosis = _scoliosis(regions, profile, trunk_rotation, thresholds, rules)
-    if uneven.level in ("possible", "likely"):  # a hint only: uneven bending can also come from tight muscles
-        scoliosis.evidence.append(f"Bends unevenly to the sides ({uneven.angle_deg:.0f}° difference).")
-    out = {"scoliosis": scoliosis, "uneven_side_bend": uneven, "flat_back": _flat_back(regions, rules)}
+           thresholds: Thresholds, rules: Rules) -> list[Condition]:
+    out = {"scoliosis": _scoliosis(regions, profile, trunk_rotation, thresholds, rules),
+           "flat_back": _flat_back(regions, rules)}
     out |= {cid: _banded(cid, regions, thresholds) for cid in _BANDED}
     return [out[cid] for cid in CONDITION_IDS]

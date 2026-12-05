@@ -1,13 +1,12 @@
 // Guided six-step scan: MediaPipe Pose (browser) checks the pose and crops the person,
 // the local spine service (/ws/infer) measures, /summary combines the scan.
-import { addFlipButton, addToSaved, cameraConstraints, cameraError, postToApp } from "/body/mobile.js";
 import {
   HOLD_MS, MIN_OK_FRAMES, REGION_NAMES, REST_MS, STEPS, STUCK_MS,
   Steadiness, analyzePose, cropBox, evaluateStep, statusCopy,
 } from "./protocol.js";
 import { FIGURES } from "./figures.js";
+import { trunkRotationDeg } from "./ribhump.js";
 import { conditionView } from "./conditions.js";
-import { addExplanation } from "./explanation.js";
 import { curveDiagram, EXAGGERATE } from "./curve-diagram.js";
 import { api, mountPicker } from "/history/profiles.js";
 
@@ -39,6 +38,7 @@ const cctx = crop.getContext("2d");
 let tracker = null, ws = null, health = null, picker = null;
 let lm = null, analysis = { present: false }, lastVideoTime = -1;
 let inflight = false, inflightSince = 0, lastSend = 0, pending = null;
+let masksOn = false, hump = null; // body mask only during the forward bend (rib-hump estimate)
 const steady = new Steadiness();
 const S = {
   phase: "intro", step: 0, rep: 0, holdMs: 0, notOkMs: 0, repOk: 0, phaseStart: 0, lastT: 0,
@@ -118,28 +118,31 @@ async function startCamera() {
     await video.play();
     return;
   }
-  if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera access needs localhost or HTTPS.");
-  let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia(cameraConstraints()); }
-  catch (err) { throw new Error(cameraError(err)); }
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }, audio: false,
+  });
   video.srcObject = stream;
   await video.play();
-  addFlipButton(video.closest(".camera"), video);
 }
 
 // ---------- scan flow ----------
 function begin(t = performance.now()) {
   S.session = "scan-" + Date.now();
-  S.savedId = null; // stops any own-3D-spine progress checks from the previous scan
-  $("personal").hidden = true;
   S.frames = []; S.skipped = new Set(); S.step = 0;
   $("results").hidden = true; $("intro").hidden = true;
   startStep(t);
 }
 
+function setMasks(on) {
+  if (!tracker || masksOn === on) return;
+  masksOn = on; hump = null;
+  tracker.setOptions({ outputSegmentationMasks: on }).catch(() => { masksOn = false; });
+}
+
 function startStep(t) {
   const step = STEPS[S.step];
   S.rep = 0; S.force = false; S.serverIssue = null;
+  setMasks(step.id === "forward_bend");
   $("kicker").textContent = `Step ${S.step + 1} of ${STEPS.length}`;
   $("title").textContent = step.title;
   $("figure").innerHTML = FIGURES[step.figure];
@@ -237,9 +240,12 @@ function sendFrame(t) {
   cctx.drawImage(video, box.x, box.y, box.w, box.h, 0, 0, crop.width, crop.height); // unmirrored
   inflight = true; inflightSince = t; lastSend = t;
   pending = { step: S.step, rep: S.rep, phase: S.phase };
+  const id = STEPS[S.step].id;
   ws.send(JSON.stringify({
-    session_id: S.session, step: STEPS[S.step].id, timestamp_ms: Date.now(),
+    session_id: S.session, step: id, timestamp_ms: Date.now(),
     image_b64: crop.toDataURL("image/jpeg", 0.85).split(",")[1],
+    // Only the number leaves this page; the body mask itself is never sent or kept.
+    ...(id === "forward_bend" && hump != null ? { trunk_rotation_deg: hump } : {}),
   }));
 }
 
@@ -254,6 +260,7 @@ function onReply(event) {
 
 async function finish() {
   S.phase = "summary";
+  setMasks(false);
   $("banner").textContent = "Putting your results together…";
   $("banner").className = "banner ok";
   buildProgress();
@@ -355,7 +362,6 @@ function draw() {
 
 function showResults(summary, error) {
   S.phase = "results";
-  S.reportId = postToApp("scan-result", summary ? { date: new Date().toISOString(), summary } : { error: String(error || "") });
   buildProgress();
   $("banner").textContent = "";
   showConditions(summary);
@@ -373,9 +379,6 @@ function showResults(summary, error) {
       card.querySelector(".chip").textContent = copy.label;
       card.querySelector("p").textContent = copy.line;
       card.querySelector("small").textContent = values;
-      const reportId = S.reportId;
-      addExplanation(card, region, summary.quality, (text) => addToSaved(reportId,
-        (p) => ({ ...p, explanations: { ...(p.explanations ?? {}), [region.id]: text } })));
       cards.append(card);
     }
   }
@@ -396,14 +399,9 @@ async function saveToHistory(summary) {
   const note = $("savedNote"), box = $("similar");
   note.textContent = ""; box.replaceChildren();
   const profile = picker?.profile();
-  S.savedId = null;
-  if (summary && picker && !profile) tellPersonal("Pick a profile on the start screen to save scans and make your own 3D spine.");
   if (!summary || !profile) return;
   try {
     const { session_id } = await api("/sessions/spine", { method: "POST", body: { profile_id: profile.id, summary } });
-    S.savedId = session_id;
-    addToSaved(S.reportId, (p) => ({ ...p, historyId: session_id }));
-    offerPersonal(session_id, summary);
     note.replaceChildren(`Saved to ${profile.name}'s history. `,
       Object.assign(document.createElement("a"), { href: "/history/", textContent: "View history" }));
     const rows = await api(`/sessions/${session_id}/similar?scope=mine&k=3`);
@@ -447,107 +445,21 @@ function showConditions(summary) {
 }
 
 // three.js loads only when results appear, so the scan itself stays light.
-let spineViewer = null, spineReady = null;
-const OWN_CAPTION = "Drag to turn. Your own 3D spine, made by Hi3D from your scan's angles. A picture to explain your "
-  + "results, not a measurement: Hi3D may smooth the curve.";
-
-/** Standard spine (tinted and bendable), or with `modelUrl` this scan's own Hi3D spine shown as it is. */
-async function showSpine(summary, modelUrl = null) {
+let spineViewer = null;
+async function showSpine(summary) {
   spineViewer?.dispose();
   $("poseToggle").hidden = true;
-  $("poseToggle").parentElement.querySelector(".spine3d-tools")?.remove();
   const note = $("spine3dNote");
   note.textContent = "Loading 3D spine…";
-  spineReady = (async () => {
-    const { mountSpine, spineCaption, wirePoseToggle } = await import("./spine3d.js");
-    spineViewer = mountSpine($("spine3d"), modelUrl ? null : summary, { modelUrl });
-    const info = await spineViewer.ready;
-    if (modelUrl) {
-      note.textContent = OWN_CAPTION;
-    } else {
-      note.textContent = spineCaption(info);
-      const curve = summary?.conditions?.find((c) => c.id === "scoliosis");
-      wirePoseToggle($("poseToggle"), spineViewer, info, ["possible", "likely"].includes(curve?.level) ? "back" : "side");
-    }
-    return { viewer: spineViewer, info };
-  })();
   try {
-    await spineReady;
+    const { mountSpine, spineCaption, wirePoseToggle } = await import("./spine3d.js");
+    spineViewer = mountSpine($("spine3d"), summary);
+    const info = await spineViewer.ready;
+    note.textContent = spineCaption(info);
+    const curve = summary?.conditions?.find((c) => c.id === "scoliosis");
+    wirePoseToggle($("poseToggle"), spineViewer, info, ["possible", "likely"].includes(curve?.level) ? "back" : "side");
   } catch (err) {
     note.textContent = `3D spine unavailable: ${err.message}`;
-  }
-}
-
-// ---------- this scan's own 3D spine, made by Hi3D (points are spent only after "Approve") ----------
-function tellPersonal(text) {
-  $("personal").hidden = false;
-  $("personalText").textContent = text;
-}
-
-async function offerPersonal(sessionId, summary) {
-  const yes = $("personalApprove"), no = $("personalDecline");
-  yes.hidden = no.hidden = $("personalLink").hidden = $("modelSwitch").hidden = true;
-  let status;
-  try { status = await api(`/sessions/${sessionId}/personal-spine`); } catch { return; } // feature off in this service
-  if (!status.hi3d_connected) { tellPersonal("Connect Hi3D on the start screen to make your own 3D spine from a scan."); return; }
-  const ready = await spineReady?.catch(() => null);
-  if (S.savedId !== sessionId) return;
-  if (!ready?.info.poseable) { tellPersonal("Your own 3D spine needs posture angles from the scan; this scan has none."); return; }
-  tellPersonal("Asking Hi3D for the price of your own 3D spine… (asking is free)");
-  let quote;
-  try {
-    const images = ready.viewer.snapshots().map((url) => url.split(",")[1]);
-    quote = await api(`/sessions/${sessionId}/personal-spine/quote`, { method: "POST", body: { images } });
-  } catch (err) {
-    tellPersonal(`Couldn't get a price from Hi3D: ${err.message}`);
-    return;
-  }
-  if (S.savedId !== sessionId) return;
-  if (!quote.can_submit) {
-    tellPersonal(`Your own 3D spine costs ${quote.points} Hi3D points, but your account has ${quote.available_points}.`);
-    return;
-  }
-  tellPersonal(`Make your own 3D spine from this scan: ${quote.points} Hi3D points (you have ${quote.available_points}). `
-    + "It takes Hi3D a few minutes.");
-  yes.textContent = `Approve ${quote.points} points`;
-  yes.disabled = false;
-  yes.hidden = no.hidden = false;
-  no.onclick = () => { yes.hidden = no.hidden = true; tellPersonal("No own 3D spine for this scan. Nothing was charged."); };
-  yes.onclick = async () => {
-    yes.disabled = true;
-    try {
-      await api(`/sessions/${sessionId}/personal-spine/approve`, { method: "POST", body: { quote_id: quote.quote_id } });
-    } catch (err) {
-      yes.disabled = false;
-      tellPersonal(`Hi3D didn't start: ${err.message}`);
-      return;
-    }
-    yes.hidden = no.hidden = true;
-    followPersonal(sessionId, summary);
-  };
-}
-
-async function followPersonal(sessionId, summary) {
-  for (;;) {
-    let row = null;
-    try { row = await api(`/sessions/${sessionId}/personal-spine`); } catch { /* service busy: try again */ }
-    if (S.savedId !== sessionId) return; // a new scan started
-    if (row?.status === "ready") break;
-    if (row?.status === "failed") { tellPersonal(row.error || "Hi3D could not make your 3D spine."); return; }
-    tellPersonal(`Hi3D is making your own 3D spine… ${row?.progress ?? 0}%. You can keep reading your results.`);
-    await new Promise((resolve) => setTimeout(resolve, 5000));
-  }
-  const url = `/sessions/${sessionId}/personal-spine.glb`;
-  tellPersonal("Your own 3D spine is ready. Switch between it and the standard spine above.");
-  const link = $("personalLink"), row = await api(`/sessions/${sessionId}/personal-spine`).catch(() => ({}));
-  if (row.model_page_url) { link.href = row.model_page_url; link.hidden = false; }
-  const sw = $("modelSwitch");
-  sw.hidden = false;
-  for (const b of sw.querySelectorAll("button")) {
-    b.onclick = () => {
-      for (const x of sw.querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
-      showSpine(summary, b.dataset.model === "own" ? url : null);
-    };
   }
 }
 
@@ -577,7 +489,13 @@ function loop() {
   const t = performance.now();
   if (!tracker || video.readyState < 2 || video.currentTime === lastVideoTime) return;
   lastVideoTime = video.currentTime;
-  lm = tracker.detectForVideo(video, t).landmarks?.[0] ?? null;
+  const result = tracker.detectForVideo(video, t);
+  lm = result.landmarks?.[0] ?? null;
+  const mask = result.segmentationMasks?.[0];
+  if (mask) {
+    hump = lm ? trunkRotationDeg(mask.getAsFloat32Array(), mask.width, mask.height, lm) : null;
+    mask.close();
+  }
   analysis = analyzePose(lm, video.videoWidth / video.videoHeight);
   steady.push(t, analysis);
   tick(t);

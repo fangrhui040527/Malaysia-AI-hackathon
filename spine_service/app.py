@@ -1,7 +1,6 @@
 """Local request/reply inference transport. One frame in flight per client."""
 import argparse
 import base64
-import re
 import binascii
 from io import BytesIO
 import logging
@@ -24,17 +23,10 @@ from spine_service.contract import SessionId, SpinalStatus
 from spine_service.hi3d import Hi3DClient, Hi3DError, Hi3DNotConnected
 from spine_service.embedder import load_embedder
 from spine_service.history import DEFAULT_DATA_DIR, History, SearchOff
-from spine_service.personal import PersonalSpine, PersonalSpineError
 from spine_service.pipeline import Pipeline
 from spine_service.summary import summarize
-from spine_service.scan_explanation import ScanExplanation, ScanFinding, explain_finding
 
 UI_ORIGINS = [f"http://{host}:{port}" for host in ("localhost", "127.0.0.1") for port in (5173, 3000, 8001)]
-# Opt-in (--tunnel): Cloudflare quick-tunnel pages, so a phone can use this machine's service over HTTPS.
-TUNNEL_ORIGIN_RE = r"https://[a-z0-9-]+\.trycloudflare\.com"
-# Pages the Hi3D login may return to (/hi3d/connect?next=...): CueLab's own pages, no query or other site.
-HI3D_RETURN_RE = re.compile(r"/(?:app|scan|body|history)/(?:[A-Za-z0-9_-]+\.html)?")
-HI3D_RETURN_COOKIE = "cuelab_hi3d_return"
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
 MAX_MESSAGE_BYTES = 3 * 1024 * 1024
 MAX_IMAGE_PIXELS = 1920 * 1080
@@ -43,8 +35,7 @@ log = logging.getLogger(__name__)
 
 class FrameIn(BaseModel):
     session_id: SessionId
-    step: Literal["front_stance", "side_stance", "back_stance", "forward_bend", "shoulder_abduction", "walking",
-                  "side_bend_left", "side_bend_right"]
+    step: Literal["front_stance", "side_stance", "back_stance", "forward_bend", "shoulder_abduction", "walking"]
     timestamp_ms: int = Field(ge=0, strict=True)
     image_b64: str = Field(min_length=1, max_length=(MAX_IMAGE_BYTES + 2) // 3 * 4)
     trunk_rotation_deg: float | None = Field(default=None, ge=-45.0, le=45.0, allow_inf_nan=False)
@@ -89,18 +80,6 @@ class BodySessionIn(BaseModel):
     coach: SavedCoach | None = None
 
 
-class PersonalQuoteIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    # Base64 PNGs in VIEWS order (front, back, left, right); each picture at most 20 MB.
-    images: list[Annotated[str, Field(min_length=8, max_length=(20 * 1024 * 1024 + 2) // 3 * 4)]] = Field(
-        min_length=4, max_length=4)
-
-
-class PersonalApproveIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    quote_id: str = Field(min_length=1, max_length=256)
-
-
 def decode_jpeg(b64: str) -> np.ndarray:
     try:
         data = base64.b64decode(b64, validate=True)
@@ -124,27 +103,19 @@ class ToolCall(BaseModel):
 
 
 def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None, coach: Coach | None = None,
-               history: History | None = None, personal: PersonalSpine | None = None,
-               allow_tunnel: bool = False) -> FastAPI:
-    """`history` is the profile store; None (tests, or storage off) makes the history routes answer 503.
-    `personal` makes each saved scan's own Hi3D 3D spine; None turns those routes off (503).
-    `allow_tunnel` also trusts https://*.trycloudflare.com pages (phone testing)."""
+               history: History | None = None) -> FastAPI:
+    """`history` is the profile store; None (tests, or storage off) makes the history routes answer 503."""
     app = FastAPI(title="CueLab spine inference", version="1.0")
     hi3d = hi3d or Hi3DClient()
     coach = coach or Coach()
-    tunnel_re = re.compile(TUNNEL_ORIGIN_RE) if allow_tunnel else None
-
-    def origin_ok(origin: str | None) -> bool:
-        return origin in UI_ORIGINS or bool(origin and tunnel_re and tunnel_re.fullmatch(origin))
-
-    app.add_middleware(CORSMiddleware, allow_origins=UI_ORIGINS, allow_origin_regex=TUNNEL_ORIGIN_RE if allow_tunnel else None,
-                       allow_methods=["GET", "POST", "DELETE"], allow_headers=["content-type"])
+    app.add_middleware(CORSMiddleware, allow_origins=UI_ORIGINS, allow_methods=["GET", "POST", "DELETE"],
+                       allow_headers=["content-type"])
 
     @app.middleware("http")
     async def revalidate_ui_files(request: Request, call_next):
         # ES modules are cached hard by browsers; an old rules.js next to a new app.js breaks the page.
         response = await call_next(request)
-        if request.url.path.startswith(("/body/", "/scan/", "/history/", "/app/")):
+        if request.url.path.startswith(("/body/", "/scan/", "/history/")):
             response.headers.setdefault("Cache-Control", "no-cache")
         return response
 
@@ -154,17 +125,12 @@ def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None, coach: Coach 
 
     @app.get("/", include_in_schema=False)
     def root_redirect():
-        return RedirectResponse("/app/")
+        return RedirectResponse("/body/")
 
     @app.get("/scan", include_in_schema=False)
     def scan_redirect():
         return RedirectResponse("/scan/")
 
-    @app.get("/app", include_in_schema=False)
-    def app_redirect():
-        return RedirectResponse("/app/")
-
-    app.mount("/app", StaticFiles(directory=Path(__file__).parent / "static/app", html=True), name="app")
     app.mount("/scan", StaticFiles(directory=Path(__file__).parent / "static/scan", html=True), name="scan")
 
     @app.get("/body", include_in_schema=False)
@@ -212,15 +178,10 @@ def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None, coach: Coach 
 
     def require_ui_origin(request: Request, what: str = "Hi3D actions"):
         # Hi3D tool calls spend credits and coach calls spend Claude tokens: only this machine's UI may trigger them.
-        if not origin_ok(request.headers.get("origin")):
+        if request.headers.get("origin") not in UI_ORIGINS:
             raise HTTPException(status_code=403, detail=f"{what} are only allowed from the local UI")
 
     # ---------- Claude coach (flags and answers only: the request models forbid images and landmarks) ----------
-    @app.post("/coach/scan-explanation", response_model=ScanExplanation)
-    def scan_explanation(finding: ScanFinding, request: Request):
-        require_ui_origin(request, "Scan explanations")
-        return explain_finding(finding, pipeline.thresholds, coach)
-
     @app.get("/coach/status")
     def coach_status():
         return coach.status()
@@ -321,54 +282,6 @@ def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None, coach: Coach 
         need_session(session_id)
         return need_history().similar(session_id, k, scope)
 
-    # ---------- each saved scan's own 3D spine (Hi3D; costs points only after the person approves) ----------
-    def need_personal() -> PersonalSpine:
-        if personal is None:
-            raise HTTPException(status_code=503, detail="Own 3D spines are off in this service")
-        return personal
-
-    def personal_failure(exc: Exception) -> HTTPException:
-        if isinstance(exc, (PersonalSpineError, Hi3DNotConnected)):
-            return HTTPException(status_code=409, detail=str(exc))
-        return HTTPException(status_code=502, detail=str(exc))
-
-    @app.get("/sessions/{session_id}/personal-spine")
-    def personal_status(session_id: int):
-        need_session(session_id)
-        row = need_personal().get(session_id) or {"status": "none"}
-        return {**row, "hi3d_connected": hi3d.status()["connected"]}
-
-    @app.post("/sessions/{session_id}/personal-spine/quote")
-    def personal_quote(session_id: int, body: PersonalQuoteIn, request: Request):
-        require_ui_origin(request, "Hi3D actions")
-        try:
-            images = [base64.b64decode(b, validate=True) for b in body.images]
-        except (binascii.Error, ValueError):
-            raise HTTPException(status_code=422, detail="pictures must be base64 PNG")
-        try:
-            out = need_personal().quote(session_id, images)
-        except (PersonalSpineError, Hi3DError) as exc:
-            raise personal_failure(exc)
-        return {**out, "quote_id": personal.get(session_id)["quote_id"]}
-
-    @app.post("/sessions/{session_id}/personal-spine/approve")
-    def personal_approve(session_id: int, body: PersonalApproveIn, request: Request):
-        require_ui_origin(request, "Hi3D actions")
-        try:
-            out = need_personal().approve(session_id, body.quote_id)
-        except (PersonalSpineError, Hi3DError) as exc:
-            raise personal_failure(exc)
-        personal.watch(session_id)
-        return out
-
-    @app.get("/sessions/{session_id}/personal-spine.glb", include_in_schema=False)
-    def personal_file(session_id: int):
-        row = need_personal().get(session_id)
-        path = personal.file_path(session_id)
-        if not row or row["status"] != "ready" or not path.exists():
-            raise HTTPException(status_code=404, detail="This scan has no own 3D spine yet")
-        return FileResponse(path, media_type="model/gltf-binary")
-
     @app.get("/search")
     def search(q: Annotated[str, Query(min_length=1, max_length=300)], profile_id: int | None = None,
                k: Annotated[int, Query(ge=1, le=20)] = 5):
@@ -384,36 +297,22 @@ def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None, coach: Coach 
         return hi3d.status()
 
     @app.get("/hi3d/connect", include_in_schema=False)
-    def hi3d_connect(request: Request, next: str | None = None):
+    def hi3d_connect(request: Request):
         try:
-            response = RedirectResponse(hi3d.start_auth(str(request.url_for("hi3d_callback"))))
+            return RedirectResponse(hi3d.start_auth(str(request.url_for("hi3d_callback"))))
         except Hi3DError as exc:
             raise hi3d_failure(exc)
-        # Where the login comes back to: one of CueLab's own pages only, never another site.
-        if next and HI3D_RETURN_RE.fullmatch(next):
-            response.set_cookie(HI3D_RETURN_COOKIE, next, max_age=900, path="/hi3d", httponly=True, samesite="lax")
-        else:
-            response.delete_cookie(HI3D_RETURN_COOKIE, path="/hi3d")
-        return response
 
     @app.get("/hi3d/callback", include_in_schema=False)
-    def hi3d_callback(request: Request, code: str | None = None, state: str | None = None, error: str | None = None):
-        back = request.cookies.get(HI3D_RETURN_COOKIE, "")
-        page = back if HI3D_RETURN_RE.fullmatch(back) else "/scan/"
-
-        def done(result: str) -> RedirectResponse:
-            response = RedirectResponse(f"{page}?hi3d={result}")
-            response.delete_cookie(HI3D_RETURN_COOKIE, path="/hi3d")
-            return response
-
+    def hi3d_callback(code: str | None = None, state: str | None = None, error: str | None = None):
         if error or not code or not state:
-            return done("error")
+            return RedirectResponse("/scan/?hi3d=error")
         try:
             hi3d.finish_auth(code, state)
         except Hi3DError:
             log.warning("Hi3D login could not be completed")
-            return done("error")
-        return done("connected")
+            return RedirectResponse("/scan/?hi3d=error")
+        return RedirectResponse("/scan/?hi3d=connected")
 
     @app.post("/hi3d/disconnect")
     def hi3d_disconnect(request: Request):
@@ -439,7 +338,7 @@ def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None, coach: Coach 
     @app.websocket("/ws/infer")
     async def infer(ws: WebSocket):
         origin = ws.headers.get("origin")
-        if origin is not None and not origin_ok(origin):
+        if origin is not None and origin not in UI_ORIGINS:
             await ws.close(code=1008)
             return
         await ws.accept()
@@ -485,27 +384,11 @@ def main():
     parser.add_argument("--port", type=int, default=8001)
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR,
                         help="where profiles, sessions and search indexes are kept (default: ./data)")
-    parser.add_argument("--open", default="/app/", metavar="PATH",
-                        help="page to open in the browser once the server is up (default /app/)")
-    parser.add_argument("--no-open", action="store_true", help="don't open a browser")
-    parser.add_argument("--tunnel", action="store_true",
-                        help="also trust https://*.trycloudflare.com pages (phone testing through cloudflared)")
     args = parser.parse_args()
     pipeline = Pipeline(SpinePoseRunner(args.device), load_thresholds(DEFAULT_THRESHOLDS))
     history = History.open(args.data_dir, load_embedder())
-    hi3d = Hi3DClient()
-    personal = PersonalSpine(history.store, hi3d, history.personal_dir)
-    personal.resume()  # keep waiting on Hi3D jobs that were still running when the service stopped
-    if not args.no_open:
-        import threading
-        import webbrowser
-        url = f"http://localhost:{args.port}/{args.open.lstrip('/')}"
-        threading.Timer(1.5, webbrowser.open, args=(url,)).start()
-        print(f"Opening {url}")
-    if args.tunnel:
-        print("Trusting *.trycloudflare.com pages: anyone with the tunnel link can use the coach.")
-    uvicorn.run(create_app(pipeline, hi3d=hi3d, history=history, personal=personal, allow_tunnel=args.tunnel),
-                host="127.0.0.1", port=args.port, ws_max_size=MAX_MESSAGE_BYTES, ws_max_queue=2)
+    uvicorn.run(create_app(pipeline, history=history), host="127.0.0.1", port=args.port,
+                ws_max_size=MAX_MESSAGE_BYTES, ws_max_queue=2)
 
 
 if __name__ == "__main__":

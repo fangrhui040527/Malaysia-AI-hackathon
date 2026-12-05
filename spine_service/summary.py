@@ -4,8 +4,7 @@ from statistics import median
 
 from spine_service.angles import METRICS_BY_STEP
 from spine_service.conditions import DEFAULT_RULES, Rules, assess, load_rules
-from spine_service.contract import (MEASURE_STEPS, REGION_IDS, SCAN_STEPS, SIDE_BEND_STEPS, Quality, Region,
-                                   SideBend, SpinalStatus)
+from spine_service.contract import MEASURE_STEPS, REGION_IDS, Quality, Region, SpinalStatus
 from spine_service.status import Thresholds, region_status
 
 
@@ -28,16 +27,6 @@ def _median_profile(frames: list[SpinalStatus]) -> list[tuple[float, float]] | N
         return None
     return [(round(median(p[i][0] for p in profiles), 3), round(median(p[i][1] for p in profiles), 3))
             for i in range(len(profiles[0]))]
-
-
-def _side_bend(frames: list[SpinalStatus]) -> SideBend | None:
-    """Median tilt per side; holds leaning the wrong way (or not at all) are left out."""
-    left = [-f.side_bend_deg for f in frames if f.step == "side_bend_left" and f.side_bend_deg < 0]
-    right = [f.side_bend_deg for f in frames if f.step == "side_bend_right" and f.side_bend_deg > 0]
-    if not left and not right:
-        return None
-    l, r = (round(median(v), 2) if v else None for v in (left, right))
-    return SideBend(left_deg=l, right_deg=r, difference_deg=round(abs(l - r), 2) if l is not None and r is not None else None)
 
 
 def summarize(frames: list[SpinalStatus], thresholds: Thresholds, rules: Rules | None = None) -> SpinalStatus:
@@ -77,17 +66,12 @@ def summarize(frames: list[SpinalStatus], thresholds: Thresholds, rules: Rules |
     # Rib-hump readings come from the browser's outline check, valid even when the spine model lost the bend.
     humps = [f.trunk_rotation_deg for f in frames if f.step == "forward_bend" and f.trunk_rotation_deg is not None]
     hump = round(median(humps), 2) if humps else None
-    # Side-bend holds carry no region metrics, so they count by their lean instead.
-    bends = [f for f in frames if f.quality.ok and f.step in SIDE_BEND_STEPS and f.side_bend_deg is not None]
-    side_bend = _side_bend(bends)
-    done = {f.step for f in ok} | {f.step for f in bends}
     return SpinalStatus(
         session_id=last.session_id, step="summary", timestamp_ms=last.timestamp_ms,
         quality=Quality(ok=True, confidence=round(median(f.quality.confidence for f in ok), 3),
-                        issues=[] if set(SCAN_STEPS) <= done else ["incomplete_scan"]),
+                        issues=[] if {f.step for f in ok} == set(MEASURE_STEPS) else ["incomplete_scan"]),
         model=last.model, regions=regions, bones=_median_bones(ok), back_profile=profile, trunk_rotation_deg=hump,
-        side_bend=side_bend,
-        conditions=assess(regions, profile, hump, thresholds, rules or _default_rules(), side_bend),
+        conditions=assess(regions, profile, hump, thresholds, rules or _default_rules()),
     )
 
 

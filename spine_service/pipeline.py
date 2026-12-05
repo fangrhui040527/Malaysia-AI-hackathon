@@ -6,9 +6,7 @@ import numpy as np
 
 from spine_service.angles import compute_angles, region_confidence
 from spine_service.bones import facing_sign, girdle_bones, skull_bone, spine_bone_rotations
-from spine_service.contract import (MEASURE_STEPS, REGION_IDS, SIDE_BEND_STEPS, ModelInfo, Quality, Region,
-                                   SpinalStatus, Step)
-from spine_service.geometry import angle_from_vertical
+from spine_service.contract import MEASURE_STEPS, REGION_IDS, ModelInfo, Quality, Region, SpinalStatus, Step
 from spine_service.keypoints import to_named
 from spine_service.scoliosis import back_profile
 from spine_service.smoother import AngleSmoother
@@ -67,8 +65,6 @@ class Pipeline:
             angles = compute_angles(kp, step)
             bones = spine_bone_rotations(kp.spine, step, facing_sign(kp)) | girdle_bones(kp, step) | skull_bone(kp, step)
             profile = back_profile(kp.spine) if step == "back_stance" else None
-            # Seen from behind, image right is the person's right: neck right of the hips = bending right.
-            side_bend = round(angle_from_vertical(kp.spine[0], kp.spine[-1]), 2) if step in SIDE_BEND_STEPS else None
         except ValueError:
             return self._unknown(session_id, step, timestamp_ms,
                 Quality(ok=False, confidence=quality.confidence, issues=["invalid_geometry"]))
@@ -98,5 +94,4 @@ class Pipeline:
         return SpinalStatus(
             session_id=session_id, step=step, timestamp_ms=timestamp_ms, quality=quality, model=self.model_info,
             regions=regions, bones={b: tuple(v) for b, v in bones_s.items()}, back_profile=profile,
-            side_bend_deg=side_bend,
         )

@@ -12,22 +12,12 @@ class ContractModel(BaseModel):
 Step = Literal[
     "front_stance", "side_stance", "back_stance",
     "forward_bend", "shoulder_abduction", "walking",
-    "side_bend_left", "side_bend_right",
     "summary",
 ]
-# Every step the service measures (forward_bend stays for older clients and saved scans).
 MEASURE_STEPS: tuple[Step, ...] = (
     "front_stance", "side_stance", "back_stance",
     "forward_bend", "shoulder_abduction", "walking",
-    "side_bend_left", "side_bend_right",
 )
-# The guided scan (static/scan/protocol.js): the side bends replaced the forward bend. A summary missing
-# any of these is marked incomplete_scan.
-SCAN_STEPS: tuple[Step, ...] = (
-    "front_stance", "side_stance", "back_stance", "side_bend_left", "side_bend_right",
-    "shoulder_abduction", "walking",
-)
-SIDE_BEND_STEPS = ("side_bend_left", "side_bend_right")
 RegionId = Literal["neck", "upper_back", "lower_back", "pelvis", "shoulders"]
 REGION_IDS: tuple[RegionId, ...] = ("neck", "upper_back", "lower_back", "pelvis", "shoulders")
 Status = Literal["normal", "watch", "check", "unknown"]
@@ -51,10 +41,9 @@ class Region(ContractModel):
     confidence: float = Field(ge=0.0, le=1.0)
 
 
-ConditionId = Literal["scoliosis", "uneven_side_bend", "kyphosis", "hyperlordosis", "flat_back", "forward_head",
-                      "pelvic_tilt"]
+ConditionId = Literal["scoliosis", "kyphosis", "hyperlordosis", "flat_back", "forward_head", "pelvic_tilt"]
 CONDITION_IDS: tuple[ConditionId, ...] = (
-    "scoliosis", "uneven_side_bend", "kyphosis", "hyperlordosis", "flat_back", "forward_head", "pelvic_tilt",
+    "scoliosis", "kyphosis", "hyperlordosis", "flat_back", "forward_head", "pelvic_tilt",
 )
 Level = Literal["low", "possible", "likely", "unknown"]
 CurveApex = Literal["upper_back", "mid_back", "lower_back"]
@@ -78,13 +67,6 @@ class Condition(ContractModel):
     evidence: list[str] = Field(default_factory=list)
 
 
-class SideBend(ContractModel):
-    """How far the trunk tilts when bending to each side, seen from behind (median of the holds)."""
-    left_deg: float | None = Field(default=None, ge=0.0, le=90.0)
-    right_deg: float | None = Field(default=None, ge=0.0, le=90.0)
-    difference_deg: float | None = Field(default=None, ge=0.0, le=90.0)  # only when both sides were measured
-
-
 class SpinalStatus(ContractModel):
     schema_version: Literal["1.0"] = "1.0"
     session_id: SessionId
@@ -100,9 +82,6 @@ class SpinalStatus(ContractModel):
     # Forward-bend rib-hump estimate from the browser's body outline; + = the person's right side higher.
     trunk_rotation_deg: float | None = Field(default=None, ge=-45.0, le=45.0)
     conditions: list[Condition] = Field(default_factory=list)
-    # Side-bend frames: trunk tilt from vertical (neck over hips), + = toward the person's right. Summary: side_bend.
-    side_bend_deg: float | None = Field(default=None, ge=-90.0, le=90.0)
-    side_bend: SideBend | None = None
 
     @field_validator("regions")
     @classmethod

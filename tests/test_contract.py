@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from spine_service.contract import REGION_IDS, MEASURE_STEPS, SCAN_STEPS, SpinalStatus
+from spine_service.contract import REGION_IDS, MEASURE_STEPS, SpinalStatus
 
 DOC_EXAMPLE = {
     "schema_version": "1.0",
@@ -45,11 +45,7 @@ def test_rejects_wrong_schema_version():
 
 def test_constants():
     assert REGION_IDS == ("neck", "upper_back", "lower_back", "pelvis", "shoulders")
-    assert len(MEASURE_STEPS) == 8 and "summary" not in MEASURE_STEPS
-    # The guided scan: the side bends replaced the forward bend, which the service still accepts.
-    assert SCAN_STEPS == ("front_stance", "side_stance", "back_stance", "side_bend_left", "side_bend_right",
-                          "shoulder_abduction", "walking")
-    assert set(SCAN_STEPS) < set(MEASURE_STEPS) and "forward_bend" in MEASURE_STEPS
+    assert len(MEASURE_STEPS) == 6 and "summary" not in MEASURE_STEPS
 
 
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), -float("inf")])

@@ -31,20 +31,8 @@ test("levels map onto the existing card colours", () => {
   assert.equal(unknown.angle, "");
 });
 
-test("uneven side bending card shows the difference and both sides", () => {
-  const v = conditionView({ id: "uneven_side_bend", level: "likely", angle_deg: 12,
-    evidence: ["Bends 28° to the left and 16° to the right."] });
-  assert.equal(v.title, "Uneven side bending");
-  assert.equal(v.angle, "≈ 12° difference");
-  assert.equal(v.tone, "check");
-  assert.match(v.line, /physiotherapist/);
-  assert.match(v.line, /tight muscles/);
-  assert.deepEqual(v.evidence, ["Bends 28° to the left and 16° to the right."]);
-  assert.equal(conditionView({ id: "uneven_side_bend", level: "unknown", angle_deg: null }).angle, "");
-});
-
 test("every condition id has a readable title", () => {
-  for (const id of ["scoliosis", "uneven_side_bend", "kyphosis", "hyperlordosis", "flat_back", "forward_head", "pelvic_tilt"]) {
+  for (const id of ["scoliosis", "kyphosis", "hyperlordosis", "flat_back", "forward_head", "pelvic_tilt"]) {
     assert.doesNotMatch(conditionView({ id, level: "low", angle_deg: 1 }).title, /_/);
   }
 });

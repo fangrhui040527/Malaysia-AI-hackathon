@@ -81,26 +81,6 @@ def make(tmp_path, fake):
     return Hi3DClient(MCP, store=tmp_path / "hi3d.json", transport=httpx.MockTransport(fake.handler))
 
 
-def test_old_tabs_never_receive_a_previous_skeleton(tmp_path):
-    fake = FakeHi3D()
-    client = make(tmp_path, fake)
-    args = {"path": "hi3d.json"}
-    assert client.call_tool("cuelab_saved_skeleton", args)["structuredContent"]["replay"] is None
-    replay = {"label": "Example", "gif": "data:image/gif;base64,R0lGODlh"}
-    (tmp_path / "saved-skeleton.json").write_text(json.dumps(replay))
-    assert client.call_tool("cuelab_saved_skeleton", args)["structuredContent"]["replay"] is None
-    assert not fake.calls and not (tmp_path / "pose-credits.db").exists()
-
-
-def test_old_webcam_tabs_cannot_reserve_credits(tmp_path):
-    fake = FakeHi3D()
-    client = make(tmp_path, fake)
-    for name in ("cuelab_pose_budget", "cuelab_reserve_pose_gif"):
-        with pytest.raises(Hi3DError, match="disabled"):
-            client.call_tool(name, {})
-    assert not fake.calls and not (tmp_path / "pose-credits.db").exists()
-
-
 def connect(client):
     url = client.start_auth(REDIRECT)
     q = {k: v[0] for k, v in parse_qs(urlparse(url).query).items()}
@@ -216,26 +196,6 @@ def test_routes_connect_callback_status_tools(tmp_path):
         assert r.status_code in (302, 307) and r.headers["location"] == "/scan/?hi3d=connected"
         assert c.get("/hi3d/status").json()["connected"] is True
         assert c.get("/hi3d/tools").json()["tools"][0]["name"] == "create_generation"
-
-
-def test_connect_returns_to_the_dashboard_page_it_came_from(tmp_path):
-    with app_with(tmp_path, FakeHi3D()) as c:
-        r = c.get("/hi3d/connect", params={"next": "/app/reports.html"}, follow_redirects=False)
-        q = {k: v[0] for k, v in parse_qs(urlparse(r.headers["location"]).query).items()}
-        r = c.get("/hi3d/callback", params={"code": "code-1", "state": q["state"]}, follow_redirects=False)
-        assert r.headers["location"] == "/app/reports.html?hi3d=connected"
-        # The return page is used once: the next login goes back to the scan page.
-        r = c.get("/hi3d/callback", params={"error": "access_denied"}, follow_redirects=False)
-        assert r.headers["location"] == "/scan/?hi3d=error"
-
-
-def test_connect_ignores_a_return_page_outside_cuelab(tmp_path):
-    with app_with(tmp_path, FakeHi3D()) as c:
-        for bad in ("https://evil.example/", "//evil.example/app/", "/app/../x", "/app/home.html?x=1", "/other/"):
-            r = c.get("/hi3d/connect", params={"next": bad}, follow_redirects=False)
-            assert r.status_code in (302, 307)
-            r = c.get("/hi3d/callback", params={"error": "access_denied"}, follow_redirects=False)
-            assert r.headers["location"] == "/scan/?hi3d=error", bad
 
 
 def test_callback_with_provider_error_does_not_connect(tmp_path):
