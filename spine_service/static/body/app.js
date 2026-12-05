@@ -15,7 +15,9 @@ import { api, mountPicker } from "/history/profiles.js";
 import { addToSaved, postToApp } from "./mobile.js";
 
 const $ = (id) => document.getElementById(id);
-const motionTest = new URLSearchParams(location.search).get("preview") === "motion";
+// The general check is timed by default: hold still in view for 5 seconds, record 4 seconds, then the skeleton replay.
+// /body/?preview=free keeps the old untimed free-movement check.
+const motionTest = new URLSearchParams(location.search).get("preview") !== "free";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const MODE_INFO = {
