@@ -79,8 +79,13 @@ def explain_finding(finding: ScanFinding, thresholds: Thresholds, coach: Coach) 
                 "type": "object", "properties": {"explanation": {"type": "string"}},
                 "required": ["explanation"], "additionalProperties": False}}},
             system=("Explain the selected webcam posture finding to the person in one or two short sentences. "
-                    "Use only the supplied observations: name what was measured and explain that it triggered "
-                    "the scan's demo flag. The page displays the exact numbers separately; use no numbers. "
+                    "The reader is an ordinary person, not a doctor or specialist: use everyday words, talk to them "
+                    "as 'you', and use no medical or anatomy terms (for example kyphosis, lordosis, scoliosis, "
+                    "thoracic, lumbar, lateral, Cobb angle, threshold); say 'upper back', 'lower back', "
+                    "'leans to one side' instead. Plain text only, no markdown. "
+                    "Use only the supplied observations: say in plain words what the camera looked at and that "
+                    "the reading was outside the usual range for this check, so the area is marked for a closer "
+                    "look. The page displays the exact numbers separately; use no numbers. "
                     "An incomplete scan means other steps may be missing. Do not infer disease, injury, pain, "
                     "causes, future risk, direction or side beyond the evidence, or give medical advice."),
             messages=[{"role": "user", "content": json.dumps(payload)}],

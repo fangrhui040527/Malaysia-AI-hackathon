@@ -12,6 +12,7 @@ export function addExplanation(card, region, quality) {
   toggle.setAttribute("aria-expanded", "false");
   const panel = document.createElement("p");
   panel.id = `explanation-${region.id}`;
+  panel.className = "explanation";
   panel.setAttribute("role", "status");
   panel.hidden = true;
   toggle.setAttribute("aria-controls", panel.id);

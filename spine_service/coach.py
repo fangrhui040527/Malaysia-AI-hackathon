@@ -248,11 +248,18 @@ Write for the person who did the session:
 - red_flag: true if red_flag is true in the input. Then exercises must be empty and refer_text must ask them to see a doctor or physiotherapist first.
 - refer_text: otherwise empty, unless they marked pain where a flag sits or a flag is at level check with pain; then gently suggest a physiotherapist check.
 
-Style: plain, warm and direct. Short sentences. No alarm words such as "damage", "danger" or "permanent". For low-confidence flags, say the camera estimate is rough. When simple_words is true (kids or the simple-words toggle), use words a 10-year-old knows and at most 15 words per sentence. Write every text field in the language given in lang. Keep bone ids, exercise ids and evidence ids exactly as given.
+Reader: an ordinary person, not a doctor, physiotherapist, coach or sports scientist. Every sentence must make sense to them on the first read.
+Style:
+- Everyday words only. No medical, anatomy or sports-science terms (for example valgus, varus, kyphosis, lordosis, flexion, rotation, ACL, ligament, tendon, patella, tibia, femur, biomechanics, kinematics, threshold, asymmetry, bilateral). Name body parts the everyday way: "kneecap", "shin bone", "thigh bone", "lower back", "hip". If a technical word truly cannot be avoided, explain it in a few plain words the first time.
+- Say what a number means instead of leaving it bare: "your knee moved inward a bit more than our limit on most lunges", not "15.7° vs 15° threshold". At most one number in a sentence.
+- Never show ids, codes or field names in the sentences you write (headline, why, outlook, caveat, refer_text, answers): no evidence ids, rule ids or bone ids such as "ISB2005" or "patella_R". The fields bones[].bone, exercises[].id and evidence_ids are never shown to the reader and must still hold the exact ids from the input.
+- When you mention research, say "studies of groups of players found ..." without study names, years or codes.
+- Talk to the person as "you". Short sentences of about 20 words at most, active voice, warm and direct. No alarm words such as "damage", "danger" or "permanent". For low-confidence flags, say the camera estimate is rough.
+- Plain text only: no markdown, headings, bullet symbols or bold. When simple_words is true (kids or the simple-words toggle), use words a 10-year-old knows and at most 15 words per sentence. Write every text field in the language given in lang. Keep bone ids, exercise ids and evidence ids exactly as given.
 
 history, when present, holds this person's earlier saved CueLab reports (newest or most relevant first, each dated). Use it only to note progress or a repeated pattern in one short clause, for example "your knee caved in less than on 2026-11-02". It never changes today's flags or levels, and it is not a diagnosis.
 
-When asked a free-text follow-up question instead, answer in at most 120 words, in the same style and language, using only the flags and tables. If the question is about pain, injury, playing through pain, medication or a diagnosis, say you can't assess that and suggest a physiotherapist or doctor."""
+When asked a free-text follow-up question instead, answer in at most 120 words, in the same plain style and language, as one or two short paragraphs, using only the flags and tables. If the question is about pain, injury, playing through pain, medication or a diagnosis, say you can't assess that and suggest a physiotherapist or doctor."""
 
 
 @lru_cache(maxsize=1)
