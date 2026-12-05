@@ -1,6 +1,7 @@
 """Local request/reply inference transport. One frame in flight per client."""
 import argparse
 import base64
+import re
 import binascii
 from io import BytesIO
 import logging
@@ -29,6 +30,8 @@ from spine_service.summary import summarize
 from spine_service.scan_explanation import ScanExplanation, ScanFinding, explain_finding
 
 UI_ORIGINS = [f"http://{host}:{port}" for host in ("localhost", "127.0.0.1") for port in (5173, 3000, 8001)]
+# Opt-in (--tunnel): Cloudflare quick-tunnel pages, so a phone can use this machine's service over HTTPS.
+TUNNEL_ORIGIN_RE = r"https://[a-z0-9-]+\.trycloudflare\.com"
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
 MAX_MESSAGE_BYTES = 3 * 1024 * 1024
 MAX_IMAGE_PIXELS = 1920 * 1080
@@ -118,20 +121,27 @@ class ToolCall(BaseModel):
 
 
 def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None, coach: Coach | None = None,
-               history: History | None = None, personal: PersonalSpine | None = None) -> FastAPI:
+               history: History | None = None, personal: PersonalSpine | None = None,
+               allow_tunnel: bool = False) -> FastAPI:
     """`history` is the profile store; None (tests, or storage off) makes the history routes answer 503.
-    `personal` makes each saved scan's own Hi3D 3D spine; None turns those routes off (503)."""
+    `personal` makes each saved scan's own Hi3D 3D spine; None turns those routes off (503).
+    `allow_tunnel` also trusts https://*.trycloudflare.com pages (phone testing)."""
     app = FastAPI(title="CueLab spine inference", version="1.0")
     hi3d = hi3d or Hi3DClient()
     coach = coach or Coach()
-    app.add_middleware(CORSMiddleware, allow_origins=UI_ORIGINS, allow_methods=["GET", "POST", "DELETE"],
-                       allow_headers=["content-type"])
+    tunnel_re = re.compile(TUNNEL_ORIGIN_RE) if allow_tunnel else None
+
+    def origin_ok(origin: str | None) -> bool:
+        return origin in UI_ORIGINS or bool(origin and tunnel_re and tunnel_re.fullmatch(origin))
+
+    app.add_middleware(CORSMiddleware, allow_origins=UI_ORIGINS, allow_origin_regex=TUNNEL_ORIGIN_RE if allow_tunnel else None,
+                       allow_methods=["GET", "POST", "DELETE"], allow_headers=["content-type"])
 
     @app.middleware("http")
     async def revalidate_ui_files(request: Request, call_next):
         # ES modules are cached hard by browsers; an old rules.js next to a new app.js breaks the page.
         response = await call_next(request)
-        if request.url.path.startswith(("/body/", "/scan/", "/history/")):
+        if request.url.path.startswith(("/body/", "/scan/", "/history/", "/app/")):
             response.headers.setdefault("Cache-Control", "no-cache")
         return response
 
@@ -141,12 +151,17 @@ def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None, coach: Coach 
 
     @app.get("/", include_in_schema=False)
     def root_redirect():
-        return RedirectResponse("/body/")
+        return RedirectResponse("/app/")
 
     @app.get("/scan", include_in_schema=False)
     def scan_redirect():
         return RedirectResponse("/scan/")
 
+    @app.get("/app", include_in_schema=False)
+    def app_redirect():
+        return RedirectResponse("/app/")
+
+    app.mount("/app", StaticFiles(directory=Path(__file__).parent / "static/app", html=True), name="app")
     app.mount("/scan", StaticFiles(directory=Path(__file__).parent / "static/scan", html=True), name="scan")
 
     @app.get("/body", include_in_schema=False)
@@ -194,7 +209,7 @@ def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None, coach: Coach 
 
     def require_ui_origin(request: Request, what: str = "Hi3D actions"):
         # Hi3D tool calls spend credits and coach calls spend Claude tokens: only this machine's UI may trigger them.
-        if request.headers.get("origin") not in UI_ORIGINS:
+        if not origin_ok(request.headers.get("origin")):
             raise HTTPException(status_code=403, detail=f"{what} are only allowed from the local UI")
 
     # ---------- Claude coach (flags and answers only: the request models forbid images and landmarks) ----------
@@ -407,7 +422,7 @@ def create_app(pipeline: Pipeline, hi3d: Hi3DClient | None = None, coach: Coach 
     @app.websocket("/ws/infer")
     async def infer(ws: WebSocket):
         origin = ws.headers.get("origin")
-        if origin is not None and origin not in UI_ORIGINS:
+        if origin is not None and not origin_ok(origin):
             await ws.close(code=1008)
             return
         await ws.accept()
@@ -453,14 +468,27 @@ def main():
     parser.add_argument("--port", type=int, default=8001)
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR,
                         help="where profiles, sessions and search indexes are kept (default: ./data)")
+    parser.add_argument("--open", default="/app/", metavar="PATH",
+                        help="page to open in the browser once the server is up (default /app/)")
+    parser.add_argument("--no-open", action="store_true", help="don't open a browser")
+    parser.add_argument("--tunnel", action="store_true",
+                        help="also trust https://*.trycloudflare.com pages (phone testing through cloudflared)")
     args = parser.parse_args()
     pipeline = Pipeline(SpinePoseRunner(args.device), load_thresholds(DEFAULT_THRESHOLDS))
     history = History.open(args.data_dir, load_embedder())
     hi3d = Hi3DClient()
     personal = PersonalSpine(history.store, hi3d, history.personal_dir)
     personal.resume()  # keep waiting on Hi3D jobs that were still running when the service stopped
-    uvicorn.run(create_app(pipeline, hi3d=hi3d, history=history, personal=personal), host="127.0.0.1",
-                port=args.port, ws_max_size=MAX_MESSAGE_BYTES, ws_max_queue=2)
+    if not args.no_open:
+        import threading
+        import webbrowser
+        url = f"http://localhost:{args.port}/{args.open.lstrip('/')}"
+        threading.Timer(1.5, webbrowser.open, args=(url,)).start()
+        print(f"Opening {url}")
+    if args.tunnel:
+        print("Trusting *.trycloudflare.com pages: anyone with the tunnel link can use the coach.")
+    uvicorn.run(create_app(pipeline, hi3d=hi3d, history=history, personal=personal, allow_tunnel=args.tunnel),
+                host="127.0.0.1", port=args.port, ws_max_size=MAX_MESSAGE_BYTES, ws_max_queue=2)
 
 
 if __name__ == "__main__":

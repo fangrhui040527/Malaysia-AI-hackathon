@@ -117,3 +117,18 @@ def test_runtime_failure_replies_error_then_recovers():
         for expected in ["error", "regions"]:
             ws.send_json({"session_id": "s", "step": "walking", "timestamp_ms": 0, "image_b64": jpeg_b64()})
             assert expected in ws.receive_json()
+
+
+def test_tunnel_origin_only_trusted_when_opted_in():
+    from starlette.websockets import WebSocketDisconnect
+    pipe = Pipeline(lambda img: make_raw(upright_body(), straight_spine()), load_thresholds(DEFAULT_THRESHOLDS))
+    tunnel = {"origin": "https://qty-rec-demo.trycloudflare.com"}
+    with pytest.raises(WebSocketDisconnect):
+        with TestClient(create_app(pipe)).websocket_connect("/ws/infer", headers=tunnel):
+            pass
+    with TestClient(create_app(pipe, allow_tunnel=True)).websocket_connect("/ws/infer", headers=tunnel):
+        pass
+    with pytest.raises(WebSocketDisconnect):
+        with TestClient(create_app(pipe, allow_tunnel=True)).websocket_connect(
+                "/ws/infer", headers={"origin": "https://evil.trycloudflare.com.example"}):
+            pass

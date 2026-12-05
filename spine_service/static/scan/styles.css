@@ -155,3 +155,14 @@ kbd { font: 600 13px ui-monospace, monospace; border: 1px solid #4b5d7a; border-
   .progress { order: 3; flex-basis: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---------- phones (also loaded inside the CueLab Expo app) ---------- */
+.camera.rear video, .camera.rear canvas { transform: none; }
+.flipcam { position: absolute; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 5; min-height: 44px; padding: 10px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25); background: rgba(5,10,20,.72); color: #fff; font: inherit; font-size: 14px; }
+.flipcam:disabled { opacity: .6; }
+@media (max-width: 640px) {
+  body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); padding-bottom: env(safe-area-inset-bottom); -webkit-text-size-adjust: 100%; }
+  .top { padding-top: calc(10px + env(safe-area-inset-top)); }
+  .camera { min-height: 62dvh; }
+  button, select, input { min-height: 44px; }
+}
