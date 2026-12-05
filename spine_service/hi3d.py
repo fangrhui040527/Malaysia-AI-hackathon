@@ -4,18 +4,21 @@ import base64
 import hashlib
 import json
 import secrets
+import ssl
 import threading
 import time
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
 import httpx
+import truststore
 
 DEFAULT_URL = "https://agent.hi3d.ai/mcp"
 DEFAULT_STORE = Path(__file__).resolve().parents[1] / ".hi3d" / "session.json"
 SCOPES = ("account:read", "generation:create", "task:read")
 PROTOCOL = "2025-06-18"
 PENDING_TTL_S = 600
+RESOURCE_META_TIMEOUT_S = 10
 
 
 class Hi3DError(Exception):
@@ -30,7 +33,9 @@ class Hi3DClient:
     def __init__(self, url: str = DEFAULT_URL, store: Path = DEFAULT_STORE, transport: httpx.BaseTransport | None = None):
         self.url = url
         self.store = Path(store)
-        self.http = httpx.Client(transport=transport, timeout=60, follow_redirects=False)
+        # OS trust store, so TLS works behind antivirus/proxy certificates the bundled CA list lacks.
+        verify = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        self.http = httpx.Client(transport=transport, verify=verify, timeout=60, follow_redirects=False)
         self.lock = threading.RLock()
         self.pending: dict[str, dict] = {}
         self.meta: dict | None = None
@@ -57,7 +62,12 @@ class Hi3DClient:
             return self.meta
         parts = urlsplit(self.url)
         origin = f"{parts.scheme}://{parts.netloc}"
-        resource = self._get_json(f"{origin}/.well-known/oauth-protected-resource{parts.path}")
+        try:
+            resource = self._get_json(f"{origin}/.well-known/oauth-protected-resource{parts.path}",
+                                      timeout=RESOURCE_META_TIMEOUT_S)
+        except Hi3DError:
+            # agent.hi3d.ai sends headers for this document but no body; its auth server is the MCP origin.
+            resource = {"authorization_servers": [origin]}
         issuer = resource["authorization_servers"][0].rstrip("/")
         server = self._get_json(f"{issuer}/.well-known/oauth-authorization-server")
         if "S256" not in server.get("code_challenge_methods_supported", ["S256"]):
@@ -66,9 +76,9 @@ class Hi3DClient:
         self.meta = {**server, "scopes": scopes}
         return self.meta
 
-    def _get_json(self, url: str) -> dict:
+    def _get_json(self, url: str, timeout: float | None = None) -> dict:
         try:
-            r = self.http.get(url)
+            r = self.http.get(url, timeout=timeout or self.http.timeout)
             r.raise_for_status()
             return r.json()
         except (httpx.HTTPError, ValueError) as exc:

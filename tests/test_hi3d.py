@@ -20,8 +20,9 @@ REDIRECT = "http://127.0.0.1:8001/hi3d/callback"
 class FakeHi3D:
     """Just enough of agent.hi3d.ai: discovery, registration, token, and a JSON-RPC MCP endpoint."""
 
-    def __init__(self, sse=False):
+    def __init__(self, sse=False, resource_meta_broken=False):
         self.sse = sse
+        self.resource_meta_broken = resource_meta_broken
         self.registered = []
         self.token_requests = []
         self.access = "at-1"
@@ -31,6 +32,8 @@ class FakeHi3D:
     def handler(self, req: httpx.Request) -> httpx.Response:
         url = str(req.url)
         if url == "https://agent.example/.well-known/oauth-protected-resource/mcp":
+            if self.resource_meta_broken:  # the real server sends headers, then no body
+                raise httpx.RemoteProtocolError("peer closed connection without sending complete message body")
             return httpx.Response(200, json={"resource": MCP, "authorization_servers": ["https://agent.example"],
                                              "scopes_supported": ["account:read", "generation:create", "task:read"]})
         if url == "https://agent.example/.well-known/oauth-authorization-server":
@@ -99,6 +102,15 @@ def test_auth_url_registers_a_public_client_and_uses_pkce(tmp_path):
     # Registration is reused for the same redirect URI.
     client.start_auth(REDIRECT)
     assert len(fake.registered) == 1
+
+
+def test_broken_resource_metadata_falls_back_to_the_mcp_origin(tmp_path):
+    fake = FakeHi3D(resource_meta_broken=True)
+    client = make(tmp_path, fake)
+    url = client.start_auth(REDIRECT)
+    assert url.startswith("https://www.example/authorize?")
+    q = {k: v[0] for k, v in parse_qs(urlparse(url).query).items()}
+    assert set(q["scope"].split()) == {"account:read", "generation:create", "task:read"}
 
 
 def test_finish_auth_exchanges_code_with_the_matching_verifier(tmp_path):
