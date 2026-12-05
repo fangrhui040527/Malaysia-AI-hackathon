@@ -20,9 +20,39 @@ function face(lm) {
   const ear=lm[ears[0]],dx=lm[0].x-ear.x;
   return Math.abs(dx)>EPS?{sign:Math.sign(dx),ear}:null;
 }
+function jointAngles(lm, world) {
+  const out = {};
+  for (const [side, s] of Object.entries(SIDES)) {
+    for (const [name, ids, invert] of [
+      ["knee_flex", [s.hip, s.knee, s.ank], true], ["hip_flex", [s.sh, s.hip, s.knee], true],
+      ["elbow_flex", [s.sh, s.el, s.wr], true], ["shoulder_elev", [s.hip, s.sh, s.el], false],
+    ]) {
+      if (!valid(lm, ids) || !valid(world, ids) || !ids.every(i => Number.isFinite(world[i].z))) continue;
+      const [a, b, c] = ids.map(i => world[i]);
+      const v = angle(sub(a, b), sub(c, b));
+      if (Number.isFinite(v)) out[name + "_" + side] = invert ? 180 - v : v;
+    }
+  }
+  return out;
+}
+
+// Free movement uses 3D estimates without assuming a front view, a side view or a standing pose.
+export function movementAngles(lm, world) {
+  if (!lm || !world) return {};
+  const visible = lm.map(p => p && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1 ? p : null);
+  const out = jointAngles(visible, world);
+  const core = [11, 12, 23, 24];
+  if (valid(visible, core) && valid(world, core) && core.every(i => Number.isFinite(world[i].z))) {
+    const torso = sub(midpoint(world[11], world[12]), midpoint(world[23], world[24]));
+    const lean = angle(torso, [0, -1, 0]);
+    if (Number.isFinite(lean)) out.torso_lean = lean;
+  }
+  return out;
+}
+
 export function computeMetrics(lm, world, aspect=4/3) {
   if(!Array.isArray(lm)||lm.length<33||!Number.isFinite(aspect)||aspect<=0)return {};
-  const p=lm.map(v=>v?{...v,x:v.x*aspect,z:0}:v), out={};
+  const p=lm.map(v=>v?{...v,x:v.x*aspect,z:0}:v), out=jointAngles(p,world);
   const view=analyzePose(lm.map(v=>usable(v)?v:{x:0,y:0,visibility:0}),aspect);
   const put=(k,v)=>{if(Number.isFinite(v))out[k]=v;};
   for(const [side,s] of Object.entries(SIDES)){
@@ -34,15 +64,6 @@ export function computeMetrics(lm, world, aspect=4/3) {
         const medial=Math.sign(p[other.hip].x-h.x);
         if(medial)put("knee_valgus_"+side,(180-bend)*Math.sign((k.x-lineX)*medial));
       }
-    }
-    // Landmark visibility is taken from both image and world arrays when provided.
-    for(const [name,ids,invert] of [
-      ["knee_flex",[s.hip,s.knee,s.ank],true],["hip_flex",[s.sh,s.hip,s.knee],true],
-      ["elbow_flex",[s.sh,s.el,s.wr],true],["shoulder_elev",[s.hip,s.sh,s.el],false]
-    ]){
-      if(!valid(p,ids)||!valid(world,ids)||!ids.every(i=>Number.isFinite(world[i].z)))continue;
-      const [a,b,c]=ids.map(i=>world[i]),v=angle(sub(a,b),sub(c,b));
-      if(v!==undefined)put(name+"_"+side,invert?180-v:v);
     }
     if(valid(p,[s.sh,s.hip,s.wr])){
       const torso=norm(sub(p[s.sh],p[s.hip]));

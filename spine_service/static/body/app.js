@@ -8,10 +8,13 @@ import {
 import { mountPainMap } from "./painmap.js";
 import { mountBones2D } from "./bones2d.js";
 import { demoSession } from "./demo.js";
+import { areaSummary, demoMovement, movementHighlight, movementTable, positionHighlight } from "./movement.js";
+import { reviewPoses } from "./motion-clip.js";
 import { makeShareCard, saveHistory, summarize } from "./share.js";
 import { api, mountPicker } from "/history/profiles.js";
 
 const $ = (id) => document.getElementById(id);
+const motionTest = new URLSearchParams(location.search).get("preview") === "motion";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const MODE_INFO = {
@@ -29,7 +32,7 @@ const FLAG_KEYS = ["rule", "level", "side", "bones", "metric", "value", "thresho
 const QUESTIONS = ["Why does this bone take the load?", "What in my sport causes this?", "How long until it improves?"];
 
 const S = {
-  tables: null, mode: null, pain: [], session: null, flags: [], coach: null, prev: null,
+  tables: null, mode: "general", pain: [], session: null, flags: [], coach: null, prev: null,
   viewer: null, viewerKind: null, bone: null, replayStop: null, busy: false, savedId: null,
 };
 let picker = null; // "Save results to" profile (history is kept by the local service)
@@ -48,12 +51,24 @@ function hours() {
   const n = parseFloat($("hours").value);
   return Number.isFinite(n) && n >= 0 && n <= 60 ? n : null;
 }
+function measurement(id) {
+  const input = $(id);
+  return input.validity.valid && Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : null;
+}
 const simple = () => $("simple").checked;
 const minor = () => S.mode === "kids" || (age() !== null && age() < 18);
 const ctx = () => ({ mode: S.mode, age: age(), simple: simple(), tables: S.tables });
 
 function buildModes() {
   const box = $("modes");
+  $("general").onclick = () => {
+    S.mode = "general";
+    refreshGo();
+  };
+  $("guided").onclick = () => {
+    S.mode = box.querySelector('[aria-checked="true"]')?.dataset.mode ?? null;
+    refreshGo();
+  };
   box.innerHTML = Object.entries(MODES).map(([id, m]) => `
     <button class="mode" role="radio" aria-checked="false" data-mode="${id}">
       <strong>${esc(m.label)}</strong>
@@ -87,18 +102,30 @@ function renderPainList() {
 }
 
 function refreshGo() {
+  const general = S.mode === "general";
+  $("start").classList.toggle("general", general);
+  $("general").setAttribute("aria-pressed", String(general));
+  $("guided").setAttribute("aria-pressed", String(!general));
   const kid = minor();
   $("consentRow").hidden = !kid;
   let msg = "", ok = true;
   if (!S.tables) { ok = false; msg = "Loading…"; }
   else if (!S.mode) { ok = false; msg = "Choose what to check first."; }
+  else if (!$("age").validity.valid) { ok = false; msg = "Check your age in years."; }
   else if (S.mode === "kids" && (age() === null || age() < 6 || age() > 17)) { ok = false; msg = "Kids posture is for ages 6 to 17. Enter the child's age."; }
   else if (kid && !$("consent").checked) { ok = false; msg = "A parent or guardian needs to tick the box above."; }
+  else if (!$("height").validity.valid) { ok = false; msg = "Enter a height from 40 to 260 cm or leave it blank."; }
+  else if (!$("weight").validity.valid) { ok = false; msg = "Enter a weight of at least 0.1 kg or leave it blank."; }
   else {
-    const drills = MODES[S.mode].drills.length;
-    msg = `${drills === 1 ? "One drill" : `${drills} drills`}, about ${drills} minute${drills > 1 ? "s" : ""}. Stand about 2.5 m from the laptop.`;
+    const drills = MODES[S.mode]?.drills.length;
+    const task = general ? "Keep the joints you want to track in view."
+      : `${drills === 1 ? "One drill" : `${drills} drills`}, about ${drills} minute${drills > 1 ? "s" : ""}.`;
+    // Match the initial framing of a 170 cm person standing 2.5 m away.
+    const distance = Math.max(1.5, Math.min(3.5, 2.5 * (measurement("height") ?? 170) / 170));
+    msg = `${task} Start about ${distance.toFixed(1)} m from the laptop.`;
   }
   $("startLive").disabled = !ok;
+  $("startLive").textContent = general && motionTest ? "Check camera framing" : "Start with camera";
   $("startDemo").disabled = !ok;
   note(msg, false);
 }
@@ -109,19 +136,20 @@ function note(msg, bad) {
 }
 
 function show(screen) {
-  for (const id of ["start", "live", "results"]) $(id).hidden = id !== screen;
+  for (const id of ["start", "live", "results", "movementResults"]) $(id).hidden = id !== screen;
   window.scrollTo(0, 0);
 }
 
 // ---------- session start ----------
 async function startDemo() {
-  S.session = demoSession(S.mode);
+  S.session = S.mode === "general" ? demoMovement(motionTest) : demoSession(S.mode);
   await showResults();
 }
 
 async function startLive() {
   if (S.busy) return;
   S.busy = true;
+  $("start").inert = true;
   let capture;
   try {
     capture = await import("./capture.js");
@@ -129,10 +157,12 @@ async function startLive() {
     note("The live camera engine isn't installed yet. Try the demo for now.", true);
     S.busy = false;
     return;
+  } finally {
+    $("start").inert = false;
   }
   show("live");
   try {
-    const session = await capture.runLive({ mode: S.mode, ctx: ctx(), ui: liveUI() });
+    const session = await capture.runLive({ mode: S.mode, ctx: ctx(), ui: liveUI(), motionTest });
     if (!session) { show("start"); return; } // cancelled
     S.session = session;
     await showResults();
@@ -146,7 +176,7 @@ async function startLive() {
 
 function liveUI() {
   const ids = ["video", "overlay", "guide", "count", "cue", "liveTitle", "liveMeta", "liveInstruction", "repNum", "repOf",
-    "symMeter", "symFill", "fatigueNote", "liveNext", "mute", "liveCancel"];
+    "symMeter", "symFill", "fatigueNote", "liveAngles", "liveNext", "mute", "liveCancel", "framingMode","handStatus"];
   return Object.fromEntries(ids.map((id) => [id, $(id)]));
 }
 
@@ -159,6 +189,27 @@ function computeFlags() {
 }
 
 async function showResults() {
+  if (S.mode === "general") {
+    S.flags = [];
+    const { demo, ranges, partial } = S.session;
+    $("partialCapture").hidden = !partial;
+    if (partial) {
+      $("framingNote").textContent = `Tracking was limited at ${(partial.t/1000).toFixed(1)} s. ${partial.issue}. The replay and analysis may miss part of the movement.`;
+    }
+    $("movementMeta").textContent = resultMeta("General body check");
+    $("movementDemo").hidden = !demo;
+    $("movementReferral").hidden = demo || !Object.values(safety().red_flags).some(Boolean);
+    $("movementRanges").innerHTML = movementTable(ranges, true);
+    $("areaNotes").innerHTML = areaSummary(S.session.review);
+    $("movementInsight").textContent = movementHighlight(ranges);
+    $("positionInsight").textContent = positionHighlight(S.session.positions);
+    show("movementResults");
+    if (motionTest) {
+      $("projectedRanges").innerHTML = movementTable(S.session.projected, true);
+      S.replayStop = reviewPoses(S.session);
+    }
+    return;
+  }
   show("results");
   computeFlags();
   const now = summarize(S.mode, S.flags);
@@ -199,11 +250,22 @@ async function saveSession() {
   }
 }
 
-function renderHead() {
+function resultMeta(label, ...stats) {
   const date = new Date().toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  const details = [label, date, ...stats];
+  if (!S.session.demo) {
+    const height = measurement("height");
+    const weight = measurement("weight");
+    if (height !== null) details.push(`Height ${height} cm`);
+    if (weight !== null) details.push(`Weight ${weight} kg`);
+  }
+  return details.join(" · ");
+}
+
+function renderHead() {
   const reps = S.session.blocks.reduce((n, b) => n + b.reps.length, 0);
   const what = S.session.blocks.every((b) => b.reps.length < 3) ? "posture holds" : "reps";
-  $("resMeta").textContent = `${MODES[S.mode].label} · ${date} · ${reps} ${what} checked`;
+  $("resMeta").textContent = resultMeta(MODES[S.mode].label, `${reps} ${what} checked`);
   $("resHeadline").textContent = S.flags.length ? S.flags[0].title : "No repeated risk patterns";
   $("demoBadge").hidden = !S.session.demo;
   $("simple2").checked = simple();
@@ -569,10 +631,11 @@ function again() {
 
 // ---------- wiring ----------
 function wire() {
-  for (const id of ["age", "consent"]) $(id).addEventListener("input", refreshGo);
+  for (const id of ["age", "height", "weight", "consent"]) $(id).addEventListener("input", refreshGo);
   $("simple").addEventListener("change", refreshGo);
   $("startDemo").onclick = () => startDemo();
   $("startLive").onclick = () => startLive();
+  $("retryFraming").onclick = () => { again(); $("startLive").click(); };
   $("flags").addEventListener("click", (e) => {
     const bone = e.target.closest("[data-bone]")?.dataset.bone;
     if (bone) { selectBone(bone); $("viewer").scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
@@ -603,12 +666,14 @@ function wire() {
   });
   $("replayClose").onclick = () => { S.replayStop?.(); $("replayBox").hidden = true; };
   $("shareBtn").onclick = () => share();
-  $("printBtn").onclick = () => window.print();
+  $("printBtn").onclick = $("movementPrint").onclick = () => window.print();
   $("jsonBtn").onclick = () => downloadData();
-  $("againBtn").onclick = () => again();
+  $("againBtn").onclick = $("movementAgain").onclick = again;
 }
 
 async function init() {
+  $("motionTest").hidden = $("testMode").hidden = !motionTest;
+  $("motionModel").hidden = $("trackingTitle").hidden = !motionTest;
   buildModes();
   painMap = mountPainMap($("painmap"), { onChange: (ids) => { S.pain = ids; renderPainList(); } });
   wire();
@@ -628,7 +693,7 @@ async function init() {
   }).then((x) => { picker = x; }).catch(() => {});
   // ?demo=<mode> opens a demo result straight away (rehearsal and judging).
   const demo = new URLSearchParams(location.search).get("demo");
-  if (demo && MODES[demo]) {
+  if (demo === "general" || Object.hasOwn(MODES, demo)) {
     S.mode = demo;
     $("modes").querySelector(`[data-mode="${demo}"]`)?.setAttribute("aria-checked", "true");
     if (demo === "kids") { $("age").value = 10; $("consent").checked = true; $("simple").checked = true; }

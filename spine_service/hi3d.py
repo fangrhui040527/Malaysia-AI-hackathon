@@ -244,6 +244,11 @@ class Hi3DClient:
                     return tools
 
     def call_tool(self, name: str, arguments: dict) -> dict:
+        if name == "cuelab_saved_skeleton":
+            # Old tabs must never receive a model from a different recording.
+            return {"structuredContent": {"replay": None}}
+        if name in ("cuelab_pose_budget", "cuelab_reserve_pose_gif"):
+            raise Hi3DError("Paid webcam generation is disabled. Reload the page for local skeleton playback.")
         with self.lock:
             self._ensure_session()
             return self._rpc("tools/call", {"name": name, "arguments": arguments})
