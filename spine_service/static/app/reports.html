@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2446c9">
+<title>CueLab · My reports</title>
+<link rel="icon" href="/app/logo-stacked.svg">
+<link rel="stylesheet" href="/app/theme.css">
+<link rel="stylesheet" href="/app/report-view.css">
+<style>
+  .split { display: grid; grid-template-columns: minmax(280px, 350px) 1fr; gap: 20px; align-items: start; }
+  .side { display: grid; gap: 12px; }
+  .filters { display: flex; gap: 6px; background: var(--cb-card); border: 1px solid var(--cb-line); border-radius: 999px; padding: 4px; }
+  .filters button { flex: 1; font: 600 12.5px var(--cb-font); border: 0; background: none; color: var(--cb-muted); padding: 8px 10px; border-radius: 999px; cursor: pointer; }
+  .filters button[aria-pressed="true"] { background: var(--cb-primary); color: #fff; }
+  .side .list { max-height: calc(100dvh - 210px); overflow-y: auto; padding: 2px; }
+  .detail { background: var(--cb-detail); border-radius: 28px 28px 28px 28px; padding: 20px; display: grid; gap: 16px; min-height: 420px; }
+  .send { display: grid; gap: 10px; }
+  @media (max-width: 900px) { .split { grid-template-columns: 1fr; } .side .list { max-height: 320px; } .detail { padding: 14px; border-radius: 24px; } }
+</style>
+</head>
+<body class="cb">
+<main class="content">
+  <div class="split">
+    <aside class="side" aria-label="Saved reports">
+      <div class="filters" role="group" aria-label="Filter">
+        <button data-f="all" aria-pressed="true">All</button><button data-f="body" aria-pressed="false">Full body</button><button data-f="spine" aria-pressed="false">Spine</button>
+      </div>
+      <div class="list" id="list"></div>
+    </aside>
+    <section class="detail" id="detail" aria-live="polite"></section>
+  </div>
+</main>
+
+<script type="module">
+  import { requireUser, reports, report, deleteReport, appointments, shareReport, DOCTORS, CARE_TYPES, fmtDate, fmtWhen, levelPill, esc } from "/app/store.js";
+  import { mountShell, ICON, toast } from "/app/shell.js";
+  import { renderReport } from "/app/report-view.js";
+  const user = requireUser("user");
+  let filter = "all";
+
+  function drawList() {
+    const sel = location.hash.slice(1);
+    const rs = reports(user.id).filter((r) => filter === "all" || r.kind === filter);
+    document.getElementById("list").innerHTML = rs.map((r) => {
+      const [cls, label] = levelPill(r.level);
+      return `<a class="row selectable" href="#${r.id}" ${r.id === sel ? 'aria-current="true"' : ""} style="text-decoration:none;color:inherit">
+        <span class="ico">${r.kind === "body" ? ICON.run : ICON.spine}</span>
+        <span class="grow"><b>${esc(r.title)}</b><small>${fmtDate(r.date)}${r.sample ? " · sample" : ""}</small></span>
+        <span class="pill ${cls}">${label}</span></a>`;
+    }).join("") || `<div class="empty">Nothing saved yet.<br><a href="/body/">Start a check</a></div>`;
+    return rs;
+  }
+
+  function drawDetail() {
+    const rs = drawList();
+    const r = report(location.hash.slice(1)) || rs[0];
+    const el = document.getElementById("detail");
+    if (!r || r.userId !== user.id) { el.innerHTML = `<div class="empty" style="align-self:center">Pick a report on the left.</div>`; return; }
+    const accepted = appointments({ userId: user.id }).filter((a) => a.status === "accepted");
+    el.innerHTML = renderReport(r) + `
+      <div class="card send">
+        <div class="card-head" style="margin:0"><div><span class="eyebrow">Share</span><h2>Send to a doctor</h2></div></div>
+        ${accepted.length ? accepted.map((a) => {
+          const d = DOCTORS.find((x) => x.id === a.doctorId); const sent = a.reports.includes(r.id);
+          return `<div class="row"><span class="avatar">${d.short}</span><span class="grow"><b>${esc(d.name)}</b><small>${CARE_TYPES[a.type]} · ${fmtWhen(a.when)}</small></span>
+            ${sent ? `<span class="pill ok">Sent</span>` : `<button class="btn sm primary" data-send="${a.id}">${ICON.send}Send report</button>`}</div>`;
+        }).join("") : `<p class="muted">You can send a report once a doctor accepts your appointment. <a href="/app/care.html">Book an appointment</a></p>`}
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <a class="btn soft" href="${r.kind === "body" ? "/body/" : "/scan/"}">${ICON.camera}Scan again</a>
+        <button class="btn ghost danger" id="del">Delete this report</button>
+      </div>`;
+    el.querySelectorAll("[data-send]").forEach((b) => b.addEventListener("click", () => { shareReport(b.dataset.send, r.id); toast("Report sent to the doctor"); drawDetail(); }));
+    el.querySelector("#del").addEventListener("click", () => {
+      if (!confirm("Delete this report? Doctors you sent it to will no longer see it.")) return;
+      deleteReport(r.id); location.hash = ""; drawDetail(); toast("Report deleted");
+    });
+  }
+
+  if (user) {
+    mountShell(user, { page: "reports", eyebrow: "Saved after every scan", title: "My reports" });
+    document.querySelectorAll(".filters button").forEach((b) => b.addEventListener("click", () => {
+      filter = b.dataset.f;
+      document.querySelectorAll(".filters button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      drawDetail();
+    }));
+    addEventListener("hashchange", drawDetail);
+    drawDetail();
+  }
+</script>
+</body>
+</html>

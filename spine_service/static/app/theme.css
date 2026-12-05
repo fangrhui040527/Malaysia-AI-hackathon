@@ -77,17 +77,19 @@ body.cb { margin: 0; min-height: 100dvh; background: var(--cb-bg); color: var(--
 .cb .pill.plain { background: #eef1f6; color: var(--cb-muted); }
 
 /* ---------- App shell: cobalt rail + header + detail canvas ---------- */
-.shell { display: grid; grid-template-columns: 228px 1fr; min-height: 100dvh; background: var(--cb-grad-blue); }
+.shell { display: grid; grid-template-columns: 232px 1fr; min-height: 100dvh; background: var(--cb-grad-blue); }
 .rail { display: flex; flex-direction: column; gap: 22px; padding: 22px 16px; color: #fff; position: sticky; top: 0; height: 100dvh; }
 .rail .logo { display: flex; align-items: center; justify-content: center; background: #fff; border-radius: var(--cb-r-md); padding: 10px 12px; }
 .rail .logo img { width: 100%; max-width: 168px; height: auto; display: block; }
+.rail .label { margin: 4px 14px -14px; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .6); }
 .rail nav { display: grid; gap: 4px; }
 .rail nav a { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 14px; color: rgba(255, 255, 255, .82); text-decoration: none; font-weight: 500; }
 .rail nav a:hover { background: rgba(255, 255, 255, .1); color: #fff; }
 .rail nav a[aria-current="page"] { background: #fff; color: var(--cb-primary); font-weight: 600; box-shadow: 0 6px 16px rgba(10, 20, 70, .18); }
 .rail nav svg { width: 18px; height: 18px; flex: none; }
 .rail .note { margin-top: auto; padding: 14px; border-radius: var(--cb-r-md); background: rgba(255, 255, 255, .12); font-size: 12px; line-height: 1.5; color: rgba(255, 255, 255, .9); }
-.rail .note b { display: block; font-size: 12.5px; margin-bottom: 2px; color: #fff; }
+.rail .note b { display: flex; align-items: center; gap: 8px; font-size: 12.5px; margin-bottom: 2px; color: #fff; }
+.rail .note .dot { width: 8px; height: 8px; border-radius: 50%; background: #7ee2b8; box-shadow: 0 0 0 3px rgba(126, 226, 184, .25); }
 .canvas { background: var(--cb-bg); border-radius: 30px 0 0 0; margin-top: 12px; min-width: 0; display: flex; flex-direction: column; }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 32px 14px; }
 .topbar .crumbs { display: grid; gap: 2px; }
@@ -127,7 +129,7 @@ body.cb { margin: 0; min-height: 100dvh; background: var(--cb-bg); color: var(--
   .rail .logo { padding: 6px 8px; } .rail .logo img { max-width: 92px; }
   .rail nav { display: flex; margin-left: auto; gap: 2px; }
   .rail nav a { padding: 10px; } .rail nav a span { display: none; }
-  .rail .note { display: none; }
+  .rail .note, .rail .label { display: none; }
   .canvas { border-radius: 24px 24px 0 0; margin-top: 0; }
   .topbar { padding: 18px 16px 8px; } .who .meta { display: none; }
   .content { padding: 6px 16px calc(28px + env(safe-area-inset-bottom)); }

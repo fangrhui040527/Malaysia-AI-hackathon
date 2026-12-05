@@ -1,0 +1,12 @@
+.rv-head { position: relative; overflow: hidden; display: flex; align-items: center; gap: 20px; padding: 24px 26px; border-radius: var(--cb-r-lg); color: #fff; }
+.rv-head.blue { background: var(--cb-grad-blue); }
+.rv-head.plum { background: var(--cb-grad-feature); }
+.rv-head::after { content: ""; position: absolute; left: -50px; bottom: -80px; width: 200px; height: 200px; border-radius: 50%; border: 26px solid rgba(255, 255, 255, .1); }
+.rv-txt { flex: 1; display: grid; gap: 6px; justify-items: start; position: relative; z-index: 1; }
+.rv-txt .eyebrow { color: rgba(255, 255, 255, .8); }
+.rv-txt h2 { font-size: 21px; color: #fff; }
+.rv-txt p { color: rgba(255, 255, 255, .88); }
+.rv-txt .pill { background: rgba(255, 255, 255, .95); }
+.rv-fig { width: 128px; height: 176px; border-radius: 22px; background: #fff; display: grid; place-items: center; flex: none; position: relative; z-index: 1; }
+.rv-fig .fig { height: 156px; width: auto; }
+@media (max-width: 560px) { .rv-head { padding: 20px; } .rv-fig { width: 96px; height: 132px; } .rv-fig .fig { height: 116px; } }
