@@ -26,9 +26,9 @@
 .rv-caption:empty { display: none; }
 
 /* Conditions and regions */
-.rv-cond { display: grid; gap: 6px; padding: 14px 16px; border-radius: var(--cb-r-md); border: 1px solid var(--cb-line); background: #fbfcfe; border-left: 4px solid #b9c4dc; }
-.rv-cond.watch { border-left-color: var(--cb-warn); }
-.rv-cond.check { border-left-color: var(--cb-bad); }
+.rv-cond { display: grid; gap: 6px; padding: 14px 16px; border-radius: var(--cb-r-md); border: 1px solid var(--cb-line); background: #fbfcfe; }
+.rv-cond.watch { background: #fffaf0; border-color: #f1dfbb; }
+.rv-cond.check { background: #fff6f5; border-color: #f2cdc9; }
 .rv-cond-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .rv-angle { font-size: 20px; font-weight: 700; color: var(--cb-ink); }
 .rv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -67,7 +67,7 @@
 
 /* General check tables and notes (same markup as the body check's results) */
 .rv-areas { display: grid; gap: 10px; font-size: 13px; }
-.rv-areas article { display: grid; gap: 6px; padding: 12px 14px; border-radius: var(--cb-r-md); border: 1px solid var(--cb-line); border-left: 4px solid var(--cb-warn); }
+.rv-areas article { display: grid; gap: 6px; padding: 12px 14px; border-radius: var(--cb-r-md); border: 1px solid #f1dfbb; background: #fffaf0; }
 .rv-areas [data-area] { display: none; }
 .rv-areas summary { cursor: pointer; color: var(--cb-primary); font-weight: 600; }
 .rv-areas .meta { color: var(--cb-muted); }
