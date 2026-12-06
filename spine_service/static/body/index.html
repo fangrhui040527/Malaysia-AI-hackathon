@@ -149,10 +149,12 @@
       <p class="meta" id="movementMeta"></p>
     </div>
     <div class="actions">
-      <button class="primary" id="movementAgain">Check again</button>
+      <button class="primary" id="movementSave" hidden>Save to My reports</button>
+      <button id="movementAgain">Check again</button>
       <button id="movementPrint">Print</button>
     </div>
   </div>
+  <p class="saved-note" id="movementSaveStatus" role="status"></p>
   <p id="movementReferral" class="refer" hidden>You marked a warning sign. Ask a doctor or physiotherapist before trying new exercises.</p>
   <section id="partialCapture" class="block" role="status" hidden>
     <h2>Partial capture</h2>
@@ -284,11 +286,13 @@
     </section>
 
     <div class="actions">
-      <button class="primary" id="shareBtn">Make a share card</button>
+      <button class="primary" id="saveReport" hidden>Save to My reports</button>
+      <button id="shareBtn">Make a share card</button>
       <button id="printBtn">Print summary</button>
       <button id="jsonBtn">Download data (angles only)</button>
       <button class="ghost" id="againBtn">Check again</button>
     </div>
+    <p class="saved-note" id="saveStatus" role="status"></p>
     <footer class="fine">
       Wellness check, not a diagnosis. Outlooks come from studies of groups of people and are not a prediction for you.
       If something hurts, see a physiotherapist or doctor.

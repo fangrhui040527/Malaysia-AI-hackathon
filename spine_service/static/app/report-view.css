@@ -10,3 +10,32 @@
 .rv-fig { width: 128px; height: 176px; border-radius: 22px; background: #fff; display: grid; place-items: center; flex: none; position: relative; z-index: 1; }
 .rv-fig .fig { height: 156px; width: auto; }
 @media (max-width: 560px) { .rv-head { padding: 20px; } .rv-fig { width: 96px; height: 132px; } .rv-fig .fig { height: 116px; } }
+
+/* Details saved with the report: spine line, side bending, bones, numbers, advice. */
+.rv-more { display: grid; gap: 12px; }
+.rv-line { margin: 0; font-size: 14px; line-height: 1.5; }
+.rv-curve { margin: 0; display: grid; grid-template-columns: minmax(150px, 210px) 1fr; gap: 16px; align-items: center; }
+.rv-curve svg { width: 100%; height: auto; border-radius: 14px; background: #f5f7fb; border: 1px solid var(--cb-line); }
+.rv-curve figcaption { font-size: 12.5px; color: var(--cb-muted); line-height: 1.5; }
+.rv-curve .torso { fill: #e6ebf4; stroke: #c9d3e4; stroke-width: 2; }
+.rv-curve .plumb { stroke: #9aa8bf; stroke-width: 1.5; stroke-dasharray: 5 5; }
+.rv-curve .spine { fill: none; stroke: #1d2a44; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.rv-curve .joint { fill: #1d2a44; }
+.rv-curve .endplate { stroke: #d1912a; stroke-width: 3; stroke-linecap: round; }
+.rv-curve .apex, .rv-curve .angle { fill: #c8443d; }
+.rv-curve .angle { font: 700 16px var(--cb-font, system-ui); }
+.rv-curve .side { fill: #7a879d; font-size: 12px; }
+.rv-bones summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.rv-bones table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+.rv-bones th, .rv-bones td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--cb-line); }
+.rv-bones th { color: var(--cb-muted); font-weight: 600; font-size: 12px; }
+.rv-bones p { margin: 8px 0 0; font-size: 12px; }
+.rv-explained { display: grid; gap: 6px; font-size: 14px; }
+.rv-explained p { margin: 0; line-height: 1.5; }
+.rv-explained span { font-weight: 600; }
+.rv-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.rv-stats div { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: #f5f7fb; border: 1px solid var(--cb-line); }
+.rv-stats b { font-size: 18px; }
+.rv-stats small { color: var(--cb-muted); font-size: 12px; }
+.rv-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 560px) { .rv-curve { grid-template-columns: 1fr; } }

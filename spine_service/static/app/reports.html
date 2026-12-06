@@ -53,7 +53,7 @@
 <script type="module">
   import { requireUser, reports, report, findings, deleteReport, appointments, shareReport, DOCTORS, CARE_TYPES, fmtDate, fmtWhen, levelPill, esc } from "/app/store.js";
   import { mountShell, ICON, toast } from "/app/shell.js";
-  import { renderReport } from "/app/report-view.js";
+  import { renderReport, wireDownloads } from "/app/report-view.js";
   const user = requireUser("user");
   let filter = "all";
   let query = "";
@@ -115,6 +115,7 @@
         <a class="btn soft" href="${r.kind === "body" ? "/body/" : "/scan/"}">${ICON.camera}Scan again</a>
         <button class="btn ghost danger" id="del">Delete this report</button>
       </div>`;
+    wireDownloads(el, r, user.name);
     el.querySelectorAll("[data-send]").forEach((b) => b.addEventListener("click", () => { shareReport(b.dataset.send, r.id); toast("Report sent to the doctor"); drawDetail(); }));
     el.querySelector("#del").addEventListener("click", () => {
       if (!confirm("Delete this report? Doctors you sent it to will no longer see it.")) return;
@@ -128,7 +129,7 @@
   }
 
   if (user) {
-    mountShell(user, { page: "reports", eyebrow: "Saved after every scan", title: "My reports" });
+    mountShell(user, { page: "reports", eyebrow: "Results you saved", title: "My reports" });
     document.querySelectorAll(".filters button").forEach((b) => b.addEventListener("click", () => {
       filter = b.dataset.f;
       document.querySelectorAll(".filters button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));

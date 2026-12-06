@@ -21,6 +21,14 @@ Open [the guided scan](http://127.0.0.1:8001/scan/), check the setup card, and c
 
 The service binds only to `127.0.0.1:8001`. Use `--device cpu` for explicit CPU operation. CUDA failures are not silently accepted as CPU operation.
 
+## Saving and downloading reports
+
+Signed-in results are kept only when the person presses **Save to My reports** on the spine scan or body check results (`static/app/save-button.js`); pressing it again for the same result keeps one report. Signed out, the button reads **Sign in to save**; demo data and failed scans can't be saved.
+
+- **What is saved** (`static/app/report-data.js`, in this browser's storage for the demo accounts, latest 60 reports): spine scan: the full summary (every condition with level, angle and reasons, every body-area measurement, **each spine bone's tilt**, the spine line from behind, side bending, skipped steps) and the explanations the person opened; body check: every finding, the stats, the coach's advice and chosen exercises, and the start-screen answers (general check: its movement ranges and summary sentences). Never video, images or raw camera frames.
+- **My reports** (and the doctor's Shared reports) show the findings plus the spine line, side bending and a **Spine bones** table in plain names, or the session numbers, advice and exercises.
+- **Download PDF** opens `/app/report-print.html#<id>`, an A4 copy, and the browser's print dialog (choose *Save as PDF*). **Download data** saves `CueLab <title> <date>.json`: readable sections first, then the full saved record (`format: "CueLab report"`, `version: 1`).
+
 ## Wording for people
 
 Everything a person reads uses one plain, professional vocabulary: results are **findings** (never "flags"), and every level is shown as **Within typical range · Worth monitoring · Check-up recommended · Not measured**. Medical terms appear only in brackets after the everyday words, e.g. "Sideways curve of the spine (scoliosis)". The words live in `spine_service/static/app/wording.js` (pages; import it as `../app/wording.js`) and `spine_service/wording.py` (saved reports, coach fallbacks, AI instructions); `tests/test_wording.py` keeps the two identical, and `tests/js/wording.test.mjs` scans every user-facing page, script and data file for "flag", old level labels, shorthand ("reps", "±", "L/R") and medical terms outside brackets. Internal names (`flags`, `watch`, `check`) and the data format are unchanged.

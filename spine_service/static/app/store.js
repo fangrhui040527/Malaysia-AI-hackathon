@@ -52,26 +52,40 @@ export function deleteReport(id) {
 }
 export function report(id) { return read(K.reports, []).find((r) => r.id === id) || null; }
 
-/**
- * Called by /body/ and /scan/ when a result is ready. Saves it only when the signed-in user
- * ticked the consent box at login. Returns the saved report or null.
- */
-export function saveResult(type, payload) {
+/** Why the Save button can't save right now, or null when it can. */
+export function cannotSave(payload) {
   const s = session(); const u = me();
-  if (!s?.consent || !u || u.role !== "user" || !payload || payload.error || payload.demo) return null;
+  if (!u) return "signed-out";
+  if (u.role !== "user" || !s?.consent) return "not-allowed";
+  if (!payload || payload.error || payload.demo) return "nothing-to-save";
+  return null;
+}
+
+/**
+ * Called by the Save button on the /body/ and /scan/ results. `key` identifies one result, so pressing Save
+ * twice keeps one report. Returns the saved report (`already: true` when it was saved before) or null.
+ * Throws when the browser's storage is full.
+ */
+export function saveResult(type, payload, key = null) {
+  if (cannotSave(payload)) return null;
+  const all = read(K.reports, []);
+  const known = key && all.find((x) => x.key === key);
+  if (known) return { ...known, already: true };
   const kind = type === "body-result" ? "body" : "spine";
-  const r = { id: uid(), userId: u.id, kind, date: new Date().toISOString(), title: titleFor(kind, payload), level: levelFor(kind, payload), payload };
-  write(K.reports, [r, ...read(K.reports, [])].slice(0, 60));
+  const r = { id: uid(), userId: me().id, kind, date: new Date().toISOString(), title: titleFor(kind, payload),
+    level: levelFor(kind, payload), key, payload };
+  write(K.reports, [r, ...all].slice(0, 60));
   return r;
 }
 
-const MODE_NAMES = { badminton: "Badminton", tennis: "Tennis", basketball: "Basketball", running: "Running", swimming: "Swimming (dryland)", pickleball: "Pickleball", posture: "Everyday posture", kids: "Kids posture" };
+const MODE_NAMES = { badminton: "Badminton", tennis: "Tennis", basketball: "Basketball", running: "Running", swimming: "Swimming (dryland)", pickleball: "Pickleball", posture: "Everyday posture", kids: "Kids posture", general: "General body" };
 function titleFor(kind, p) {
   if (kind === "spine") return "Spine posture scan";
   const m = String(p.mode || "");
   return `${MODE_NAMES[m] || (m ? m[0].toUpperCase() + m.slice(1).replace(/[-_]/g, " ") : "Movement")} check`;
 }
 function levelFor(kind, p) {
+  if (kind === "body" && p.mode === "general") return "saved"; // records movement; does not judge it
   const levels = kind === "body"
     ? (p.flags || []).map((f) => f.level)
     : [...(p.summary?.regions || []).map((r) => r.status), ...(p.summary?.conditions || []).map((c) => ({ likely: "check", possible: "watch" }[c.level]))];

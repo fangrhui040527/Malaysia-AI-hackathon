@@ -41,6 +41,7 @@ const ROOT = new URL("../../spine_service/static/", import.meta.url);
 const USER_FACING = [
   "app/index.html", "app/reports.html", "app/doctor.html", "app/care.html",
   "app/shell.js", "app/body-shell.js", "app/store.js", "app/report-view.js",
+  "app/report-data.js", "app/report-print.html", "app/save-button.js",
   "scan/index.html", "scan/spine.html", "scan/app.js", "scan/conditions.js", "scan/protocol.js",
   "scan/explanation.js", "scan/spine3d.js",
   "body/index.html", "body/app.js", "body/share.js", "body/rules.js", "body/contract.js",

@@ -103,7 +103,7 @@
 <script type="module">
   import { requireUser, appointments, setStatus, report, USERS, CARE_TYPES, fmtWhen, fmtDate, levelPill, findings, esc } from "/app/store.js";
   import { mountShell, ICON, toast } from "/app/shell.js";
-  import { renderReport } from "/app/report-view.js";
+  import { renderReport, wireDownloads } from "/app/report-view.js";
   const doc = requireUser("doctor");
   const $ = (id) => document.getElementById(id);
   const patient = (id) => USERS.find((u) => u.id === id);
@@ -197,6 +197,7 @@
       <div class="from"><span class="avatar">${cur.p.short}</span>
         <span class="grow"><b>${esc(cur.p.name)}</b><small>${CARE_TYPES[cur.a.type]} · ${fmtWhen(cur.a.when)}</small></span></div>
       ${renderReport(cur.r)}` : `<div class="empty" style="align-self:center">Pick a report on the left.</div>`;
+    if (cur) wireDownloads($("doc"), cur.r, cur.p.name);
   }
 
   // ---------- Routing between the two views ----------

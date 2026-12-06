@@ -10,6 +10,8 @@ import { addExplanation } from "./explanation.js";
 import { curveDiagram, EXAGGERATE } from "./curve-diagram.js";
 import { api, mountPicker } from "/history/profiles.js";
 import { CONDITION_TITLES, DISCLAIMER, levelLabel, similarityWords } from "../app/wording.js";
+import { mountSave } from "../app/save-button.js";
+import { spinePayload } from "../app/report-data.js";
 
 import { mountUpload } from "../body/upload.js";
 import { analyzeScanUpload } from "./upload-video.js";
@@ -389,6 +391,23 @@ function showResults(summary, error) {
   if (summary) try { localStorage.setItem("cuelab.lastSummary", JSON.stringify(summary)); } catch { /* private mode */ }
   showSpine(summary);
   saveToHistory(summary);
+  const key = S.session || `scan-${summary?.timestamp_ms ?? Date.now()}`;
+  mountSave($("saveReport"), $("saveStatus"), {
+    type: "spine-result", key,
+    payload: () => summary && spinePayload(summary, {
+      explanations: readExplanations(), skippedSteps: [...S.skipped].map((i) => STEPS[i]?.title).filter(Boolean), scanId: key,
+    }),
+  });
+}
+
+// Explanations the person opened on the region cards, by region: saved with the report.
+function readExplanations() {
+  const out = {};
+  for (const p of $("regionCards").querySelectorAll(".explanation")) {
+    const text = p.textContent.trim();
+    if (text && !text.endsWith("…")) out[p.id.replace(/^explanation-/, "")] = text;
+  }
+  return out;
 }
 
 // Saved only when a profile was picked on the start card; the service keeps it in SQLite + FAISS.

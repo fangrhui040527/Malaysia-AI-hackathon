@@ -13,6 +13,8 @@ import { reviewPoses } from "./motion-clip.js";
 import { makeShareCard, saveHistory, summarize } from "./share.js";
 import { api, mountPicker } from "/history/profiles.js";
 import { levelLabel, sideWord } from "../app/wording.js";
+import { mountSave } from "../app/save-button.js";
+import { bodyPayload } from "../app/report-data.js";
 
 import { mountUpload } from "./upload.js";
 import { coverageText } from "./upload-session.js";
@@ -200,6 +202,7 @@ function computeFlags() {
 }
 
 async function showResults() {
+  S.saveKey = null; // a new result: Save keeps a new report
   if (S.mode === "general") {
     S.flags = [];
     const { demo, ranges, partial } = S.session;
@@ -219,6 +222,11 @@ async function showResults() {
       $("projectedRanges").innerHTML = movementTable(S.session.projected, true);
       S.replayStop = reviewPoses(S.session);
     }
+    mountBodySave($("movementSave"), $("movementSaveStatus"), () => bodyPayload({
+      mode: "general", demo: !!demo, answers: savedAnswers(), ranges,
+      notes: [$("movementInsight").textContent, $("positionInsight").textContent,
+        ...$("areaNotes").innerText.split("\n")].map((t) => t.trim()).filter(Boolean),
+    }));
     return;
   }
   show("results");
@@ -241,6 +249,10 @@ async function showResults() {
   $("savedNote").textContent = "";
   await refreshCoach();
   await saveSession();
+  mountBodySave($("saveReport"), $("saveStatus"), () => bodyPayload({
+    mode: S.mode, flags: S.flags.map(cleanFlag), stats: statValues(), coach: S.coach, exercises: savedExercises(),
+    answers: savedAnswers(), coverage: S.session.coverage ?? null, demo: !!S.session.demo,
+  }));
 }
 
 async function saveSession() {
@@ -319,7 +331,8 @@ function fmt(v, unit = "") {
   return /^[°%]/.test(unit) ? `${n}${unit}` : `${n} ${unit}`;
 }
 
-function renderStats() {
+/** The session's headline numbers as { value, label }: shown in the stat boxes and saved with the report. */
+function statValues() {
   const reps = S.session.blocks.reduce((n, b) => n + b.reps.length, 0);
   const holdsOnly = !S.session.coverage && S.session.blocks.every((b) => b.reps.length < 3);
   const sym = S.session.coverage?.measured_sides < 2 ? null : symmetryScore();
@@ -328,14 +341,39 @@ function renderStats() {
   const ruleFlag = S.flags.find((f) => !f.rule.startsWith("fatigue.") && !f.rule.startsWith("symmetry."));
   const worst = worstRep(ruleFlag);
   const side = (s) => (s === "L" ? "left" : s === "R" ? "right" : "");
-  const stat = (big, small) => `<div class="stat"><b>${esc(big)}</b><span>${esc(small)}</span></div>`;
-  $("stats").innerHTML = [
-    stat(reps, holdsOnly ? "posture holds checked" : "repetitions checked"),
-    sym === null ? "" : stat(`${sym}/100`, "left–right balance"),
-    !canFatigue ? "" : stat(fat ? (Number.isFinite(fat.fromRep) ? `From no. ${fat.fromRep}` : "Slipping") : "Steady",
-      fat ? "form slipped as you tired" : "form stayed steady"),
-    worst && !holdsOnly ? stat(`No. ${worst.rep.index}`, `weakest ${[side(worst.rep.side), "repetition"].filter(Boolean).join(" ")} · ${fmt(worst.value, worst.unit)}`) : "",
-  ].join("");
+  return [
+    { value: String(reps), label: holdsOnly ? "posture holds checked" : "repetitions checked" },
+    sym === null ? null : { value: `${sym}/100`, label: "left–right balance" },
+    !canFatigue ? null : { value: fat ? (Number.isFinite(fat.fromRep) ? `From no. ${fat.fromRep}` : "Slipping") : "Steady",
+      label: fat ? "form slipped as you tired" : "form stayed steady" },
+    worst && !holdsOnly ? { value: `No. ${worst.rep.index}`,
+      label: `weakest ${[side(worst.rep.side), "repetition"].filter(Boolean).join(" ")} · ${fmt(worst.value, worst.unit)}` } : null,
+  ].filter(Boolean);
+}
+
+function renderStats() {
+  $("stats").innerHTML = statValues().map((s) => `<div class="stat"><b>${esc(s.value)}</b><span>${esc(s.label)}</span></div>`).join("");
+}
+
+// ---------- Save to My reports ----------
+/** Start-screen answers in plain words, for the saved report. */
+function savedAnswers() {
+  const ticked = (answers, labels) => Object.entries(answers).filter(([, on]) => on).map(([k]) => labels?.[k] ?? k);
+  const s = safety(), ex = S.tables.exercises;
+  return {
+    age: age(), training_hours_per_week: hours(), pain: S.pain.map((id) => PAIN_REGIONS[id]?.label ?? id),
+    warning_signs: ticked(s.red_flags, ex.red_flags), conditions: ticked(s.conditions, ex.conditions),
+  };
+}
+
+function savedExercises() {
+  const byId = Object.fromEntries(S.tables.exercises.exercises.map((e) => [e.id, e]));
+  return (S.coach?.exercises ?? []).filter((p) => byId[p.id]).map((p) => ({ name: byId[p.id].name, why: p.why }));
+}
+
+function mountBodySave(button, status, payload) {
+  S.saveKey ??= `body-${Date.now()}`;
+  mountSave(button, status, { type: "body-result", key: S.saveKey, payload });
 }
 
 function flagNumbers(f) {

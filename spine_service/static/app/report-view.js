@@ -1,7 +1,9 @@
 // Read-only view of a saved report: used by "My reports" and the doctor's inbox.
 // Athlete reports draw a full-body figure; non-athlete reports draw the spine only.
 import { findings, fmtDate, levelPill, esc } from "./store.js";
-import { ANGLE_NOTE, DISCLAIMER, FINDINGS_TITLE, NO_FINDINGS } from "./wording.js";
+import { ANGLE_NOTE, DISCLAIMER, FINDINGS_TITLE, NO_FINDINGS, REGION_NAMES } from "./wording.js";
+import { bonesTable, dataFile, fileName } from "./report-data.js";
+import { curveDiagram, EXAGGERATE } from "../scan/curve-diagram.js";
 
 const TONE = { check: "#c8443d", watch: "#d1912a", ok: "#2f56e0" };
 
@@ -48,7 +50,51 @@ function spineFigure(r) {
   </svg>`;
 }
 
-export function renderReport(r) {
+// Spine reports: the spine line from behind, side bending, every spine bone, skipped steps, explanations read.
+function spineDetails(p) {
+  const s = p.summary || {};
+  const svg = curveDiagram(s);
+  const bones = bonesTable(s.bones);
+  const sb = s.side_bend;
+  const side = sb && (sb.left_deg != null || sb.right_deg != null)
+    ? [sb.left_deg != null && `${Math.round(sb.left_deg)}° to the left`, sb.right_deg != null && `${Math.round(sb.right_deg)}° to the right`]
+      .filter(Boolean).join(", ") + (sb.difference_deg != null ? ` (${Math.round(sb.difference_deg)}° difference)` : "")
+    : "";
+  const explained = Object.entries(p.explanations || {});
+  if (!svg && !bones.length && !side && !explained.length && !(p.skipped_steps || []).length) return "";
+  return `
+  <div class="card rv-more">
+    <div class="card-head" style="margin-bottom:10px"><div><span class="eyebrow">Spine details</span><h2>Spine line and bones</h2></div></div>
+    ${svg ? `<figure class="rv-curve">${svg}<figcaption>Your spine line seen from behind. Sideways offsets are drawn ×${EXAGGERATE}
+      so they are easy to see; the angles are the measured estimates.</figcaption></figure>` : ""}
+    ${side ? `<p class="rv-line"><b>Side bending:</b> ${side}.</p>` : ""}
+    ${bones.length ? `<details class="rv-bones"><summary>Spine bones · ${bones.length} measured</summary>
+      <table><thead><tr><th>Bone</th><th>Tilt (forward or back · sideways)</th></tr></thead>
+      <tbody>${bones.map((b) => `<tr><td>${esc(b.name)}</td><td>${esc(b.text)}</td></tr>`).join("")}</tbody></table>
+      <p class="muted">Each bone's tilt compared with the one below it; left and right are the person's own.</p></details>` : ""}
+    ${explained.length ? `<div class="rv-explained"><b>Explanations you read</b>${explained.map(([id, t]) =>
+      `<p><span>${esc(REGION_NAMES[id] ?? id)}:</span> ${esc(t)}</p>`).join("")}</div>` : ""}
+    ${(p.skipped_steps || []).length ? `<p class="muted">Steps skipped or unclear: ${esc(p.skipped_steps.join(", "))}.</p>` : ""}
+  </div>`;
+}
+
+// Body reports: the session numbers, the coach's summary and the exercises chosen.
+function bodyDetails(p) {
+  const stats = p.stats || [], ex = p.exercises || [], notes = p.notes || [];
+  if (!stats.length && !p.coach && !ex.length && !notes.length) return "";
+  return `
+  <div class="card rv-more">
+    <div class="card-head" style="margin-bottom:10px"><div><span class="eyebrow">Session details</span><h2>Numbers, advice and exercises</h2></div></div>
+    ${stats.length ? `<div class="rv-stats">${stats.map((x) => `<div><b>${esc(x.value)}</b><small>${esc(x.label)}</small></div>`).join("")}</div>` : ""}
+    ${p.coach?.headline ? `<p class="rv-line"><b>Coach:</b> ${esc(p.coach.headline)}</p>` : ""}
+    ${p.coach?.refer_text ? `<p class="rv-line">${esc(p.coach.refer_text)}</p>` : ""}
+    ${ex.length ? `<div class="rv-explained"><b>Exercises suggested</b>${ex.map((e) => `<p><span>${esc(e.name)}:</span> ${esc(e.why || "")}</p>`).join("")}</div>` : ""}
+    ${notes.length ? `<div class="rv-explained"><b>Summary</b>${notes.map((t) => `<p>${esc(t)}</p>`).join("")}</div>` : ""}
+  </div>`;
+}
+
+/** The saved report. `actions: false` leaves out the download buttons (the printed copy). */
+export function renderReport(r, { actions = true } = {}) {
   const [cls, label] = levelPill(r.level);
   const items = findings(r);
   const body = r.kind === "body";
@@ -67,7 +113,26 @@ export function renderReport(r) {
     <div class="list">${items.map((f) => {
       const [c, l] = levelPill(f.level === "info" ? "ok" : f.level);
       return `<div class="row"><span class="grow"><b>${esc(f.text)}</b></span><span class="pill ${c}">${l}</span></div>`;
-    }).join("") || `<div class="empty">${NO_FINDINGS}</div>`}</div>
+    }).join("") || `<div class="empty">${r.payload?.mode === "general"
+      ? "This general check records how you moved; it does not judge it. See the summary below." : NO_FINDINGS}</div>`}</div>
     <p class="muted" style="font-size:12px;margin-top:12px">${DISCLAIMER} ${ANGLE_NOTE}</p>
-  </div>`;
+  </div>
+  ${body ? bodyDetails(r.payload || {}) : spineDetails(r.payload || {})}
+  ${actions ? `<div class="rv-actions">
+    <button class="btn soft" type="button" data-download="pdf">Download PDF</button>
+    <button class="btn soft" type="button" data-download="json">Download data</button>
+  </div>` : ""}`;
+}
+
+/** Hooks up the download buttons inside `root` for report `r` (person = whose report it is). */
+export function wireDownloads(root, r, personName) {
+  root.querySelector('[data-download="pdf"]')?.addEventListener("click", () => {
+    window.open(`/app/report-print.html#${encodeURIComponent(r.id)}`, "_blank", "noopener");
+  });
+  root.querySelector('[data-download="json"]')?.addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(dataFile(r, personName), null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    Object.assign(document.createElement("a"), { href: url, download: `${fileName(r)}.json` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
 }
