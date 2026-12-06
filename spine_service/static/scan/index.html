@@ -81,6 +81,7 @@
   <div class="card wide">
     <h1>Upload a spine scan video</h1>
     <p>One continuous MP4 or WebM, 60–90 seconds recommended. Maximum 2 minutes and 500 MB. No individual photos or action markers.</p>
+    <div class="upload-grid">
     <ol class="setup">
       <li>Face the camera, arms relaxed. Hold for about 12 seconds.</li>
       <li>Turn sideways and look straight ahead. Hold for about 12 seconds.</li>
@@ -90,10 +91,13 @@
       <li>Face the camera and hold both arms out at shoulder height for about 12 seconds.</li>
       <li>Lower your arms. With both feet visible, walk slowly two steps toward the camera, then back to your spot over at least 8 seconds. Keep the camera still.</li>
     </ol>
+    <div class="upload-drop">
+      <div class="upload-preview"><video id="scanUploadVideo" playsinline muted controls></video><canvas id="scanUploadOverlay" hidden></canvas></div>
+      <label class="upload-pick"><span class="upload-pick-empty">Choose a video<small>MP4 or WebM, up to 2 minutes</small></span><span class="upload-pick-again">Choose another video</span><input id="scanUploadFile" type="file" accept=".mp4,.webm,video/mp4,video/webm"></label>
+      <p id="scanUploadStatus" role="status" aria-live="polite">Choose a recording to preview.</p>
+    </div>
+    </div>
     <p class="note">Keep your head and knees in view throughout, and your feet visible for walking. Checks run automatically. If an action is missed, the scan continues and asks you to upload a short retake of just the missing action(s). Video stays in this browser; only sampled cropped frames go to CueLab’s local spine service, never an external provider.</p>
-    <label>Choose video <input id="scanUploadFile" type="file" accept=".mp4,.webm,video/mp4,video/webm"></label>
-    <div class="upload-preview"><video id="scanUploadVideo" playsinline muted controls></video><canvas id="scanUploadOverlay" hidden></canvas></div>
-    <p id="scanUploadStatus" role="status" aria-live="polite">Choose a recording to preview.</p>
     <p id="scanUploadMissing" class="note" role="status" aria-live="polite" hidden></p>
     <div class="actions">
       <button id="scanUploadStart" class="primary" disabled>Analyze video / retry</button>
