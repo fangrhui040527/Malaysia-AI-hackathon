@@ -222,6 +222,8 @@ export function mountSpine(el, summary = null, { modelUrl = null } = {}) {
 
   return {
     ready,
+    /** Show (true) or hide (false) every angle label and its leader line. */
+    setLabels(on) { el.classList.toggle("labels-off", !on); },
     /** Apply (true) or clear (false) the scan's angles. No-op for single-mesh models. */
     setPosed(on) {
       if (!rig) return false;
@@ -509,12 +511,23 @@ export function wirePoseToggle(button, viewer, info, posedView = "side") {
       <button class="ghost" data-view="front" aria-pressed="true">Front</button><button class="ghost" data-view="side" aria-pressed="false">Side</button><button class="ghost" data-view="back" aria-pressed="false">Back</button><button class="ghost" data-view="neck" aria-pressed="false" data-needs-pose hidden>Neck close-up</button></div>
     <div class="seg" role="group" aria-label="Angle size" data-scales hidden><span>Angles</span>
       ${SCALES.map((k) => `<button class="ghost" data-scale="${k}" aria-pressed="${k === 2}">${k === 1 ? "Real" : `×${k}`}</button>`).join("")}</div>
+    <div class="seg" role="group" aria-label="Labels" data-needs-pose hidden><span>Labels</span>
+      <button class="ghost" data-labels aria-pressed="true">Hide labels</button></div>
     <p class="spine3d-hint" hidden></p>`;
   button.after(tools);
   const press = (attr, value) => tools.querySelectorAll(`[data-${attr}]`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[attr] === String(value))));
   const view = (name) => { viewer.setView(name); press("view", name); };
   tools.querySelectorAll("[data-view]").forEach((b) => { b.onclick = () => view(b.dataset.view); });
   if (!info.poseable) return;
+
+  const labelsBtn = tools.querySelector("[data-labels]");
+  let labelsOn = true;
+  labelsBtn.onclick = () => {
+    labelsOn = !labelsOn;
+    viewer.setLabels?.(labelsOn);
+    labelsBtn.setAttribute("aria-pressed", String(labelsOn));
+    labelsBtn.textContent = labelsOn ? "Hide labels" : "Show labels";
+  };
 
   const hint = tools.querySelector(".spine3d-hint"), scales = tools.querySelector("[data-scales]");
   let on = false, k = 2;

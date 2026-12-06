@@ -126,7 +126,7 @@ kbd { font: 600 13px ui-monospace, monospace; border: 1px solid #4b5d7a; border-
 .spine3d button[hidden] { display: none; }
 .spine3d-view { position: relative; }
 .spine3d-overlay { position: absolute; inset: 0; pointer-events: none; }
-.spine3d-overlay[hidden] { display: none; }
+.spine3d-overlay[hidden], .spine3d-view.labels-off .spine3d-overlay { display: none; }
 .spine3d-overlay svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .spine3d-overlay line { stroke-width: 1.5; opacity: .85; }
 .spine3d-label { position: absolute; transform: translateY(-50%); white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 1; padding: 4px 8px; border-radius: 7px; background: rgb(9 16 29 / .86); border: 1px solid var(--tone); color: var(--text); font-variant-numeric: tabular-nums; }
