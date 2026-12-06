@@ -410,3 +410,42 @@ body:has(.bs-scan) { display: block; overflow: auto; font-size: 15px; }
   .bs-scan .setup { grid-template-columns: 1fr; }
   .bs-scan .result-body, .bs-scan .condition-body { grid-template-columns: 1fr; }
 }
+
+/* ======================= /scan/ upload screen: blue + white only ======================= */
+#uploadScreen .card { background: #fff; color: var(--cb-ink); gap: 18px; max-width: 980px; }
+#uploadScreen .card h1 { font-size: 28px; font-weight: 600; color: var(--cb-ink); }
+#uploadScreen .card > p:first-of-type { margin: 0; padding: 12px 16px; border-radius: 14px; background: var(--cb-primary-soft); color: var(--cb-ink); font-size: 15px; line-height: 1.55; }
+#uploadScreen .setup { color: var(--cb-ink); }
+#uploadScreen .setup li { background: #fff; border: 1px solid #d6e0fb; }
+#uploadScreen .setup li::before { background: var(--cb-primary); color: #fff; }
+#uploadScreen .note { margin: 0; padding: 12px 16px; border-radius: 14px; background: #f5f8ff; border: 1px solid #d6e0fb; color: var(--cb-ink); font-size: 14.5px; line-height: 1.6; }
+#uploadScreen .note[hidden] { display: none; }
+/* Steps left, video picker right. */
+#uploadScreen .upload-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(280px, 1fr); gap: 20px; align-items: start; }
+#uploadScreen .upload-grid .setup { grid-template-columns: 1fr; gap: 8px; font-size: 14.5px; }
+#uploadScreen .upload-grid .setup li { padding: 10px 14px 10px 54px; }
+#uploadScreen .upload-grid .setup li::before { top: 9px; }
+@media (max-width: 860px) { #uploadScreen .upload-grid { grid-template-columns: 1fr; } }
+/* Dashed box holds the picker and, once chosen, the video. */
+#uploadScreen .upload-drop { position: sticky; top: 16px; display: grid; gap: 12px; justify-items: center; padding: 18px; border: 2px dashed var(--cb-primary); border-radius: 18px; background: #f5f8ff; text-align: center; }
+#uploadScreen .upload-pick { display: grid; place-items: center; width: 100%; cursor: pointer; color: var(--cb-primary); font-weight: 600; }
+#uploadScreen .upload-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+#uploadScreen .upload-pick:focus-within { outline: 2px solid var(--cb-primary); outline-offset: 4px; border-radius: 12px; }
+#uploadScreen .upload-pick-empty { display: grid; gap: 6px; padding: 48px 12px; font-size: 18px; }
+#uploadScreen .upload-pick-empty::before { content: "+"; justify-self: center; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--cb-primary); color: #fff; font-size: 28px; line-height: 1; }
+#uploadScreen .upload-pick-empty small { font-weight: 500; font-size: 13px; color: var(--cb-muted); }
+#uploadScreen .upload-pick-again { display: none; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--cb-primary); background: #fff; font-size: 14px; }
+#uploadScreen .upload-pick-again:hover { background: var(--cb-primary-soft); }
+/* No video yet: hide the empty preview. With a video: show it small, swap the picker to a small button. */
+#uploadScreen .upload-drop:not(:has(video[src])) .upload-preview { display: none; }
+#uploadScreen .upload-drop:has(video[src]) .upload-pick-empty { display: none; }
+#uploadScreen .upload-drop:has(video[src]) .upload-pick-again { display: inline-block; }
+#uploadScreen .upload-preview { position: relative; width: 100%; max-width: 360px; margin: 0; border-radius: 14px; overflow: hidden; background: #0d1633; }
+#uploadScreen .upload-preview video { display: block; width: 100%; max-height: 240px; object-fit: contain; }
+#uploadScreen .upload-preview canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#uploadScreen #scanUploadStatus { margin: 0; color: var(--cb-primary); font-weight: 600; font-size: 15px; }
+#uploadScreen .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+#uploadScreen .actions button { background: #fff; color: var(--cb-primary); border: 1px solid var(--cb-primary); }
+#uploadScreen .actions button:hover:not(:disabled) { background: var(--cb-primary-soft); }
+#uploadScreen .actions button.primary { background: var(--cb-primary); color: #fff; border: 0; }
+#uploadScreen .actions button.primary:hover:not(:disabled) { background: #2446c9; }
