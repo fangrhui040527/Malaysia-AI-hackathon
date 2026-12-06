@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { computeMetrics, correctedLandmarks, movementAngles } from "../../spine_service/static/body/angles.js";
 import { drawFraming, framingCountdown, framingIssue } from "../../spine_service/static/body/camera.js";
 import { areaSummary, createMovementCheck, demoMovement, positionHighlight } from "../../spine_service/static/body/movement.js";
-import { attachHands, fitDepth, handAxes, handCoverage, handId, handSide, keyPoses, neighbour, skeletonPoints, viewDirection, frameAt, poseBlends, visibleAreas } from "../../spine_service/static/body/motion-clip.js";
+import { armCoverage, attachHands, createMotionClip, displayHands, fitDepth, handAxes, handCoverage, handId, handSide, keyPoses, motionCurve, neighbour, skeletonPoints, stabilizePositions, viewDirection, frameAt, poseBlends, visibleAreas } from "../../spine_service/static/body/motion-clip.js";
 
 const rad = d => d * Math.PI / 180;
 const close = (a,b,tol=.01) => assert.ok(Number.isFinite(a) && Math.abs(a-b)<tol, `${a} != ${b}`);
@@ -116,13 +116,29 @@ test("key poses detect whole-body travel and never use points after four seconds
   }
   const {frames} = check.result().clip;
   assert.ok(frames.at(-1).t < 4000);
-  assert.ok(frames.length <= 80);
-  close(frames.at(-1).points[23][0] - frames[0].points[23][0], .2);
+  assert.equal(frames.length,160);
+  close(frames.at(-1).points[23][0] - frames[0].points[23][0], .2*3975/3950);
   const poses = keyPoses({frames});
   assert.equal(poses.length,3);
   assert.ok(poses[0].t < poses[1].t && poses[1].t < poses[2].t && poses[2].t < 4000);
   assert.deepEqual(Object.keys(frames[0]).sort(), ["image","points","t"]);
   assert.deepEqual(keyPoses(null),[]);
+});
+
+test("60 fps replay keeps distinct frames, reports actual arm coverage and accounts for slower finger sampling", () => {
+  const clip = createMotionClip();
+  for (let i=0;i<=240;i++) {
+    const lm=front();
+    if (i%2) lm[16].visibility=0;
+    const frame={t:i*1000/60, sample:{...skeletonPoints({lm,world:lm}),handSkipped:!!(i%2)}};
+    clip.push(frame);
+    clip.push(frame);
+  }
+  const {frames}=clip.finish();
+  assert.equal(frames.length,240);
+  assert.match(armCoverage({frames,cameraFps:60}),/60 fps.*Left 60 \/ Right 30/);
+  assert.match(armCoverage({frames:frames.filter(f=>f.t<=1000 || f.t>=1150)}),/paused for up to 150 ms/);
+  assert.match(handCoverage({frames}),/120 replay frames.*less often/);
 });
 
 test("demo angle summary and 3D replay describe the same left arm lift", () => {
@@ -170,6 +186,66 @@ test("a nearby detected hand can recover a weak pose wrist without inventing fin
   assert.equal(skeletonPoints({...input,readHands:()=>[hand]}).points[15],undefined);
 });
 
+test("both hands can be redetected after losing the pose wrists, only with fresh evidence", () => {
+  const lm=front(), recent=[];
+  const hand=x=>({0:{x,y:.55,z:0},5:{x:x+.02,y:.61,z:0},17:{x:x-.02,y:.61,z:0}});
+  const run=(t,hands)=>skeletonPoints({lm,world:lm,t,recent,readHands:()=>hands});
+  run(0,[hand(.66),hand(.34)]);
+  delete lm[15]; delete lm[16];
+  lm[13].x+=.12; lm[14].x-=.12;
+  const hands=[hand(.22),hand(.78)];
+  const f=run(66,hands);
+  close(f.image[15][0],.78); close(f.image[16][0],.22);
+  assert.ok(handAxes(f,0) && handAxes(f,1));
+  assert.equal(run(80,[]).image[15],undefined);
+  lm[15]={x:1.1,y:.55,z:0};
+  assert.equal(run(90,hands).image[15],undefined);
+  delete lm[15];
+  assert.equal(run(121,hands).image[16],undefined);
+  assert.equal(run(121,hands).image[15],undefined);
+});
+
+test("a lagging wrist can match a freshly detected hand without extending the hint or guessing the side",()=>{
+  const lm=front(), recent=[];
+  const hand=x=>({0:{x,y:.55,z:0},5:{x:x+.014,y:.585,z:0},17:{x:x-.014,y:.585,z:0}});
+  const run=(t,hands=[hand(.35),hand(.65)])=>skeletonPoints({lm,world:lm,t,recent,
+    readHands:()=>hands});
+  run(0);
+  lm[15].x=.595; lm[16].x=.405;
+  const f=run(33);
+  assert.ok(handAxes(f,0) && handAxes(f,1));
+  close(f.image[15][0],.65);
+  close(f.image[16][0],.35);
+  assert.equal(lm[15].x,.595);
+  assert.equal(run(66,[]).image[17],undefined);
+  lm[16].x=.72;
+  assert.equal(run(99,[hand(.65)]).image[17],undefined);
+  lm[16].x=.405;
+  const expired=run(121);
+  assert.equal(handAxes(expired,0),null);
+  assert.equal(handAxes(expired,1),null);
+});
+
+test("displayed fingers follow the current wrist on skipped frames without becoming observations",()=>{
+  const [a,b]=demoMovement(true).clip.frames.slice(0,2);
+  a.wristOffsets[0]=[.01,0]; b.wristOffsets[0]=[.03,0];
+  const lm=front();
+  lm[15].x=.83;
+  const f={...skeletonPoints({lm,world:lm}),t:(a.t+b.t)/2,handSkipped:true};
+  const replay=displayHands(f,a,b), live=displayHands(f,a);
+  close(live.image[15][0],.84,.0001);
+  close(replay.image[15][0],.85,.0001);
+  close(live.image[17][0]-live.image[15][0],a.image[17][0]-a.image[15][0],.0001);
+  assert.ok(replay.image[17] && replay.image[18]);
+  assert.equal(handAxes(replay,0),null);
+  assert.equal(f.image[17],undefined);
+  assert.equal(displayHands({...f,handSkipped:false},a,b).image[17],undefined);
+  assert.equal(displayHands({...f,t:a.t+81},a).image[17],undefined);
+  f.image[16]=f.image[15];
+  assert.equal(displayHands(f,a,b).image[18],undefined);
+  assert.equal(displayHands(f,a,b).image[17],undefined);
+});
+
 test("anatomical wrist matching ignores detector order and rejects occluded or crossed hands", () => {
   const p = (x,y=.5) => ({x,y,z:-.1});
   // Right hand raised with its thumb toward image left = back to camera.
@@ -210,19 +286,263 @@ function reviewMotion(change,until=2500) {
   return check.result();
 }
 
-test("overhead awareness follows the observed side and peak in capture time", () => {
+test("replay passes through fast swings with continuous speed, even at uneven frame times", () => {
+  const frames = [0,33,80,125,170,600].map(t=>({t}));
+  const path = motionCurve(frames,[0,25,90,145,70,0].map(x=>[x]));
+  const at = t=>path(2,...neighbour(frames,2,t))[0];
+  close(at(80),90);
+  close((at(80)-at(79.99))/.01,(at(80.01)-at(80))/.01,.002);
+  close(path(2,3,.6)[0],path(3,2,.4)[0]);
+  for (let i=0;i<=100;i++) assert.ok(path(2,3,i/100)[0]<=145);
+  close(path(3,3,0)[0],145);
+  close(path(4,5,.5)[0],70);
+});
+
+test("a brief overhead stroke needs consecutive visible samples through the swing", () => {
+  const sweep = [40,65,85,119,129];
+  const run = (values,missing=false) => reviewMotion((lm,t) => {
+    const a = rad(values[t/50]);
+    lm[23].x = lm[11].x;
+    lm[13].x = lm[11].x+.15*Math.sin(a);
+    lm[13].y = lm[11].y+.15*Math.cos(a);
+    if (missing && t===100) lm[13].visibility=0;
+  },250).review.observations;
+  for (const values of [sweep,[...sweep].reverse()]) {
+    const [hit] = run(values);
+    assert.equal(hit.id,"shoulder_L");
+    assert.equal(hit.brief,true);
+    close(hit.angle,129);
+  }
+  assert.deepEqual(run(sweep,true),[]);
+  assert.deepEqual(run([40,40,40,119,129]),[]);
+  assert.deepEqual(run([40,65,85,119,89]),[]);
+});
+
+test("a quick reversal at 60 fps needs two corroborated peaks even at the elbow", () => {
+  function run(values,elbow=false) {
+    const check=createMovementCheck(true);
+    values.forEach((v,i)=>{
+      const lm=front(), a=rad(v);
+      if (elbow) {
+        lm[14].y=.15;
+        lm[16].y=.15-.1*Math.cos(a);
+        lm[16].x=.35-.1*Math.sin(a);
+      } else {
+        lm[23].x=lm[11].x;
+        lm[13].x=lm[11].x+.15*Math.sin(a);
+        lm[13].y=lm[11].y+.15*Math.cos(a);
+      }
+      check.push({t:i*1000/60,lm,world:lm});
+    });
+    return check.result().review.observations.map(a=>[a.id,a.angle]);
+  }
+  assert.deepEqual(run([40,80,126,129,83]),[["shoulder_L",129]]);
+  assert.deepEqual(run([83,129,126,80,40]),[["shoulder_L",129]]);
+  assert.deepEqual(run([5,38,82,88,45],true),[["elbow_R",88]]);
+  assert.deepEqual(run([5,38,82,43,5],true),[]);
+});
+
+test("peaks count returns, never held positions or the two ends of one quick lift", () => {
+  const lift = [25,40,65,90,145,150,90,65,40,25];
+  const check = values => reviewMotion((lm,t) => {
+    const a = rad(values[t/50]);
+    lm[23].x = lm[11].x;
+    lm[13].x = lm[11].x+.15*Math.sin(a);
+    lm[13].y = lm[11].y+.15*Math.cos(a);
+  },values.length*50).review;
+  assert.equal(check(lift).observations[0].peaks,1);
+  assert.equal(check([...lift,...lift,...lift]).observations[0].peaks,3);
+  const held = check([...lift.slice(0,5), ...Array(35).fill(145), ...lift.slice(5)]);
+  assert.equal(held.observations[0].peaks,1);
+  assert.equal(demoMovement(true).review.observations[0].peaks,1);
+});
+
+test("repeated knee bends are side-specific and never counted across a dropout", () => {
+  const check = dropout => reviewMotion((lm,t) => {
+    if (t%1500>=500 && t%1500<1000) { lm[28].y=.7; lm[28].z=.2; }
+    if (dropout && t===1500) lm[28].visibility=0;
+  },3000).review;
+  const review = check(false);
+  assert.deepEqual(review.observations.map(a=>[a.id,a.peaks]),[["knee_R",2]]);
+  assert.deepEqual(review.areas,[]);
+  assert.match(areaSummary(review),/2 distinct peaks/);
+  assert.equal(check(true).observations[0].peaks,1);
+});
+
+test("the elbow cue needs a raised arm, visible wrist and real bend on that side", () => {
+  const run = (raised=true,visible=true) => reviewMotion((lm,t) => {
+    lm[14].y = raised ? .15 : .35;
+    lm[16].visibility = Number(visible);
+    if (t%1000>=500) { lm[16].y=lm[14].y; lm[16].x=.25; }
+    else lm[16].y = raised ? .05 : .45;
+  });
+  const {review,clip} = run();
+  const [elbow] = review.observations;
+  assert.equal(elbow.id,"elbow_R");
+  assert.equal(elbow.peaks,2);
+  close(elbow.angle,90);
+  assert.deepEqual(review.areas,[]);
+  const frame = frameAt(clip.frames,elbow.t);
+  assert.deepEqual(visibleAreas([elbow],frame,"upper"),[elbow]);
+  assert.deepEqual(visibleAreas([elbow],{...frame,rejected:new Set([16])},"full"),[]);
+  assert.deepEqual(run(false).review.observations,[]);
+  const missing = run(true,false).review;
+  assert.deepEqual(missing.observations,[]);
+  assert.ok(missing.limited.includes("Right elbow"));
+});
+
+test("an arm lift records the side and time without a warning", () => {
   const {review,clip} = reviewMotion((lm,t) => {
     if (t>=1350 && t<=1500) lm[14].y=.12;
   });
-  assert.deepEqual(review.areas.map(a => a.id),["shoulder_R"]);
-  const [area] = review.areas;
+  assert.deepEqual(review.observations.map(a => a.id),["shoulder_R"]);
+  const [area] = review.observations;
   assert.ok(area.t>=1350 && area.t<=1500);
   assert.ok(area.angle>150 && !area.projected);
-  assert.deepEqual(visibleAreas(review.areas,frameAt(clip.frames,area.t),"upper"),[area]);
+  assert.deepEqual(visibleAreas(review.observations,frameAt(clip.frames,area.t),"upper"),[area]);
   assert.match(areaSummary(review),/Right shoulder/);
-  assert.match(areaSummary(review),/Neither study predicts pain/);
-  assert.deepEqual(demoMovement(true).review.areas.map(a=>a.id),["shoulder_L"]);
+  assert.deepEqual(review.areas,[]);
+  assert.deepEqual(demoMovement(true).review.observations.map(a=>a.id),["shoulder_L"]);
   assert.deepEqual(demoMovement(false).review,demoMovement(true).review);
+});
+
+test("two high lifts on each side record 150° and 147° without any shoulder warning",()=>{
+  const {review}=reviewMotion((lm,t)=>{
+    for (const s of [0,1]) {
+      const at=(t-s*150+1500)%1500;
+      const a=rad(at>=500 && at<950 ? (s ? 147 : 150) : 10);
+      lm[23+s].x=lm[11+s].x;
+      for (const j of [13+s,15+s]) {
+        lm[j].x=lm[j-2].x+(s?-1:1)*.12*Math.sin(a);
+        lm[j].y=lm[j-2].y+.12*Math.cos(a);
+      }
+    }
+  },3000);
+  assert.deepEqual(review.observations.map(a=>[a.id,a.angle,a.peaks]),
+    [["shoulder_L",150,2],["shoulder_R",147,2]]);
+  assert.deepEqual(review.areas,[]);
+  assert.doesNotMatch(areaSummary(review),/area-key|<strong>|<article>|pain/);
+});
+
+test("an elbow opening overhead and retracing the reach is not a stroke",()=>{
+  const rise=demoMovement(true,true).clip.frames.filter(f=>f.t<=1500);
+  const check=createMovementCheck(true);
+  [...rise,...rise.slice(0,-1).reverse()].forEach((f,i)=>{
+    const lm=[];
+    for (const [id,[x,y]] of Object.entries(f.image))
+      lm[id]={x:x+.02*Math.sin(i),y:-y,z:0};
+    check.push({lm,world:lm,t:i*20});
+  });
+  const {review}=check.result();
+  assert.equal(review.swings,undefined);
+  assert.deepEqual(review.areas,[]);
+});
+
+function fastBend({side=0,leg=false,dt=40,arc=[0,0,20,40,60,60,60],alter=()=>{}}={}) {
+  const check=createMovementCheck(true);
+  arc.forEach((angle,i)=>{
+    const lm=front(), joint=(leg ? 25 : 13)+side;
+    lm[joint].x=lm[joint-2].x;
+    lm[joint+2].x=lm[joint].x+.12*Math.sin(rad(angle));
+    lm[joint+2].y=lm[joint].y+.12*Math.cos(rad(angle));
+    const world=lm.map(p=>({...p}));
+    alter(lm,world,i);
+    check.push({lm,world,t:12345+i*dt});
+  });
+  return check.result();
+}
+
+test("fast bends highlight only the moving joint, side and interval without needing a smash",()=>{
+  for (const side of [0,1]) for (const leg of [false,true]) {
+    const {review,clip}=fastBend({side,leg});
+    const [hit]=review.fast;
+    assert.equal(review.fast.length,1);
+    assert.equal(hit.id,(leg ? "knee" : "elbow")+(side ? "_R" : "_L"));
+    assert.equal(hit.speed,500);
+    assert.match(areaSummary(review),/Fast movement/);
+    assert.deepEqual(visibleAreas(review.fast,frameAt(clip.frames,hit.t),"full"),[hit]);
+    if (leg) assert.deepEqual(visibleAreas(review.fast,frameAt(clip.frames,hit.t),"upper"),[]);
+    assert.deepEqual(visibleAreas(review.fast,clip.frames.at(-1),"full"),[]);
+  }
+  assert.ok(demoMovement(true,true).review.fast.some(a=>a.id==="shoulder_L"));
+  assert.deepEqual(demoMovement(true).review.fast,[]);
+});
+
+test("speed ignores slow bends, single spikes, gaps, occlusion and camera translation",()=>{
+  for (const options of [
+    {dt:85}, {dt:110}, {arc:[0,0,90,0,0]}, {arc:[0,0,90,90,90]},
+    {arc:[0,30,60],alter:(lm,world,i)=>{if (i===1) lm[15].visibility=.4;}},
+    {alter:lm=>{lm[15].x=lm[13].x;}},
+    {arc:[0,0,0,0],alter:(lm,world,i)=>{for(const p of [...lm,...world]) p.x+=i*.05;}},
+  ]) assert.deepEqual(fastBend(options).review.fast,[]);
+});
+
+function overhead({side=1,opening=163,mutate=()=>{},dt=1000/60,repeats=1}={}) {
+  const check=createMovementCheck(true);
+  const arc=[[64,60],[65,62],[88,80],[105,95],[120,opening-3],
+    [125,opening],[124,opening],[121,opening],[114,opening],[106,opening],[64,165],[53,165]];
+  for (let swing=0;swing<repeats;swing++) arc.forEach(([arm,elbow],i)=>{
+    const lm=front(), sign=side ? -1 : 1;
+    lm[23+side].x=lm[11+side].x;
+    for(const [id,a] of [[13+side,arm],[15+side,arm+180-elbow]]) {
+      const turn = rad(Math.min(140,Math.max(0,i-6)*40));
+      const sweep = .12*Math.sin(rad(a));
+      lm[id].x=lm[id-2].x+sign*sweep*Math.cos(turn);
+      lm[id].z=lm[id-2].z-sweep*Math.sin(turn);
+      lm[id].y=lm[id-2].y+.12*Math.cos(rad(a));
+    }
+    const world=lm.map(p=>({...p}));
+    mutate(lm,world,i);
+    check.push({lm,world,t:swing*1200+i*dt});
+  });
+  return check.result();
+}
+
+test("automatic smash comparison leaves a high arm unflagged when both angles resemble the study",()=>{
+  for (const side of [0,1]) {
+    const {review}=overhead({side,dt:1000/30});
+    assert.equal(review.swings.length,1);
+    assert.equal(review.swings[0].side,side?"R":"L");
+    assert.deepEqual(review.areas,[]);
+    assert.match(areaSummary(review),/155.6–173.4/);
+    assert.match(areaSummary(review),/did not link pain to these angles/);
+  }
+});
+
+test("a difference follows the leading arm, joint and time even on repeated swings",()=>{
+  for(const side of [0,1]) {
+    const {review,clip}=overhead({side,opening:113,repeats:2});
+    const id=side?"elbow_R":"elbow_L";
+    assert.deepEqual(review.areas.map(a=>a.id),[id,id]);
+    for(const a of review.areas) {
+      assert.deepEqual(visibleAreas(review.areas,frameAt(clip.frames,a.t),"full"),[a]);
+      assert.deepEqual(visibleAreas([a],{...frameAt(clip.frames,a.t),rejected:new Set([15+side])},"full"),[]);
+    }
+  }
+  const {review,clip}=demoMovement(true,true);
+  assert.deepEqual(review.areas.map(a=>a.id),["shoulder_L"]);
+  assert.deepEqual(visibleAreas(review.areas,clip.frames[0],"full"),[]);
+});
+
+test("no smash judgment for irregular tracking, simultaneous reaches, isolated spikes or unconfirmed depth",()=>{
+  const stroke={opening:113};
+  assert.equal(overhead({...stroke,dt:100}).review.swings,undefined);
+  for(const mutate of [
+    (lm,_,i)=>{ if(i===5) lm[16].visibility=.4; },
+    lm=>{lm[15].y=lm[16].y;},
+    (lm,_,i)=>{ if(i!==5) lm[16].y=.4; },
+  ]) assert.equal(overhead({...stroke,mutate}).review.swings,undefined);
+  const result=overhead({...stroke,mutate:(_,world,i)=>{if(i===6)world[16].z=2;}});
+  assert.equal(result.review.swings[0].readings[1].angle,null);
+  assert.deepEqual(result.review.areas,[]);
+  const fixedArm = reviewMotion((lm,t)=>{
+    lm[14].y=.15;
+    const a=(1-Math.cos(t*Math.PI/500))*Math.PI/4;
+    lm[16].x=.35-.10*Math.sin(a);
+    lm[16].y=.15-.10*Math.cos(a);
+  },3000);
+  assert.equal(fixedArm.review.swings,undefined);
+  assert.equal(fixedArm.review.observations[0].id,"elbow_R");
 });
 
 test("upper-body crop reports a camera observation only and leaves missing joints unmarked", () => {
@@ -231,22 +551,22 @@ test("upper-body crop reports a camera observation only and leaves missing joint
     if (t>1100) lm[13].y=.10;
     if (t>2100) lm[13].visibility=0;
   });
-  assert.deepEqual(review.areas.map(a=>a.id),["shoulder_L"]);
-  assert.ok(review.areas[0].projected);
+  assert.deepEqual(review.observations.map(a=>a.id),["shoulder_L"]);
+  assert.ok(review.observations[0].projected);
   assert.equal(ranges.shoulder_elev_L,undefined);
   assert.match(areaSummary(review),/Torso angle unavailable/);
   assert.deepEqual(review.limited,["Left knee","Right knee"]);
-  assert.deepEqual(visibleAreas(review.areas,clip.frames.at(-1),"upper"),[]);
+  assert.deepEqual(visibleAreas(review.observations,clip.frames.at(-1),"upper"),[]);
 });
 
 test("both knees can match independently and disappear in the upper-body view", () => {
   const {review,clip} = reviewMotion((lm,t) => {
     if (t>1000) for (const ankle of [27,28]) {lm[ankle].y=.7; lm[ankle].z=.2;}
   });
-  assert.deepEqual(review.areas.map(a=>a.id),["knee_L","knee_R"]);
-  assert.equal(visibleAreas(review.areas,clip.frames.at(-1),"full").length,2);
-  assert.deepEqual(visibleAreas(review.areas,clip.frames.at(-1),"upper"),[]);
-  assert.deepEqual(visibleAreas(review.areas,null,"full"),[]);
+  assert.deepEqual(review.observations.map(a=>a.id),["knee_L","knee_R"]);
+  assert.equal(visibleAreas(review.observations,clip.frames.at(-1),"full").length,2);
+  assert.deepEqual(visibleAreas(review.observations,clip.frames.at(-1),"upper"),[]);
+  assert.deepEqual(visibleAreas(review.observations,null,"full"),[]);
 });
 
 test("no red for stationary poses, camera translation, spikes, occlusions or late samples", () => {
@@ -257,9 +577,9 @@ test("no red for stationary poses, camera translation, spikes, occlusions or lat
     (lm,t)=>{if (t===1200) lm[13].visibility=0; else if (t>1200) lm[13].y=.1;},
     (lm,t)=>{lm[13].visibility=.55; if (t>1200) lm[13].y=.1;},
     (lm,t)=>{if (t>=4000) lm[13].y=.1;},
-  ]) assert.deepEqual(reviewMotion(change,5000).review.areas,[]);
+  ]) assert.deepEqual(reviewMotion(change,5000).review.observations,[]);
   const short = reviewMotion((lm,t)=>{if(t>400)lm[13].y=.10;},850);
-  assert.deepEqual(short.review.areas,[]);
+  assert.deepEqual(short.review.observations,[]);
   assert.match(areaSummary(short.review),/Too little continuous tracking/);
 });
 
@@ -275,8 +595,47 @@ test("replay uses the closest current sample and leaves tracking gaps empty", ()
   const frames = [0,65,550,2800].map(t => ({t}));
   assert.equal(frameAt(frames,40),frames[1]);
   assert.equal(frameAt(frames,300),null);
+  assert.equal(frameAt(frames,520),null); // no future pose during a dropout
   assert.equal(frameAt(frames,2800),frames[3]);
   assert.equal(frameAt([],0),null);
+});
+
+test("a 30 fps sports clip keeps every observation inside the four-second window", () => {
+  const clip = createMotionClip(), lm = front();
+  for (let i=0;i<=120;i++) clip.push({t:i*1000/30,lm,world:lm});
+  assert.equal(clip.finish().frames.length,120);
+});
+
+test("a spurious wrist jump moves back with every knuckle without changing the observations", () => {
+  const pose = demoMovement(true).clip.frames[32];
+  const frames = [0,34,67].map(t => ({...structuredClone(pose),t}));
+  for (let k=0;k<=20;k++) {
+    const id = handId(0,k);
+    frames[1].image[id][0]+=.18;
+    frames[1].points[id][2]-=.21;
+  }
+  const fixed = stabilizePositions(frames,2.5)[1];
+  assert.ok(fixed.rejected.has(15));
+  for (let k=0;k<=20;k++) {
+    const id = handId(0,k);
+    close(fixed.image[id][0],pose.image[id][0]);
+    close(fixed.points[id][2],pose.points[id][2]);
+  }
+  close(frames[1].image[15][0]-pose.image[15][0],.18);
+});
+
+test("replay retains coherent fast motion, leaves gaps alone and never highlights rejected joints", () => {
+  const frames = [0,33,66].map((t,i) => ({t,image:{15:[i*.2,0]},points:{15:[i*.2,0,0]}}));
+  close(stabilizePositions(frames,2)[1].image[15][0],.2);
+  frames[2].t = 500;
+  assert.equal(stabilizePositions(frames,2)[1],frames[1]);
+  const {clip,review} = demoMovement(true);
+  assert.deepEqual(visibleAreas(review.observations,{...clip.frames[32],rejected:new Set([13])},"full"),[]);
+  const sideOn = {...clip.frames[32],rejected:new Set([12])};
+  assert.deepEqual(visibleAreas(review.observations,sideOn,"full"),review.observations);
+  assert.deepEqual(visibleAreas([{...review.observations[0],projected:true}],sideOn,"full"),[]);
+  sideOn.rejected.add(23);
+  assert.deepEqual(visibleAreas(review.observations,sideOn,"full"),[]);
 });
 
 test("skeleton smoothing damps jitter, preserves a fast sweep and is independent of seek order", () => {
