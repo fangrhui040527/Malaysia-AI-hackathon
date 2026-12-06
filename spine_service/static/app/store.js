@@ -1,6 +1,6 @@
 // Mock accounts and data for the demo. Everything lives in this browser's localStorage:
 // no video, no landmarks, only the derived result summaries the scan pages already produce.
-import { CONDITION_TITLES, REGION_NAMES, levelKey, levelLabel, sideWord } from "./wording.js";
+import { CONDITION_TITLES, MEASUREMENT_NAMES, REGION_NAMES, levelKey, levelLabel, sideWord } from "./wording.js";
 
 const K ={ session: "cuelab.session", reports: "cuelab.reports", appts: "cuelab.appointments", seeded: "cuelab.seeded.v1" };
 
@@ -86,7 +86,11 @@ export function findings(r) {
   const s = p.summary || {};
   const out = (s.conditions || []).filter((c) => c.level === "likely" || c.level === "possible")
     .map((c) => ({ text: `${CONDITION_TITLES[c.id] ?? c.id.replace(/_/g, " ")}${c.angle_deg != null ? ` · about ${c.angle_deg.toFixed(0)}°` : ""}`, level: levelKey(c.level) }));
-  for (const g of s.regions || []) if (g.status === "watch" || g.status === "check") out.push({ text: REGION_NAMES[g.id] ?? g.id.replace(/_/g, " "), level: g.status });
+  for (const g of s.regions || []) {
+    if (g.status !== "watch" && g.status !== "check") continue;
+    const what = Object.entries(g.angles || {}).map(([m, v]) => `${MEASUREMENT_NAMES[m] ?? m.replace(/_deg$/, "").replace(/_/g, " ")} about ${Math.round(v)}°`);
+    out.push({ text: [REGION_NAMES[g.id] ?? g.id.replace(/_/g, " "), ...what].join(" · "), level: g.status });
+  }
   if (!out.length && s.note) out.push({ text: s.note, level: r.level });
   return out;
 }

@@ -35,6 +35,13 @@ export const REGION_NAMES = {
   neck: "Neck", upper_back: "Upper back", lower_back: "Lower back", pelvis: "Pelvis", shoulders: "Shoulders",
 };
 
+// Words people read instead of each region measurement's internal name.
+export const MEASUREMENT_NAMES = {
+  forward_deg: "forward lean", kyphosis_deg: "upper-back curve", lordosis_deg: "lower-back curve",
+  lateral_deg: "sideways bend", tilt_deg: "forward or backward tilt", obliquity_deg: "side-to-side tilt",
+  height_diff_deg: "height difference",
+};
+
 export const FINDINGS_TITLE = "Findings from this scan";
 export const NO_FINDINGS = "No findings. Posture and movement were within the typical range.";
 export const DISCLAIMER = "A camera estimate for screening, not a diagnosis.";

@@ -576,8 +576,10 @@ function renderExercises(c) {
   const words = simple() || minor();
   $("exList").innerHTML = picks.map((p) => {
     const e = byId[p.id];
-    const sources = e.evidence.filter((id) => ev[id]).map((id) => ev[id].url
-      ? `<a href="${esc(ev[id].url)}" target="_blank" rel="noopener noreferrer">${esc(id)}</a>` : esc(id)).join(", ");
+    // Numbered links, the study title on hover: the ids are internal codes, not words for people.
+    const sources = e.evidence.filter((id) => ev[id]).map((id, i) => ev[id].url
+      ? `<a href="${esc(ev[id].url)}" title="${esc(ev[id].title)}" target="_blank" rel="noopener noreferrer">source ${i + 1}</a>`
+      : `<span title="${esc(ev[id].title)}">source ${i + 1}</span>`).join(", ");
     return `<article class="ex">
       <h3>${esc(words ? e.simple : e.name)}</h3>
       <span class="dose">${esc(e.dose)}</span>

@@ -33,6 +33,7 @@
   .reader { display: grid; grid-template-columns: minmax(280px, 340px) 1fr; gap: 20px; align-items: start; }
   .inbox { display: grid; gap: 10px; }
   .inbox .list { display: grid; gap: 8px; max-height: calc(100dvh - 300px); overflow-y: auto; padding: 2px; }
+  .inbox .row .pill { justify-self: start; margin-top: 4px; } /* level under the name: the list column is narrow */
   .inbox .row { text-align: left; font: inherit; color: inherit; width: 100%; }
   .inbox .row small { display: block; }
   .doc { background: var(--cb-detail); border-radius: 28px; padding: 20px; display: grid; gap: 16px; min-height: 420px; align-content: start; }
@@ -184,8 +185,8 @@
       const hl = (t) => (ws.length ? highlight(t, ws) : esc(t));
       return `<button class="row selectable" data-r="${r.id}" ${r.id === openId ? 'aria-current="true"' : ""}>
         <span class="ico">${r.kind === "body" ? ICON.run : ICON.spine}</span>
-        <span class="grow"><b>${hl(r.title)}</b><small>${hl(p.name)} · ${fmtDate(r.date)}</small>${hit ? `<span class="hit">${highlight(hit, ws)}</span>` : ""}</span>
-        <span class="pill ${cls}">${label}</span></button>`;
+        <span class="grow"><b>${hl(r.title)}</b><small>${hl(p.name)} · ${fmtDate(r.date)}</small>${hit ? `<span class="hit">${highlight(hit, ws)}</span>` : ""}
+        <span class="pill ${cls}">${label}</span></span></button>`;
     }).join("") || (ws.length && byKind.length
       ? `<div class="empty">No reports match “${esc(query.trim())}”.<br><button class="btn sm soft" type="button" data-clear>Clear search</button></div>`
       : `<div class="empty">No reports yet.<br>Patients can send reports after you accept their appointment.</div>`);

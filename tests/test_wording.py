@@ -4,7 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from spine_service.wording import CONDITION_TITLES, LEVEL_LABELS, REGION_NAMES, level_label, side_word
+from spine_service.wording import (CONDITION_TITLES, LEVEL_LABELS, MEASUREMENT_NAMES, REGION_NAMES, level_label,
+                                   side_word)
 
 JS = (Path(__file__).resolve().parents[1] / "spine_service/static/app/wording.js").read_text(encoding="utf-8")
 
@@ -15,7 +16,7 @@ def js_object(name: str) -> dict[str, str]:
 
 
 @pytest.mark.parametrize("name,py", [("LEVEL_LABELS", LEVEL_LABELS), ("CONDITION_TITLES", CONDITION_TITLES),
-                                     ("REGION_NAMES", REGION_NAMES)])
+                                     ("REGION_NAMES", REGION_NAMES), ("MEASUREMENT_NAMES", MEASUREMENT_NAMES)])
 def test_python_and_browser_use_the_same_words(name, py):
     assert js_object(name) == py
 
