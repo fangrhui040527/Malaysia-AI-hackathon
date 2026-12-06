@@ -51,7 +51,7 @@
 </main>
 
 <script type="module">
-  import { requireUser, reports, report, findings, deleteReport, appointments, shareReport, DOCTORS, CARE_TYPES, fmtDate, fmtWhen, levelPill, esc } from "/app/store.js";
+  import { requireUser, reports, report, findings, deleteReport, appointments, shareReport, historyShare, DOCTORS, CARE_TYPES, fmtDate, fmtWhen, levelPill, esc } from "/app/store.js";
   import { mountShell, ICON, toast } from "/app/shell.js";
   import { renderReport, wireDownloads } from "/app/report-view.js";
   const user = requireUser("user");
@@ -107,8 +107,9 @@
         <div class="card-head" style="margin:0"><div><span class="eyebrow">Share</span><h2>Send to a doctor</h2></div></div>
         ${accepted.length ? accepted.map((a) => {
           const d = DOCTORS.find((x) => x.id === a.doctorId); const sent = a.reports.includes(r.id);
-          return `<div class="row"><span class="avatar">${d.short}</span><span class="grow"><b>${esc(d.name)}</b><small>${CARE_TYPES[a.type]} · ${fmtWhen(a.when)}</small></span>
-            ${sent ? `<span class="pill ok">Sent</span>` : `<button class="btn sm primary" data-send="${a.id}">${ICON.send}Send report</button>`}</div>`;
+          const whole = historyShare(user.id, d.id); // the doctor already sees every report
+          return `<div class="row"><span class="avatar">${d.short}</span><span class="grow"><b>${esc(d.name)}</b><small>${CARE_TYPES[a.type]} · ${fmtWhen(a.when)}${whole ? " · can see all your reports" : ""}</small></span>
+            ${sent ? `<span class="pill ok">Sent</span>` : whole ? `<span class="pill ok">Report history shared</span>` : `<button class="btn sm primary" data-send="${a.id}">${ICON.send}Send report</button>`}</div>`;
         }).join("") : `<p class="muted">You can send a report once a doctor accepts your appointment. <a href="/app/care.html">Book an appointment</a></p>`}
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">

@@ -2,7 +2,8 @@
 // no video, no landmarks, only the derived result summaries the scan pages already produce.
 import { CONDITION_TITLES, MEASUREMENT_NAMES, REGION_NAMES, levelKey, levelLabel, sideWord } from "./wording.js";
 
-const K ={ session: "cuelab.session", reports: "cuelab.reports", appts: "cuelab.appointments", seeded: "cuelab.seeded.v1" };
+const K ={ session: "cuelab.session", reports: "cuelab.reports", appts: "cuelab.appointments", seeded: "cuelab.seeded.v1",
+  shares: "cuelab.historyShares" };
 
 export const USERS = [
   { id: "u1", email: "user@cuelab.demo", password: "demo1234", role: "user", name: "Aisyah Rahman", short: "AR" },
@@ -122,6 +123,43 @@ function patch(id, fn) { write(K.appts, read(K.appts, []).map((a) => (a.id === i
 export function setStatus(id, status) { patch(id, (a) => ({ ...a, status })); }
 export function shareReport(apptId, reportId) {
   patch(apptId, (a) => (a.status !== "accepted" || a.reports.includes(reportId) ? a : { ...a, reports: [...a.reports, reportId] }));
+}
+
+// ---------- Report history sharing ----------
+// A person can agree to share their whole report history with a doctor who accepted their appointment.
+// While it is on, that doctor sees every saved report, including ones saved later; stopping ends it at once.
+
+/** The person's agreement with this doctor ({ userId, doctorId, since }), or null. */
+export function historyShare(userId, doctorId) {
+  return read(K.shares, []).find((s) => s.userId === userId && s.doctorId === doctorId) || null;
+}
+
+/** Starts sharing; needs an accepted appointment with that doctor. Returns the agreement or null. */
+export function shareHistory(userId, doctorId) {
+  if (!appointments({ userId, doctorId }).some((a) => a.status === "accepted")) return null;
+  const known = historyShare(userId, doctorId);
+  if (known) return known;
+  const s = { userId, doctorId, since: new Date().toISOString() };
+  write(K.shares, [...read(K.shares, []), s]);
+  return s;
+}
+
+export function stopSharingHistory(userId, doctorId) {
+  write(K.shares, read(K.shares, []).filter((s) => !(s.userId === userId && s.doctorId === doctorId)));
+}
+
+/** Why this doctor may open the report: "sent" (sent to them one by one), "history" (history shared) or null. */
+export function doctorAccess(doctorId, r) {
+  if (!r) return null;
+  const sent = appointments({ userId: r.userId, doctorId }).some((a) => a.status === "accepted" && a.reports.includes(r.id));
+  if (sent) return "sent";
+  return historyShare(r.userId, doctorId) ? "history" : null;
+}
+
+/** Every report this doctor may open, newest first: [{ r, how }]. */
+export function doctorReports(doctorId) {
+  return read(K.reports, []).map((r) => ({ r, how: doctorAccess(doctorId, r) })).filter((x) => x.how)
+    .sort((x, y) => y.r.date.localeCompare(x.r.date));
 }
 
 // ---------- Demo seed: a couple of past results so the lists are not empty ----------

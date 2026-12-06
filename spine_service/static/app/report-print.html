@@ -36,7 +36,7 @@
 <body class="cb">
 <main id="page" aria-live="polite"><p class="muted">Preparing the report…</p></main>
 <script type="module">
-  import { appointments, fmtDate, me, report, USERS, esc } from "/app/store.js";
+  import { doctorAccess, fmtDate, me, report, USERS, esc } from "/app/store.js";
   import { renderReport } from "/app/report-view.js";
   import { fileName } from "/app/report-data.js";
   import { DISCLAIMER } from "/app/wording.js";
@@ -44,9 +44,8 @@
   const page = document.getElementById("page");
   const u = me();
   const r = report(decodeURIComponent(location.hash.slice(1)));
-  // The owner, or a doctor the owner sent it to.
-  const allowed = u && r && (u.role === "user" ? r.userId === u.id
-    : appointments({ doctorId: u.id }).some((a) => a.reports.includes(r.id)));
+  // The owner, or a doctor the owner sent it to or shares their report history with.
+  const allowed = u && r && (u.role === "user" ? r.userId === u.id : Boolean(doctorAccess(u.id, r)));
   if (!u) {
     page.innerHTML = `<p>Please <a href="/app/">sign in</a> to open this report.</p>`;
   } else if (!allowed) {

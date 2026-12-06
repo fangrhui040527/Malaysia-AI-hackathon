@@ -29,6 +29,14 @@ Signed-in results are kept only when the person presses **Save to My reports** o
 - **My reports** (and the doctor's Shared reports) show the findings plus the spine line, side bending and a **Spine bones** table in plain names, or the session numbers, advice and exercises.
 - **Download PDF** opens `/app/report-print.html#<id>`, an A4 copy, and the browser's print dialog (choose *Save as PDF*). **Download data** saves `CueLab <title> <date>.json`: readable sections first, then the full saved record (`format: "CueLab report"`, `version: 1`).
 
+## Sharing with a doctor
+
+A doctor sees a report only when the person **sent it** to them, or while the person **shares their report history** with that doctor (`doctorAccess` in `static/app/store.js`, used by Shared reports and the PDF page).
+
+- **Share my report history** appears on each *accepted* appointment (Appointments page). After a confirmation the doctor can browse every saved report, including ones saved later, until the person presses **Stop sharing**, which ends that access at once. Reports sent one by one stay with the doctor.
+- The doctor's Shared reports gets a patient filter ("· full history" marks patients who share), and each report says "Sent to you" or "From shared history". Other doctors see nothing.
+- Agreements are stored as `{ userId, doctorId, since }` under `cuelab.historyShares` (demo storage, as the rest).
+
 ## Wording for people
 
 Everything a person reads uses one plain, professional vocabulary: results are **findings** (never "flags"), and every level is shown as **Within typical range · Worth monitoring · Check-up recommended · Not measured**. Medical terms appear only in brackets after the everyday words, e.g. "Sideways curve of the spine (scoliosis)". The words live in `spine_service/static/app/wording.js` (pages; import it as `../app/wording.js`) and `spine_service/wording.py` (saved reports, coach fallbacks, AI instructions); `tests/test_wording.py` keeps the two identical, and `tests/js/wording.test.mjs` scans every user-facing page, script and data file for "flag", old level labels, shorthand ("reps", "±", "L/R") and medical terms outside brackets. Internal names (`flags`, `watch`, `check`) and the data format are unchanged.

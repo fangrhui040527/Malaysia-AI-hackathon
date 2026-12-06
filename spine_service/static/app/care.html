@@ -29,6 +29,9 @@
   .appt .top small { color: var(--cb-muted); font-size: 12px; }
   .appt .note { font-size: 12.5px; color: #3a4762; background: #f7f9fc; border-radius: 12px; padding: 10px 12px; }
   .appt .shared { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .appt .history { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 12px; background: #f7f9fc; border: 1px solid var(--cb-line); }
+  .appt .history.on { background: var(--cb-ok-soft); border-color: transparent; }
+  .appt .history p { margin: 0; font-size: 12.5px; color: #3a4762; flex: 1 1 220px; line-height: 1.5; }
   .steps { display: flex; gap: 6px; font-size: 11.5px; color: var(--cb-muted); align-items: center; flex-wrap: wrap; }
   .steps i { font-style: normal; padding: 3px 9px; border-radius: 999px; background: #eef1f6; }
   .steps i.on { background: var(--cb-primary-soft); color: var(--cb-primary); font-weight: 600; }
@@ -65,7 +68,8 @@
 </main>
 
 <script type="module">
-  import { requireUser, appointments, requestAppointment, reports, shareReport, DOCTORS, CARE_TYPES, fmtWhen, fmtDate, esc } from "/app/store.js";
+  import { requireUser, appointments, requestAppointment, reports, shareReport, shareHistory, stopSharingHistory, historyShare,
+    DOCTORS, CARE_TYPES, fmtWhen, fmtDate, esc } from "/app/store.js";
   import { mountShell, ICON, toast } from "/app/shell.js";
   const user = requireUser("user");
   const $ = (id) => document.getElementById(id);
@@ -85,13 +89,32 @@
             ${a.reports.map((id) => { const r = mine.find((x) => x.id === id); return r ? `<span class="pill ok">${esc(r.title)} · ${fmtDate(r.date)}</span>` : ""; }).join("")}
             ${unsent.length ? `<select aria-label="Report to send" data-pick="${a.id}" style="width:auto;flex:1;min-width:180px">${unsent.map((r) => `<option value="${r.id}">${esc(r.title)} · ${fmtDate(r.date)}</option>`).join("")}</select>
               <button class="btn sm primary" data-send="${a.id}">${ICON.send}Send report</button>` : a.reports.length ? "" : `<span class="muted">No saved reports yet.</span>`}
-          </div>` : a.status === "pending" ? `<p class="muted" style="font-size:12px">You can send reports once ${esc(d.name)} accepts.</p>` : ""}
+          </div>${historyBox(d)}` : a.status === "pending" ? `<p class="muted" style="font-size:12px">You can send reports, or share your report history, once ${esc(d.name)} accepts.</p>` : ""}
       </article>`;
     }).join("") || `<div class="empty">No requests yet. Book your first session on the left.</div>`;
     document.querySelectorAll("[data-send]").forEach((b) => b.addEventListener("click", () => {
       shareReport(b.dataset.send, document.querySelector(`[data-pick="${b.dataset.send}"]`).value);
       toast("Report sent"); draw();
     }));
+    document.querySelectorAll("[data-history]").forEach((b) => b.addEventListener("click", () => {
+      const d = DOCTORS.find((x) => x.id === b.dataset.history);
+      if (!confirm(`Share your whole report history with ${d.name}?\n\n${d.name} will be able to see all your saved reports, including new ones, until you stop sharing.`)) return;
+      shareHistory(user.id, d.id); toast(`${d.name} can now see your report history`); draw();
+    }));
+    document.querySelectorAll("[data-stop]").forEach((b) => b.addEventListener("click", () => {
+      const d = DOCTORS.find((x) => x.id === b.dataset.stop);
+      stopSharingHistory(user.id, d.id); toast(`Stopped sharing your report history with ${d.name}`); draw();
+    }));
+  }
+
+  // Whole report history, by the person's choice; one box per doctor (the same on each accepted appointment).
+  function historyBox(d) {
+    const s = historyShare(user.id, d.id);
+    return s
+      ? `<div class="history on"><p><b>Sharing your report history</b> since ${fmtDate(s.since)}. ${esc(d.name)} can see all your
+          saved reports, including new ones.</p><button class="btn sm" data-stop="${d.id}">Stop sharing</button></div>`
+      : `<div class="history"><p>Let ${esc(d.name)} see all your saved reports, including new ones, until you stop.
+          Without this, they only see reports you send one by one.</p><button class="btn sm soft" data-history="${d.id}">Share my report history</button></div>`;
   }
 
   if (user) {
