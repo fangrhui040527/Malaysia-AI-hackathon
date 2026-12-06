@@ -44,6 +44,7 @@ const USER_FACING = [
   "scan/index.html", "scan/spine.html", "scan/app.js", "scan/conditions.js", "scan/protocol.js",
   "scan/explanation.js", "scan/spine3d.js",
   "body/index.html", "body/app.js", "body/share.js", "body/rules.js", "body/contract.js",
+  "body/movement.js", "body/motion-anatomy.js", "body/motion-badminton.js", "body/motion-clip.js", "body/motion-gif.js",
   "body/data/rules.json", "body/data/outlook.json", "body/data/exercises.json",
   "history/profiles.js",
 ];

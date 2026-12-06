@@ -67,7 +67,7 @@ export function compareSwings(sides) {
           || !(p.height>samples[i-1]?.height && p.height>=samples[i+1]?.height)) continue;
       const window = samples.slice(i-1,i+2);
       if (!window.every(q=>q.leads && q.height>=p.height-.2)) continue;
-      // A lift that returns along the same path is too ambiguous to flag.
+      // A lift that returns along the same path is too ambiguous to report.
       const inward = Math.sign(p.across)*(wristPath(samples,i,1)-wristPath(samples,i,-1));
       if (Math.abs(p.across)<.1 || !(inward>=.25)) continue;
       const last = swings.at(-1);
@@ -90,10 +90,10 @@ export function swingSummary(swings) {
       <ul>${readings.map(a=>{
         const range = ranges[a.part].join("–");
         const name = a.part==="shoulder" ? "Upper arm angle from torso" : "Elbow opening (180° is straight)";
-        const reading = a.angle==null ? "2D and 3D disagree. No comparison." :
+        const reading = a.angle==null ? "The camera's two estimates of this angle disagree, so it isn't compared." :
           `About ${a.angle}° at your highest reach. Study at contact, ${range}°. `+
           (a.flagged ? `<strong class="area-key">${a.title}.</strong>
-          <button hidden class="linkbtn" data-area="${a.id}" data-time="${t}">Show moment</button>` : "No clear difference flagged.");
+          <button hidden class="linkbtn" data-area="${a.id}" data-time="${t}">Show moment</button>` : "No clear difference found.");
         return `<li><b>${name}</b> · ${reading}</li>`;
       }).join("")}</ul></section>`;
   });
@@ -112,7 +112,7 @@ export function swingSummary(swings) {
     They may not apply to other players, standing swings or other shots.</p>
     <p>CueLab looks for one elbow opening as the hand reaches overhead, then a return toward the opposite shoulder.
     At the same height, the returning wrist must be at least a quarter of a torso length farther inward on screen. The camera angle can hide this.
-    We estimate elevation relative to the hip and elbow opening near the highest wrist position relative to the shoulder.
-    This can occur before or after contact. An angle flag requires three consecutive readings more than ${margin}° beyond the same end of the study range in both the camera image and estimated 3D pose.
+    We measure how high the upper arm is raised and how far the elbow opens at the moment the wrist is highest above the shoulder.
+    This can be before or after contact. A difference is shown only when three readings in a row are more than ${margin}° beyond the same end of the study range, in both the camera image and the 3D estimate.
     We skip a joint if the estimates differ by more than 20°. These experimental settings have no validated link to skill, safety or injury.</p></details>`;
 }
