@@ -3,8 +3,9 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { anatomy } from "./motion-anatomy.js";
 import { release } from "./skeleton3d.js";
-import { drawPoints, fitDepth, frameAt, handAxes, handId, handSide, maxTrackingGap, neighbour, poseBlends, viewDirection, visibleAreas } from "./motion-clip.js";
+import { activeAt, displayHands, drawPoints, fitDepth, frameAt, handAxes, handId, handSide, maxTrackingGap, motionCurve, neighbour, poseBlends, stabilizePositions, viewDirection, visibleAreas } from "./motion-clip.js";
 
 const vec = (...xyz) => new T.Vector3(...xyz);
 const world = o => o.getWorldPosition(vec());
@@ -23,7 +24,7 @@ function axes(forward,radial) {
 // Rest directions measured from the wrist and index/little metacarpals
 // of this asset. Its two hands have opposite thumb sides.
 const handRest = [1,-1].map(s => axes(vec(8*s,-94,22),vec(52*s,-13,-5)));
-const height = 714;
+const height = 746;
 
 // The GLB groups all the hand bones into a single mesh. Split at the
 // existing disconnected surfaces so rotation never bends a solid phalanx.
@@ -46,8 +47,8 @@ function rigFingers(hand,s,links) {
       parent.add(node);
       node.position.copy(pivot).sub(k ? pivots[k-1] : vec());
       const name = hand.name+"_"+i;
-      links.push({s,base:"finger",a:handId(s,i),b:handId(s,i+1),node,
-        axis:end.clone().sub(pivot).normalize(),bones:[name]});
+      links.push({s,base:"finger",finger,k,a:handId(s,i),b:handId(s,i+1),node,
+        axis:end.clone().sub(pivot).normalize()});
       segments.push({node,name,pivot,centre:pivot.clone().lerp(end,.5),indices:[]});
       parent = node;
     }
@@ -101,26 +102,14 @@ function rig(body,frames) {
     if (frames.some(f => f.image[handId(s,9)])) rigFingers(body.getObjectByName(s ? "hand_R" : "hand_L"),s,fingers);
   }
   body.updateMatrixWorld(true);
-  const accents = new Map();
   body.traverse(m => {
     if (!m.isMesh) return;
     old.add(m.material);
     m.material = new T.MeshStandardMaterial({roughness:.72});
     meshes.push(m);
-    // Colour the joint end itself, even when it hides the scapula or kneecap.
-    const part = m.name.startsWith("humerus_") ? "shoulder" : /^(femur|tibia)_/.test(m.name) ? "knee" : null;
-    if (part) {
-      const id = part+m.name.slice(-2), pivot = world(joint(id));
-      const p = m.geometry.attributes.position, colors = new Float32Array(p.count*3);
-      const red = new T.Color(0xff314b), ivory = new T.Color(0xefe4ce);
-      for (let i=0;i<p.count;i++) {
-        const distance = vec().fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld).distanceTo(pivot);
-        red.clone().lerp(ivory,T.MathUtils.smoothstep(distance,.055,.09)).toArray(colors,3*i);
-      }
-      accents.set(m,{id,colors:new T.BufferAttribute(colors,3)});
-    }
   });
   old.forEach(m => m.dispose());
+  const layers = anatomy(body,meshes);
 
   const links = [], legs = new Set();
   for (const s of [0,1]) {
@@ -136,7 +125,7 @@ function rig(body,frames) {
       const bones = names.map(n => n+side);
       const axis = typeof tip === "string" ? joint(tip+side).position.clone() : tip;
       links.push({a:a+s,b:b+s,s,base,node:joint(base+side),
-        length:typeof tip === "string" ? axis.length() : 0,axis:axis.normalize(),bones});
+        length:typeof tip === "string" ? axis.length() : 0,axis:axis.normalize()});
       if (a>=23) bones.forEach(n => legs.add(n));
     }
   }
@@ -154,6 +143,7 @@ function rig(body,frames) {
   const origin = middle();
   const width = name === "skull" ? .15 : world(joint(name+"_L")).distanceTo(world(joint(name+"_R")));
   const scale = width/Math.max(.035,median(samples.map(f => offset(f,i,i+1).length())) || width);
+  frames = stabilizePositions(frames,scale);
 
   // Calibrate each pair of long bones once. Cancel inherited scale at the
   // next joint so fitting an upper arm never stretches a wrist or hand.
@@ -170,34 +160,41 @@ function rig(body,frames) {
   const chest = joint("T12");
   links.push(...fingers);
   const trunk = [pelvis,chest,girdle,neck,skull], joints = [...trunk,...links.map(link => link.node)];
+  const local = joints.map((_,k) => ["wrist","finger"].includes(links[k-trunk.length]?.base));
+  const forearms = links.filter(l => l.base === "elbow");
   const seen = new Map();
   function aim(node,axis,dir) {
     if (!dir) return;
-    const parent = node.parent.getWorldQuaternion(new T.Quaternion());
-    node.quaternion.setFromUnitVectors(axis,dir.clone().normalize().applyQuaternion(parent.invert()));
+    // Transport the previous roll through overhead and inverted poses.
+    // Starting from the resting axis each time flips near 180 degrees.
+    const from = axis.clone().applyQuaternion(node.quaternion);
+    const to = dir.clone().normalize().applyQuaternion(rotation(node.parent).invert());
+    node.quaternion.premultiply(new T.Quaternion().setFromUnitVectors(from,to)).normalize();
   }
   function orient(node,q) {
     node.quaternion.copy(rotation(node.parent).invert()).multiply(q);
   }
   function basis(node,x,y) {
-    const z = x.clone().cross(y).normalize();
-    if (!z.lengthSq()) return;
+    const z = x.clone().normalize().cross(y);
+    if (z.lengthSq()<.04) return;
+    z.normalize();
     const matrix = new T.Matrix4().makeBasis(y.clone().cross(z),y,z);
     const parent = node.parent.getWorldQuaternion(new T.Quaternion());
     node.quaternion.setFromRotationMatrix(matrix).premultiply(parent.invert());
   }
-  // Resolve brief dropouts in capture order, never in playback/seek order.
-  // The visibility colours still come from the individual, unfiltered frame.
-  const lastRoll = new Map();
+  // Preserve a missing joint's local pose so it travels with its parent.
+  // Resolve this in capture order, independent of scrubbing and GIF export.
+  let lastUp = up;
   const samples3D = frames.map(f => {
     function track(node,dir) {
       if (dir) seen.set(node,f.t);
-      else if (f.t-(seen.get(node) ?? -Infinity) > maxTrackingGap) node.quaternion.identity();
       return dir;
     }
     const shoulders = offset(f,12,11), hips = offset(f,24,23);
     const torso = shoulders && hips && offset(f,23,11)?.add(offset(f,24,12) ?? vec()).normalize();
-    if (track(pelvis,hips ?? shoulders)) basis(pelvis,hips ?? shoulders,torso?.lengthSq() ? torso : up);
+    if (torso?.lengthSq()) lastUp = torso;
+    const across = hips ?? (seen.has(chest) ? null : shoulders);
+    if (track(pelvis,across)) basis(pelvis,across,lastUp);
     // The rib cage turns with the shoulders in a stroke. Infer a single
     // trunk turn from the two visible axes, never individual vertebrae.
     if (track(chest,torso?.lengthSq())) {
@@ -208,13 +205,16 @@ function rig(body,frames) {
     const ears = track(skull,offset(f,8,7)), nose = offset(f,8,0);
     const head = ears && shoulders && offset(f,11,7)?.add(offset(f,12,8) ?? vec());
     aim(neck,up,track(neck,head));
-    if (ears && nose) basis(skull,ears,nose.cross(ears).normalize());
+    if (ears && nose && nose.clone().normalize().cross(ears.clone().normalize()).length()>.22) basis(skull,ears,nose.cross(ears).normalize());
     else aim(skull,right,ears);
-    const paint = new Map();
     const hands = [handAxes(f,0),handAxes(f,1)];
     const anchored = offset(f,i,i+1) && samples.length;
-    for (const {a,b,node,axis,bones,length,base,s} of links) {
-      const d = track(node,base === "finger" && !hands[s] ? null : offset(f,a,b));
+    for (const {a,b,node,axis,length,base,s,finger,k} of links) {
+      const h = hands[s];
+      // A lone pose-index point cannot establish palm roll. Keep the hand
+      // attached in its last local pose (neutral if never observed).
+      const missing = !h && (base === "finger" || base === "wrist");
+      const d = track(node,missing ? null : offset(f,a,b));
       if (d && length && anchored) {
         d.multiplyScalar(scale);
         // Correct small errors accumulated higher in the chain, keeping
@@ -224,110 +224,183 @@ function rig(body,frames) {
         d.add(error.clampLength(0,.12*length));
         d.z = fitDepth(d.x,d.y,d.z,length);
       }
-      const h = hands[s];
       if (base === "wrist" && h) {
         orient(node,axes(vec(...h.forward),vec(...h.radial)).multiply(handRest[s].clone().invert()));
-        lastRoll.set(node,f.t);
-      } else if (base === "elbow" && d && h && Math.abs(d.clone().normalize().dot(vec(...h.radial).normalize())) < .85) {
-        // Let radius and ulna follow forearm roll, keeping the wrist on target.
-        const rest = axes(axis,vec(0,1,0).applyQuaternion(handRest[s]));
-        orient(node,axes(d,vec(...h.radial)).multiply(rest.invert()));
-        lastRoll.set(node,f.t);
-      } else if (d && f.t-lastRoll.get(node) <= maxTrackingGap) {
-        // During a brief hand dropout preserve roll while following the
-        // visible arm. The missing palm is still grey and labelled Unclear.
-        const q = rotation(node), from = axis.clone().applyQuaternion(q);
-        orient(node,q.premultiply(new T.Quaternion().setFromUnitVectors(from,d.normalize())));
+      } else if (base === "finger" && d) {
+        // Distal finger joints curl in the plane of the first phalanx.
+        // Dampen sideways detector noise while allowing splay and thumb motion.
+        if (finger && k) {
+          const first = handId(s,1+4*finger), root = offset(f,first,handId(s,2+4*finger));
+          const radial = vec(...h.radial).normalize();
+          if (root) radial.projectOnPlane(root.normalize()).normalize();
+          d.addScaledVector(radial,-.85*d.dot(radial));
+        }
+        // Each finger bends relative to its parent. Don't accumulate roll.
+        node.quaternion.identity();
+        aim(node,axis,d);
       } else aim(node,axis,d);
-      for (const n of bones) paint.set(n,Boolean(d));
-      if (base === "wrist") paint.set(bones[0],Boolean(h));
     }
     if (anchored) {
-      seen.set(body,f.t);
       body.position.set(0,0,0);
       const target = center(f).sub(center(samples[0])).multiplyScalar(scale).add(origin);
       body.position.copy(target.sub(middle()));
-    } else if (f.t-seen.get(body) > maxTrackingGap) {
-      body.position.set(0,0,0);
     }
-    const tracked = meshes.map(m => {
-      const n = m.name;
-      return paint.has(n) ? paint.get(n)
-        : /skull|mandible/.test(n) ? Boolean(ears)
-        : /clavicle|scapula/.test(n) ? Boolean(shoulders)
-        : /pelvis|sacrum/.test(n) ? Boolean(hips)
-        : Boolean(torso);
-    });
-    return {tracked,hands,position:body.position.clone(),rotations:joints.map(rotation),
+    const estimated = new Set();
+    if (!ears || !nose) estimated.add("head");
+    if (!torso || !anchored) estimated.add("torso");
+    for (const {s,node,base} of links) {
+      if (seen.get(node) === f.t && (base !== "wrist" || hands[s])) continue;
+      const part = ["wrist","finger"].includes(base) ? "hand" : ["shoulder","elbow"].includes(base) ? "arm" : "leg";
+      estimated.add((s ? "R " : "L ")+part);
+    }
+    if (f.rejected?.size) estimated.add("tracking spike");
+    return {estimated,hands,position:body.position.clone(),
+      rotations:joints.map((node,k) => local[k] ? node.quaternion.clone() : rotation(node)),
       visible:joints.map(j => seen.get(j) === f.t)};
   });
-  // Filter in world space so opposing parent and child rotations don't
-  // cancel a quick flick. Limit how far smoothing may shift any observation.
+  // Long bones follow world directions. Hands use forearm-relative rotations
+  // and fingers use parent-relative bends so smoothing doesn't trail the arm.
   const smooth = samples3D.map((sample,index) => {
     const position = sample.position.clone(), rotations = sample.rotations.map(q => q.clone());
     for (const [j,weight] of poseBlends(frames,index,frames[index].t)) {
       const other = samples3D[j];
       position.lerp(other.position,weight);
       rotations.forEach((q,k) => {
-        const link = links[k-trunk.length];
-        const roll = link && (link.base === "wrist" || link.base === "elbow");
-        const compatible = !roll || Boolean(other.hands[link.s]) === Boolean(sample.hands[link.s]);
-        q.slerp(other.visible[k] && compatible ? other.rotations[k] : sample.rotations[k],weight);
+        if (!local[k]) q.slerp(other.visible[k] ? other.rotations[k] : sample.rotations[k],weight);
       });
     }
     position.sub(sample.position).clampLength(0,.012).add(sample.position);
     return {position,rotations:rotations.map((q,k) => {
       const raw = sample.rotations[k];
       // Keep the peak of a fast swing when the neighbours differ sharply.
-      const limit = (links[k-trunk.length]?.base === "finger" ? .13 : .06) / Math.max(1,raw.angleTo(q)/.08);
+      const limit = .06 / Math.max(1,raw.angleTo(q)/.08);
       return raw.clone().rotateTowards(q,limit);
     })};
   });
-  function pose(index,t,upper,watch=[]) {
+  local.forEach((relative,k) => {
+    if (!relative) return;
+    const {base,s} = links[k-trunk.length];
+    const valid = samples3D.map(p => p.visible[k] && (base !== "finger" || Boolean(p.hands[s])));
+    const rotationAt = i => samples3D[i].rotations[k];
+    const candidates = [];
+    for (let i=1;i<frames.length-1;i++) {
+      // At high capture rates the neighbouring finger readings can
+      // be two frames apart. Still check for a single inverted palm.
+      const l = i-(frames[i-1].handSkipped ? 2 : 1);
+      const r = i+(frames[i+1].handSkipped ? 2 : 1);
+      if (!valid[l] || !valid[i] || !valid[r]) continue;
+      const dt = frames[r].t-frames[l].t;
+      if (dt>200) continue;
+      const a = rotationAt(l), b = rotationAt(r), raw = rotationAt(i);
+      const span = a.angleTo(b), mid = a.clone().slerp(b,(frames[i].t-frames[l].t)/dt);
+      // A single inverted palm surrounded by agreeing poses is unreliable.
+      if (raw.angleTo(mid)>1.15 && span<.5) {
+        valid[i] = false;
+        samples3D[i].estimated.add((s ? "R " : "L ")+"hand");
+        if (base === "wrist") samples3D[i].hands[s] = null;
+      } else {
+        candidates.push({i,l,r,mid,span});
+      }
+    }
+    for (const {i,l,r,mid,span} of candidates) {
+      if (valid[l] && valid[r]) smooth[i].rotations[k].slerp(mid,.5/(1+(span/.8)**2));
+    }
+    let prev;
+    for (let i=0;i<frames.length;i++) {
+      if (!valid[i]) {
+        if (prev != null) smooth[i].rotations[k].copy(smooth[prev].rotations[k]);
+        continue;
+      }
+      // Bridge brief hand occlusions. For longer ones hold the previous
+      // grip and ease back in over the final 150 ms, always labelled estimated.
+      if (prev != null && prev<i-1) {
+        const gap = frames[i].t-frames[prev].t;
+        const blendMs = gap<=300 ? gap : maxTrackingGap;
+        for (let m=prev+1;m<i;m++) {
+          const weight = Math.max(0,1-(frames[i].t-frames[m].t)/blendMs);
+          smooth[m].rotations[k].slerp(smooth[i].rotations[k],weight);
+        }
+      }
+      prev = i;
+    }
+  });
+  // Fit elbow and wrist at the *observations*. Re-fitting depth at every
+  // display tick introduces kinks as a fast swing approaches full extension.
+  smooth.forEach(({rotations},i) => {
+    const elbows = [vec(),vec()];
+    links.forEach(({base,s,axis,length,b},n) => {
+      if (base !== "shoulder" && base !== "elbow") return;
+      const k = trunk.length+n, q = rotations[k];
+      const dir = axis.clone().applyQuaternion(q);
+      const goal = samples.length && samples3D[i].visible[k] && offset(frames[i],11+s,b);
+      if (goal) {
+        const current = dir.clone().multiplyScalar(length);
+        const delta = goal.multiplyScalar(scale).sub(elbows[s]).sub(current);
+        delta.z = 0;
+        const gain = T.MathUtils.smoothstep(delta.length(),.003,.009);
+        current.addScaledVector(delta.clampLength(0,.25*length),gain);
+        current.z = fitDepth(current.x,current.y,dir.z*length,length);
+        if (current.lengthSq()) q.premultiply(new T.Quaternion().setFromUnitVectors(dir,current.normalize()));
+      }
+      if (base === "shoulder") elbows[s].copy(axis).applyQuaternion(q).multiplyScalar(length);
+    });
+  });
+  // An elbow or wrist can disappear for a frame mid-stroke. Bridge only
+  // short, bounded gaps on the rig. Visibility and raw points stay intact.
+  links.forEach(({base},n) => {
+    if (base!=="shoulder" && base!=="elbow") return;
+    const k = trunk.length+n;
+    let prev;
+    for (let i=0;i<frames.length;i++) {
+      if (!samples3D[i].visible[k]) continue;
+      if (prev!=null && frames[i].t-frames[prev].t<=100) {
+        for (let j=prev+1;j<i;j++) smooth[j].rotations[k].slerpQuaternions(
+          smooth[prev].rotations[k],smooth[i].rotations[k],(frames[j].t-frames[prev].t)/(frames[i].t-frames[prev].t));
+      }
+      prev=i;
+    }
+  });
+  const travel = motionCurve(frames,smooth.map(p => p.position.toArray()));
+  const curves = joints.map((_,k) => {
+    // q and -q represent the same pose. Keep neighbours on one hemisphere.
+    let prev;
+    return motionCurve(frames,smooth.map(p => {
+      const q = p.rotations[k];
+      if (prev && prev.dot(q)<0) q.set(-q.x,-q.y,-q.z,-q.w);
+      prev = q;
+      return q.toArray();
+    }));
+  });
+  function pose(index,t,upper,watch=[],muscles=false) {
     const [j,weight] = neighbour(frames,index,t);
-    body.position.lerpVectors(smooth[index].position,smooth[j].position,weight);
+    body.position.fromArray(travel(index,j,weight));
     joints.forEach((node,k) => {
       const link = links[k-trunk.length];
-      const lost = !samples3D[j].visible[k] || (link?.base === "wrist" && samples3D[index].hands[link.s] && !samples3D[j].hands[link.s]);
-      const q = smooth[index].rotations[k].clone();
-      if (!lost) q.slerp(smooth[j].rotations[k],weight);
-      // Re-align the elbow, then the wrist, AFTER smoothing. Use the
-      // camera diagram's interpolated targets and preserve forearm twist.
-      if (samples.length && samples3D[index].visible[k] && (link?.base === "shoulder" || link?.base === "elbow")) {
-        const shoulder = 11+link.s, goal = offset(frames[index],shoulder,link.b);
-        if (goal) {
-          const next = offset(frames[j],shoulder,link.b);
-          if (next && !lost) goal.lerp(next,weight);
-          goal.multiplyScalar(scale).add(world(joint(link.s ? "shoulder_R" : "shoulder_L"))).sub(world(node));
-          const dir = link.axis.clone().applyQuaternion(q), current = dir.clone().multiplyScalar(link.length);
-          const delta = goal.sub(current);
-          delta.z = 0;
-          // Leave tiny tracking fluctuations to the smoother.
-          const gain = T.MathUtils.smoothstep(delta.length(),.003,.009);
-          current.addScaledVector(delta.clampLength(0,.25*link.length),gain);
-          current.z = fitDepth(current.x,current.y,dir.z*link.length,link.length);
-          if (current.lengthSq()) q.premultiply(new T.Quaternion().setFromUnitVectors(dir,current.normalize()));
+      const q = new T.Quaternion().fromArray(curves[k](index,j,weight)).normalize();
+      if (local[k]) {
+        node.quaternion.copy(q);
+        if (link.base === "wrist") {
+          // Distribute the filtered palm roll to the radius and ulna only.
+          // Opposite wrist rotation keeps the hand and its pivot unchanged.
+          const {axis,node:elbow} = forearms[link.s];
+          const v = axis.clone().multiplyScalar(axis.dot(vec(q.x,q.y,q.z)));
+          const twist = new T.Quaternion(v.x,v.y,v.z,q.w);
+          if (twist.lengthSq()>.02) {
+            elbow.quaternion.multiply(twist.normalize());
+            node.quaternion.premultiply(twist.invert());
+          }
         }
+        return;
       }
       orient(node,q);
     });
-    // Colour only the nearby bones, never an entire arm or leg.
-    const red = new Set(watch.flatMap(({part,side}) => part === "shoulder"
-      ? ["scapula_"+side,"clavicle_"+side] : ["patella_"+side]));
-    meshes.forEach((m,k) => {
-      m.visible = !(upper && legs.has(m.name));
-      const tracked = samples3D[index].tracked[k], accent = accents.get(m);
-      const tinted = Boolean(accent && tracked && watch.some(a => a.part+"_"+a.side === accent.id));
-      if (tinted !== m.material.vertexColors) {
-        if (tinted) m.geometry.setAttribute("color",accent.colors);
-        m.material.vertexColors = tinted;
-        m.material.needsUpdate = true;
-      }
-      m.material.color.set(!tracked ? 0x536681 : tinted ? 0xffffff : red.has(m.name) ? 0xff314b : 0xefe4ce);
-    });
+    const red = new Set(watch.map(a=>a.part+"_"+a.side));
+    layers.paint(red,upper,muscles);
+    for (const m of meshes) m.visible = !(upper && legs.has(m.name));
     body.updateMatrixWorld(true);
     return samples3D[index].hands.map((hand,s) => {
-      if (!hand) return "Unclear";
+      if (!hand && !(frames[index].handSkipped && frames[index].image[17+s] && samples3D[index-1]?.hands[s]
+        && samples3D[index+1]?.hands[s] && frames[index+1].t-frames[index-1].t<=100)) return "Unclear";
       const q = rotation(joint(s ? "wrist_R" : "wrist_L")).multiply(handRest[s]);
       return handSide(vec(0,0,s ? -1 : 1).applyQuaternion(q).z);
     });
@@ -343,7 +416,7 @@ function rig(body,frames) {
       if (!legs.has(m.name)) bounds.upper.union(box);
     }
   }
-  return {pose,bounds};
+  return {pose,bounds,samples3D,filtered:frames,layers};
 }
 
 export async function mountReplay(frames,demo,signal,areas=[],partial) {
@@ -356,8 +429,9 @@ export async function mountReplay(frames,demo,signal,areas=[],partial) {
     light.position.set(x,y,z);
     scene.add(light);
   }
-  let renderer;
+  let renderer,model;
   function dispose() {
+    model?.layers.dispose();
     release(scene);
     renderer?.dispose();
     renderer?.forceContextLoss();
@@ -366,8 +440,19 @@ export async function mountReplay(frames,demo,signal,areas=[],partial) {
     const {scene:body} = await loader.loadAsync(new URL("./models/skeleton.glb",import.meta.url).href);
     scene.add(body);
     signal.throwIfAborted();
-    const {pose,bounds} = rig(body,frames);
-    const upperPoints = frames.map(f => ({image:Object.fromEntries(Object.entries(f.image).filter(([id]) => id < 25 || id >= 33))}));
+    const display = frames.map((f,i)=>displayHands(f,frames[i-1],frames[i+1] ?? null));
+    model = rig(body,display);
+    const {pose,bounds,samples3D,filtered,layers} = model;
+    const slowerHands = frames.some(f=>f.handSkipped);
+    let loaded = false;
+    async function loadMuscles() {
+      if (loaded) return;
+      const asset = await loader.loadAsync(new URL("./motion-muscles.glb",import.meta.url).href);
+      if (signal.aborted) { release(asset.scene); signal.throwIfAborted(); }
+      layers.attach(asset.scene);
+      loaded = true;
+    }
+    const upperPoints = display.map(f => ({handSkipped:f.handSkipped,image:Object.fromEntries(Object.entries(f.image).filter(([id]) => id < 25 || id >= 33))}));
     renderer = new T.WebGLRenderer({antialias:true});
     renderer.setSize(600,580,false);
     const cameras = {};
@@ -378,7 +463,8 @@ export async function mountReplay(frames,demo,signal,areas=[],partial) {
       box.getCenter(cam.position).z += 5+size.z;
       cameras[name] = cam;
     }
-    function draw(canvas,frame,view,t=frame?.t) {
+    function draw(canvas,frame,view,t=frame?.t,{muscles=false}={}) {
+      if (canvas.height !== height) canvas.height = height;
       const ctx = canvas.getContext("2d");
       ctx.fillStyle = "#18263c";
       ctx.fillRect(0,0,960,height);
@@ -386,25 +472,28 @@ export async function mountReplay(frames,demo,signal,areas=[],partial) {
       ctx.font = "bold 24px system-ui";
       ctx.fillStyle = "#eef3fa";
       ctx.fillText(partial ? "Camera points · Partial" : "Camera points",780,32,346);
-      const watch = visibleAreas(areas,frame,view);
-      const names = ["shoulder","knee"].flatMap(part => {
-        const pair = watch.filter(a => a.part === part);
-        return pair.length === 2 ? ["Both "+part+"s"] : pair.map(a => a.label);
+      const index = frame ? frames.indexOf(frame) : Math.max(0,frames.findLastIndex(f => f.t<=t));
+      const watch = visibleAreas(areas,frame && filtered[index],view);
+      const names = ["shoulder","elbow","hip","knee"].flatMap(part => {
+        const labels = [...new Set(watch.filter(a => a.part === part).map(a => a.label))];
+        return labels.length === 2 ? ["Both "+part+"s"] : labels;
       });
       if (names.length) ctx.fillStyle = "#ff8796";
-      const hidden = areas.filter(a => !watch.includes(a));
-      const label = names.length ? "Be aware · "+names.join(" · ")
-        : hidden.length ? "Highlight hidden · "+(view === "upper" && hidden.every(a=>a.part==="knee")
-          ? "Choose full body" : "Limited tracking") : "Estimated pose · Smoothed";
-      ctx.fillText(label,300,32,574);
+      const hidden = areas.filter(a => !watch.includes(a) && activeAt(a,frame?.t ?? t));
+      const reason = watch.some(a=>a.fast)
+        ? (watch.some(a=>a.comparison) ? "Speed & angle" : "Fast movement") : "Angle comparison";
+      const motion = !frame ? "Tracking lost · Pose held" : names.length ? [reason,...names].join(" · ")
+        : hidden.length ? "Review hidden · "+(view === "upper" && hidden.every(a=>a.part==="knee" || a.part==="hip")
+          ? "Choose full body" : "Limited tracking") : "";
+      ctx.fillText(motion || "Estimated pose · Smoothed",300,32,574);
+      const hands = pose(index,frame ? t : frames[index].t,view === "upper",watch,muscles);
+      renderer.render(scene,cameras[view]);
+      ctx.setTransform(-1,0,0,1,600,46);
+      ctx.drawImage(renderer.domElement,0,0);
+      ctx.resetTransform();
       if (frame) {
-        const index = frames.indexOf(frame);
-        const hands = pose(index,t,view === "upper",watch);
-        renderer.render(scene,cameras[view]);
-        ctx.setTransform(-1,0,0,1,600,46);
-        ctx.drawImage(renderer.domElement,0,0);
         ctx.setTransform(1,0,0,1,600,46);
-        drawPoints(ctx,view === "upper" ? upperPoints : frames,index,360,580,...neighbour(frames,index,t));
+        drawPoints(ctx,view === "upper" ? upperPoints : display,index,360,580,...neighbour(frames,index,t));
         ctx.resetTransform();
         ctx.font = "bold 22px system-ui";
         hands.forEach((label,s) => {
@@ -412,18 +501,30 @@ export async function mountReplay(frames,demo,signal,areas=[],partial) {
           ctx.fillText((s ? "Right hand" : "Left hand")+" · "+label,300+s*360,657);
         });
       } else {
-        ctx.fillText("Tracking lost",480,340);
+        ctx.fillText("No camera points",780,340);
       }
+      const estimated = [...samples3D[index].estimated].filter(p => {
+        if (view!=="full" && p.endsWith("leg")) return false;
+        // Don't flash a tracking-loss warning between scheduled finger
+        // measurements when both surrounding grips were clear.
+        return !(frame?.handSkipped && p.endsWith("hand") && hands[p[0]==="L" ? 0 : 1]!=="Unclear"
+          && !samples3D[index-1].estimated.has(p) && !samples3D[index+1].estimated.has(p));
+      });
+      ctx.fillStyle = frame && !estimated.length ? "#bed0e7" : "#ffd47c";
+      ctx.font = "bold 20px system-ui";
+      ctx.fillText(!frame ? "Showing the last pose until tracking resumes"
+        : estimated.length ? "Limited tracking · "+estimated.join(", ")
+        : slowerHands ? "Finger motion estimated between readings" : "Pose fitted to camera points",480,690,930);
       ctx.fillStyle = "#bed0e7";
       ctx.font = "19px system-ui";
-      const time = frame ? (t/1000).toFixed(2)+" s · " : "";
-      ctx.fillText(`${demo ? "Demo · " : ""}${time}Mirrored · Red doesn’t predict pain · Grey = untracked · BodyParts3D © DBCLS · CC BY 4.0`,480,696,930);
+      const time = (t/1000).toFixed(2)+" s · ";
+      ctx.fillText(`${demo ? "Demo · " : ""}${time}Mirrored · ${muscles ? "Illustrative muscles" : "Estimated pose"} · Red doesn’t predict pain · BodyParts3D © DBCLS · CC BY 4.0`,480,728,930);
     }
-    return {draw,dispose};
+    return {draw,dispose,loadMuscles};
   } catch (err) { dispose(); throw err; }
 }
 
-export async function saveGif(player,frames,view,signal) {
+export async function saveGif(player,frames,view,signal,options) {
   const {GIFEncoder,quantize,applyPalette} = await import("https://cdn.jsdelivr.net/npm/gifenc@1.0.3/dist/gifenc.esm.js");
   const canvas = document.createElement("canvas");
   canvas.width = 960;
@@ -434,7 +535,7 @@ export async function saveGif(player,frames,view,signal) {
     await new Promise(resolve => setTimeout(resolve,0));
     signal.throwIfAborted();
     const t = frames[0].t + (frames.at(-1).t-frames[0].t)*i/(count-1);
-    player.draw(canvas,frameAt(frames,t),view,t);
+    player.draw(canvas,frameAt(frames,t),view,t,options);
     const rgba = ctx.getImageData(0,0,960,height).data, palette = quantize(rgba,256);
     gif.writeFrame(applyPalette(rgba,palette),960,height,{palette,delay:3000/count});
   }
