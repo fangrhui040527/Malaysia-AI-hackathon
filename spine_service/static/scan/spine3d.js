@@ -15,6 +15,7 @@ import {
   NECK_IDS, SPINE_LEVELS, describeAngle, heatLevel, layoutLabels, levelForDepth, poseAngles, regionForPart,
   scaleAngles, threeRotation,
 } from "./spinemap.js";
+import { vertebraName } from "../app/wording.js";
 
 // First file that exists wins: split parts, then the web preview, then the full-quality original. Resolved
 // against this module, so pages outside /scan/ (history) find the same models.
@@ -493,7 +494,7 @@ function makeLabels(overlay, rig, real, summary) {
     const text = describeAngle(angle);
     if (!text) continue;
     const g = rig.groups.get(id), mid = rig.mids.get(id);
-    add(`${id === "pelvis" ? "Pelvis" : id}  ${text}`, HEAT_CSS[heatLevel(angle)], (v) => v.copy(g.localToWorld(mid.clone())));
+    add(`${id === "pelvis" ? "Pelvis" : vertebraName(id)}  ${text}`, HEAT_CSS[heatLevel(angle)], (v) => v.copy(g.localToWorld(mid.clone())));
   }
   return out;
 }
@@ -534,7 +535,7 @@ export function wirePoseToggle(button, viewer, info, posedView = "side") {
     scales.hidden = hint.hidden = !on;
     tools.querySelectorAll("[data-needs-pose]").forEach((b) => { b.hidden = !on; });
     describe();
-    view(on ? posedView : "front"); // "back" when the scan flags a sideways curve
+    view(on ? posedView : "front"); // "back" when the scan finds a sideways curve
   };
 }
 

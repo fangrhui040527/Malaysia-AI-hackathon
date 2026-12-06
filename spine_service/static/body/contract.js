@@ -1,6 +1,7 @@
 // Shared contract for the full-body MVP (/body/). Every module imports names from here.
 // Add entries only; never rename or remove one (the rule tables and the 3D model use these strings).
 // Plan: docs/plans/2026-12-05-fullbody-mvp.md
+import { vertebraName } from "../app/wording.js";
 
 // ---------- Bones ----------
 // _L / _R = the PERSON's left / right (not the viewer's).
@@ -20,7 +21,7 @@ export const BONE_IDS = [
 ];
 
 const BONE_WORDS = {
-  skull: "skull", mandible: "jaw (mandible)", sacrum: "sacrum", coccyx: "tailbone (coccyx)",
+  skull: "skull", mandible: "jaw (mandible)", sacrum: "base of the spine (sacrum)", coccyx: "tailbone (coccyx)",
   sternum: "breastbone (sternum)", pelvis: "hip bone (pelvis)", ribs: "ribs",
   clavicle: "collarbone (clavicle)", scapula: "shoulder blade (scapula)", humerus: "upper arm bone (humerus)",
   radius: "forearm bone, thumb side (radius)", ulna: "forearm bone, little-finger side (ulna)",
@@ -28,10 +29,7 @@ const BONE_WORDS = {
   tibia: "shin bone (tibia)", fibula: "outer shin bone (fibula)", foot: "ankle and foot bones",
 };
 export function boneName(id) {
-  if (SPINE_IDS.includes(id)) {
-    const kind = { C: "neck", T: "upper-back", L: "lower-back" }[id[0]];
-    return `${id} ${kind} vertebra`;
-  }
+  if (SPINE_IDS.includes(id)) return vertebraName(id); // "Upper-back bone 6 (T6)"
   const m = /^(.+)_(L|R)$/.exec(id);
   if (m) return `${m[2] === "L" ? "Left" : "Right"} ${BONE_WORDS[m[1]]}`;
   return BONE_WORDS[id] ? BONE_WORDS[id][0].toUpperCase() + BONE_WORDS[id].slice(1) : id;

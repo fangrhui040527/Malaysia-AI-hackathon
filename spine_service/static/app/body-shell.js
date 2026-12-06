@@ -63,7 +63,7 @@ if (user && user.role === "user") {
       <a class="logo" href="/body/" aria-label="CueLab home"><img src="/app/logo-wide.svg" alt="CueLab"></a>
       <p class="label">Menu</p>
       <nav aria-label="Main">${nav}<a href="/app/" data-logout>${ICON.logout}<span>Sign out</span></a></nav>
-      <div class="note"><b><span class="dot" aria-hidden="true"></span>Video stays on this device</b>Pose tracking runs in this browser. Only joint angles and flags are sent.</div>
+      <div class="note"><b><span class="dot" aria-hidden="true"></span>Video stays on this device</b>Pose tracking runs in this browser. Only the measurements are sent.</div>
     </aside>
     <div class="bs-canvas">
       <header class="bs-topbar">

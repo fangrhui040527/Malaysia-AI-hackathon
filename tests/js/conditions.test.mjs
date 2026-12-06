@@ -15,10 +15,9 @@ const scoliosis = (over = {}) => ({
 test("scoliosis card names the shape, angle and asks for an X-ray", () => {
   const v = conditionView(scoliosis());
   assert.equal(v.tone, "check");
-  assert.equal(v.chip, "Likely");
-  assert.match(v.title, /Scoliosis/);
-  assert.match(v.angle, /24°/);
-  assert.match(v.angle, /C-curve/);
+  assert.equal(v.chip, "Check-up recommended");
+  assert.equal(v.title, "Sideways curve of the spine (scoliosis)");
+  assert.equal(v.angle, "About 24° (C-shaped curve)");
   assert.match(v.footer, /X-ray/);
   assert.deepEqual(v.evidence, ["C-shaped curve …"]);
 });
@@ -35,7 +34,10 @@ test("uneven side bending card shows the difference and both sides", () => {
   const v = conditionView({ id: "uneven_side_bend", level: "likely", angle_deg: 12,
     evidence: ["Bends 28° to the left and 16° to the right."] });
   assert.equal(v.title, "Uneven side bending");
-  assert.equal(v.angle, "≈ 12° difference");
+  assert.equal(v.angle, "About 12° difference");
+  assert.equal(v.chip, "Check-up recommended");
+  assert.equal(conditionView({ id: "uneven_side_bend", level: "possible", angle_deg: 7 }).chip, "Worth monitoring");
+  assert.equal(conditionView({ id: "uneven_side_bend", level: "low", angle_deg: 2 }).chip, "Within typical range");
   assert.equal(v.tone, "check");
   assert.match(v.line, /physiotherapist/);
   assert.match(v.line, /tight muscles/);
@@ -59,7 +61,7 @@ test("diagram draws the spine, the apex and two end-plate lines per curve", () =
   assert.equal(pts.length, 7);
   assert.equal((svg.match(/class="endplate"/g) ?? []).length, 2);
   assert.equal((svg.match(/class="apex"/g) ?? []).length, 1);
-  assert.match(svg, /≈ ?24°/);
+  assert.match(svg, /about 24°/);
   // Seen from behind, the person's right is the viewer's right: the apex sits right of the neck-hip line.
   const [ax] = pts[3].split(",").map(Number), [nx] = pts[0].split(",").map(Number);
   assert.ok(ax > nx);

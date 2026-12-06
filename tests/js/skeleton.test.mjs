@@ -33,7 +33,7 @@ test("rule-table absolute and side-gap flags preserve direction and ignore fatig
   const fixed = correctedPose(p, [
     {metric:"abs:pelvis_drop",value:12,threshold:5},
     {metric:"diff:shoulder_elev",side:"L",value:30,threshold:10},
-    {rule:"fatigue.lunge",metric:"knee_valgus_R",value:60,threshold:30,unit:"% drift"},
+    {rule:"fatigue.lunge",metric:"knee_valgus_R",value:60,threshold:30,unit:"% change over the set"},
   ]);
   assert.deepEqual(fixed.pelvis,[0,0,-5]);
   assert.deepEqual(fixed.shoulder_L,[0,145,0]);

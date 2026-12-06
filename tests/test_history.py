@@ -4,6 +4,7 @@ import pytest
 from spine_service.history import History, SearchOff
 from spine_service.reports import body_report, spine_report
 from tests.fakes import WordEmbedder, spine_summary
+from tests.test_wording import assert_plain
 
 BODY = {"mode": "badminton", "answers": {"age": 30, "pain": ["knee_L"]}, "stats": {"reps": 10},
         "flags": [{"rule": "knee_valgus", "level": "check", "title": "Knee caved in", "count": 7, "outOf": 10,
@@ -21,17 +22,24 @@ def history(tmp_path):
 def test_spine_report_reads_like_a_summary():
     text = spine_report(spine_summary(scoliosis="likely", angle=24.0), "2026-12-05T10:00:00Z")
     assert text.startswith("Spine scan on 2026-12-05.")
-    assert "Scoliosis (sideways curve): likely, about 24°" in text
-    assert "bulging to the right" in text and "Forward head posture: low" in text
+    assert "Sideways curve of the spine (scoliosis): check-up recommended, about 24°" in text
+    assert "bulging to the right" in text and "Head held forward: within typical range" in text
+    assert "Neck: within typical range (forward lean 10.0°)." in text
+    assert_plain(text)
 
 
 def test_body_report_lists_flags_pain_and_coach():
     text = body_report(BODY, "2026-12-05T10:00:00Z")
     assert "Body check (badminton) on 2026-12-05" in text
-    assert "Knee caved in (check, 7 of 10 reps)" in text and "knee L" in text
+    assert "Knee caved in (check-up recommended, in 7 of 10 repetitions)" in text
+    assert "Pain marked: left knee." in text
     sided = body_report({**BODY, "flags": [{**BODY["flags"][0], "side": "R"}]}, "2026-12-05T10:00:00Z")
-    assert "Knee caved in (right side, check, 7 of 10 reps)" in sided
+    assert "Knee caved in (right side, check-up recommended, in 7 of 10 repetitions)" in sided
     assert "Your left knee caves in on lunges." in text
+    named = body_report({**BODY, "coach": {"exercises": [{"id": "glute_bridge"}]}}, "2026-12-05T10:00:00Z")
+    assert "Exercises suggested: Hip lift (glute bridge)." in named
+    for t in (text, sided, named):
+        assert_plain(t)
 
 
 def test_saving_a_spine_scan_stores_report_and_both_vectors(history):

@@ -18,7 +18,7 @@
 <header class="top">
   <a class="brand" href="./"><span class="mark" aria-hidden="true"></span>CueLab<span class="sub">Body check</span></a>
   <nav class="toplinks"><a href="/scan/">Spine scan</a></nav>
-  <span class="privacy" title="Pose tracking runs in this browser. Only joint angles and flags go to the coach.">
+  <span class="privacy" title="Pose tracking runs in this browser. Only the measurements and findings go to the coach.">
     <span class="dot" aria-hidden="true"></span>Video stays on this device
   </span>
 </header>
@@ -229,7 +229,7 @@
 <main id="results" class="screen-results" hidden>
   <section class="viewercol">
     <div class="replay" id="replayBox" hidden>
-      <div class="replayhead"><h2>Worst rep, slow motion</h2><button class="ghost small" id="replayClose">Hide</button></div>
+      <div class="replayhead"><h2>Weakest repetition, in slow motion</h2><button class="ghost small" id="replayClose">Hide</button></div>
       <canvas id="replayCanvas" width="480" height="360" aria-label="Slow-motion replay of the worst repetition"></canvas>
       <p class="muted" id="replayNote"></p>
     </div>
@@ -249,7 +249,7 @@
       <label for="morph" class="right">After a year of fixing it</label>
       <p class="muted" id="morphHint">Slide to see the corrected movement and what usually happens in a year either way.</p>
     </div>
-    <p class="legend"><i class="lv check"></i>Check: repeated, clearly past the limit <i class="lv watch"></i>Watch: repeated, near the limit <span class="muted" id="viewerSource"></span></p>
+    <p class="legend"><i class="lv check"></i>Check-up recommended: well past the typical limit, again and again <i class="lv watch"></i>Worth monitoring: close to the limit, again and again <span class="muted" id="viewerSource"></span></p>
     <div class="bonecard" id="boneCard" hidden aria-live="polite"></div>
   </section>
 
@@ -298,7 +298,7 @@
 
 <dialog id="evidenceDlg" aria-labelledby="evTitle">
   <form method="dialog">
-    <h2 id="evTitle">Why we flag this</h2>
+    <h2 id="evTitle">Why this matters</h2>
     <div id="evBody"></div>
     <button class="primary" value="close">Close</button>
   </form>

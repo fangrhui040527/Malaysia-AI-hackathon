@@ -1,7 +1,8 @@
 // Mock accounts and data for the demo. Everything lives in this browser's localStorage:
 // no video, no landmarks, only the derived result summaries the scan pages already produce.
+import { CONDITION_TITLES, REGION_NAMES, levelKey, levelLabel, sideWord } from "./wording.js";
 
-const K = { session: "cuelab.session", reports: "cuelab.reports", appts: "cuelab.appointments", seeded: "cuelab.seeded.v1" };
+const K ={ session: "cuelab.session", reports: "cuelab.reports", appts: "cuelab.appointments", seeded: "cuelab.seeded.v1" };
 
 export const USERS = [
   { id: "u1", email: "user@cuelab.demo", password: "demo1234", role: "user", name: "Aisyah Rahman", short: "AR" },
@@ -80,11 +81,12 @@ function levelFor(kind, p) {
 /** Short lines describing a saved report, for cards and the doctor's view. */
 export function findings(r) {
   const p = r.payload || {};
-  if (r.kind === "body") return (p.flags || []).filter((f) => f.level !== "info").map((f) => ({ text: f.title + (f.side ? ` (${f.side})` : ""), level: f.level }));
+  if (r.kind === "body") return (p.flags || []).filter((f) => f.level !== "info")
+    .map((f) => ({ text: f.title + (sideWord(f.side) ? ` (${sideWord(f.side)})` : ""), level: f.level }));
   const s = p.summary || {};
   const out = (s.conditions || []).filter((c) => c.level === "likely" || c.level === "possible")
-    .map((c) => ({ text: `${c.id.replace(/_/g, " ")}${c.angle_deg != null ? ` · ${c.angle_deg.toFixed(0)}°` : ""}`, level: c.level === "likely" ? "check" : "watch" }));
-  for (const g of s.regions || []) if (g.status === "watch" || g.status === "check") out.push({ text: g.id.replace(/_/g, " "), level: g.status });
+    .map((c) => ({ text: `${CONDITION_TITLES[c.id] ?? c.id.replace(/_/g, " ")}${c.angle_deg != null ? ` · about ${c.angle_deg.toFixed(0)}°` : ""}`, level: levelKey(c.level) }));
+  for (const g of s.regions || []) if (g.status === "watch" || g.status === "check") out.push({ text: REGION_NAMES[g.id] ?? g.id.replace(/_/g, " "), level: g.status });
   if (!out.length && s.note) out.push({ text: s.note, level: r.level });
   return out;
 }
@@ -122,5 +124,6 @@ function seed() {
 
 export const fmtDate = (iso) => new Date(iso).toLocaleDateString("en-MY", { day: "numeric", month: "short", year: "numeric" });
 export const fmtWhen = (iso) => iso ? new Date(iso).toLocaleString("en-MY", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "Time to be set";
-export const levelPill = (l) => ({ ok: ["ok", "Looks good"], watch: ["warn", "Watch"], check: ["bad", "Check"] }[l] || ["plain", "Saved"]);
+const PILL = { ok: "ok", watch: "warn", check: "bad" };
+export const levelPill = (l) => (PILL[l] ? [PILL[l], levelLabel(l)] : ["plain", "Saved"]);
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

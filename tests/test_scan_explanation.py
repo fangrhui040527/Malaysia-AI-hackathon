@@ -9,6 +9,7 @@ from spine_service.app import create_app
 from spine_service.coach import Coach
 from spine_service.pipeline import Pipeline
 from spine_service.status import DEFAULT_THRESHOLDS, load_thresholds
+from tests.test_wording import assert_plain
 
 URL = "/coach/scan-explanation"
 ORIGIN = {"origin": "http://127.0.0.1:5173"}
@@ -55,6 +56,15 @@ def test_invalid_or_unavailable_provider_returns_evidence(service, bad):
         call.side_effect = TimeoutError()
     out = client.post(URL, headers=ORIGIN, json=FINDING).json()
     assert out["source"] == "template" and "sideways upper-back curve" in out["explanation"]
+    assert out["explanation"].startswith("This area was noted") and "worth monitoring" in out["explanation"]
+    assert_plain(out["explanation"])
+
+
+def test_ai_is_told_to_avoid_flag_wording(service):
+    client, call = service
+    call.side_effect = TimeoutError()
+    client.post(URL, headers=ORIGIN, json=FINDING)
+    assert "Never write 'flag'" in call.call_args.kwargs["system"]
 
 
 def test_rejects_foreign_origin_and_unexpected_data(service):

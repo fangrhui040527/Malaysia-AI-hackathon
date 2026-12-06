@@ -2,11 +2,9 @@
 // (SQLite + FAISS); this browser only remembers which profile was picked last. Pure helpers are unit-tested
 // with `node --test tests/js/profiles.test.mjs`.
 
+import { CONDITION_TITLES, findingCount, levelLabel } from "../app/wording.js";
+
 const KEY = "cuelab.profile";
-const CONDITION_NAMES = {
-  scoliosis: "scoliosis", uneven_side_bend: "uneven side bending", kyphosis: "rounded upper back", hyperlordosis: "deep lower-back curve",
-  flat_back: "flat lower back", forward_head: "forward head", pelvic_tilt: "pelvic tilt",
-};
 
 export function currentProfileId() {
   try {
@@ -35,14 +33,11 @@ export async function historyStatus() {
 /** One line per saved session, for lists. */
 export function sessionLine(s) {
   const day = s.created_at.slice(0, 10);
-  if (s.kind === "body") {
-    const n = s.flags ?? 0;
-    return `${day} · Body check (${s.mode}) · ${n ? `${n} flag${n > 1 ? "s" : ""}` : "no flags"}`;
-  }
-  const flagged = Object.entries(s.levels ?? {})
+  if (s.kind === "body") return `${day} · Body check (${s.mode}) · ${findingCount(s.flags ?? 0)}`;
+  const found = Object.entries(s.levels ?? {})
     .filter(([, level]) => level === "possible" || level === "likely")
-    .map(([id, level]) => `${CONDITION_NAMES[id] ?? id} ${level}`);
-  return `${day} · Spine scan · ${flagged.join(", ") || "nothing flagged"}`;
+    .map(([id, level]) => `${CONDITION_TITLES[id] ?? id}: ${levelLabel(level).toLowerCase()}`);
+  return `${day} · Spine scan · ${found.join("; ") || "no findings"}`;
 }
 
 /** Fields for POST /profiles from the new-profile form values; blanks become null. */

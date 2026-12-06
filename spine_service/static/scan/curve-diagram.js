@@ -26,7 +26,7 @@ export function curveDiagram(summary) {
     }
     const [x, y] = p[c.apex_index], right = c.direction === "right";
     marks.push(`<circle class="apex" cx="${f(x)}" cy="${f(y)}" r="6"/>`);
-    marks.push(`<text class="angle" x="${f(x + (right ? 14 : -14))}" y="${f(y + 5)}" text-anchor="${right ? "start" : "end"}">≈ ${Math.round(c.angle_deg)}°</text>`);
+    marks.push(`<text class="angle" x="${f(x + (right ? 14 : -14))}" y="${f(y + 5)}" text-anchor="${right ? "start" : "end"}">about ${Math.round(c.angle_deg)}°</text>`);
   }
   const torso = "M60,40 C78,32 162,32 180,40 L172,150 C168,190 160,215 162,240 C166,270 176,300 180,320 L60,320 C64,300 74,270 78,240 C80,215 72,190 68,150 Z";
   return `<svg viewBox="0 0 240 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Spine line seen from behind">

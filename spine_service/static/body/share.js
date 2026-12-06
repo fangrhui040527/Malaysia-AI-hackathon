@@ -30,7 +30,7 @@ export function summarize(mode, flags, when = new Date()) {
   };
 }
 
-/** Pairs today's flags with the last session's: [{ rule, title, before, after, better }]. */
+/** Pairs today's findings with the last session's: [{ rule, title, before, after, better }]. */
 export function compare(prev, now) {
   if (!prev || prev.coverage?.limited || now.coverage?.limited) return [];
   const key = (f) => `${f.rule}|${f.side ?? ""}`;
@@ -45,7 +45,7 @@ export function compare(prev, now) {
   return rows;
 }
 
-const fmt = (f) => `${round(f.value)}${f.unit ?? ""} · ${f.count}/${f.outOf} reps`;
+const fmt = (f) => `${round(f.value)}${f.unit ?? ""} · ${f.count} of ${f.outOf} repetitions`;
 const round = (v) => (Math.abs(v) < 2 ? Math.round(v * 100) / 100 : Math.round(v));
 
 function wrap(ctx, text, x, y, maxW, lineH, maxLines = 3) {
@@ -112,12 +112,12 @@ export async function makeShareCard({ now, prev, snapshot, exercises = [], demo 
   } else {
     y = wrap(ctx, (now.coverage?.limited ? "Limited assessment: more clear repetitions needed." : "Your baseline. Re-test in 6 weeks to see the change."), X, y + 22, MW, 30, 2);
   }
-  if (now.coverage) y = wrap(ctx, `${now.coverage.usable_reps} usable / ${now.coverage.detected_reps} detected; target ${now.coverage.target_reps}.`, X, y + 22, MW, 30, 2);
+  if (now.coverage) y = wrap(ctx, `${now.coverage.usable_reps} clear repetitions of ${now.coverage.detected_reps} seen (target ${now.coverage.target_reps}).`, X, y + 22, MW, 30, 2);
   y += 18;
   const list = prev ? rows.slice(0, 4) : now.flags.slice(0, 4).map((f) => ({ title: f.title, after: f, before: null }));
   if (!list.length) {
     ctx.fillStyle = "#60dfc2"; ctx.font = font(700, 32);
-    y = wrap(ctx, (now.coverage?.limited ? "Insufficient evidence; unflagged areas are not proof of good form." : "No repeated risk patterns. Nice work!"), X, y + 20, MW, 40);
+    y = wrap(ctx, (now.coverage?.limited ? "Not enough clear movement to judge; no findings here does not mean good form." : "No findings. Nice work!"), X, y + 20, MW, 40);
   }
   for (const r of list) {
     const lvl = r.after?.level ?? "info";

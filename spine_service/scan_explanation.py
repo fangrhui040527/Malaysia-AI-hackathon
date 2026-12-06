@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from spine_service.coach import Coach
 from spine_service.contract import RegionId, Status
 from spine_service.status import Thresholds, classify
+from spine_service.wording import level_label
 
 MODEL = "claude-haiku-5-5"
 log = logging.getLogger(__name__)
@@ -20,7 +21,7 @@ OBSERVATIONS = {
     "lower_back.lordosis_deg": "the lower-back curve in the side view",
     "upper_back.lateral_deg": "the sideways upper-back curve seen from the front or back",
     "lower_back.lateral_deg": "the sideways lower-back curve seen from the front or back",
-    "pelvis.tilt_deg": "pelvic tilt in the side view",
+    "pelvis.tilt_deg": "how far the pelvis tips forward or back in the side view",
     "pelvis.obliquity_deg": "the height difference between the hips",
     "shoulders.height_diff_deg": "the height difference between the shoulders",
 }
@@ -63,11 +64,11 @@ def explain_finding(finding: ScanFinding, thresholds: Thresholds, coach: Coach) 
         if classify(value, thresholds[key]) == finding.status:
             evidence.append({"observation": OBSERVATIONS[key], "degrees": value})
     if not evidence:
-        return ScanExplanation(source="template", explanation="The scan flagged this area. See the recorded measurements on its card.")
+        return ScanExplanation(source="template", explanation="This area was noted in the scan. See the measurements on its card.")
 
     measured = " and ".join(item["observation"] for item in evidence)
-    fallback = ScanExplanation(source="template", explanation=f"The scan flagged this area based on {measured}. "
-                               "The reading fell outside its typical range for this check.")
+    fallback = ScanExplanation(source="template", explanation=f"This area was noted because of {measured}. "
+                               f"The reading was outside the typical range ({level_label(finding.status).lower()}).")
     if not coach.enabled:
         return fallback
     payload = {"region": finding.region, "status": finding.status, "measurements": evidence,
@@ -86,6 +87,9 @@ def explain_finding(finding: ScanFinding, thresholds: Thresholds, coach: Coach) 
                     "Use only the supplied observations: say in plain words what the camera looked at and that "
                     "the reading was outside the usual range for this check, so the area is marked for a closer "
                     "look. The page displays the exact numbers separately; use no numbers. "
+                    "Never write 'flag' or 'flagged': say the area 'was noted' or call it a 'finding'. Describe the "
+                    "level only as 'check-up recommended' (status check) or 'worth monitoring' (status watch). "
+                    "Sound professional and calm, like a careful clinician speaking to a patient. "
                     "An incomplete scan means other steps may be missing. Do not infer disease, injury, pain, "
                     "causes, future risk, direction or side beyond the evidence, or give medical advice."),
             messages=[{"role": "user", "content": json.dumps(payload)}],

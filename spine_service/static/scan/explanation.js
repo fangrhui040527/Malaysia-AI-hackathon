@@ -31,7 +31,7 @@ export function addExplanation(card, region, quality) {
     } }).then(result => {
       if (typeof result.explanation !== "string" || !result.explanation.trim()) throw new Error("Empty explanation");
       return result.explanation;
-    }).catch(() => "The scan flagged this area because a measurement on this card fell outside its typical range.");
+    }).catch(() => "This area was noted because a measurement on this card was outside its typical range.");
     panel.textContent = await explanation;
   });
 }

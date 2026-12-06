@@ -11,6 +11,7 @@ from spine_service import coach as coach_mod
 from spine_service.app import create_app
 from spine_service.coach import MODEL, AskRequest, Coach, CoachRequest, template_advice
 from spine_service.pipeline import Pipeline
+from tests.test_wording import assert_plain
 from spine_service.status import DEFAULT_THRESHOLDS, load_thresholds
 
 ORIGIN = {"origin": "http://127.0.0.1:5173"}
@@ -78,12 +79,23 @@ def test_template_without_key():
     assert c.status() == {"claude": False, "model": MODEL}
     out = c.advise(req())
     assert out.source == "template"
-    assert out.headline.startswith("Knee caves in on lunges: 7 of 10")
+    assert out.headline == "Knee caves in on lunges: in 7 of 10 repetitions."
     assert [b.bone for b in out.bones][:3] == ["patella_R", "tibia_R", "femur_R"]
-    assert any("rough" in b.why for b in out.bones if b.bone == "fibula_R")
+    assert any("roughly" in b.why for b in out.bones if b.bone == "fibula_R")
+    assert out.bones[0].why == "Knee caves in on lunges (16°, typical limit 15°, in 7 of 10 repetitions)."
     ids = [e.id for e in out.exercises]
     assert 1 <= len(ids) <= 4 and "lateral_band_walk" in ids
     assert out.outlook.keep and out.outlook.fix and "not a prediction" in out.outlook.caveat
+    for text in [out.headline, out.outlook.caveat, *(b.why for b in out.bones), *(e.why for e in out.exercises)]:
+        assert_plain(text)
+    assert_plain(Coach().ask(AskRequest(question="Why?", mode="badminton", flags=[KNEE])).answer)
+    assert template_advice(CoachRequest(mode="badminton")).headline == "No findings in this session."
+
+
+def test_ai_instructions_ask_for_findings_not_flags():
+    from spine_service.coach import SYSTEM_RULES
+    assert 'Never write "flag"' in SYSTEM_RULES and '"check-up recommended"' in SYSTEM_RULES
+    assert "term once in brackets" in SYSTEM_RULES
 
 
 def test_template_no_flags_and_kids_words():

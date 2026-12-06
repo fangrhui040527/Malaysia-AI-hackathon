@@ -207,21 +207,23 @@ def template_advice(req: CoachRequest, history: list[str] = ()) -> CoachResponse
     red = has_red_flag(req)
     flags = sorted(req.flags, key=lambda f: (f.level != "check", -f.count / max(f.outOf, 1)))
     if not flags:
-        headline = "No repeated risk patterns in this session." if not simple else "Nice work! Nothing to fix today."
+        headline = "No findings in this session." if not simple else "Nice work! Nothing to fix today."
         keep = ["Keep moving the way you did today."]
         fix = ["Mix your training and increase it gradually to stay strong."]
     else:
         top = flags[0]
-        headline = f"{top.title}: {top.count} of {top.outOf} reps." if not simple else top.title
+        headline = f"{top.title}: in {top.count} of {top.outOf} repetitions." if not simple else top.title
         keys = list(dict.fromkeys(f.outlook for f in flags if f.outlook and f.outlook in t["outlook"]["items"]))[:2]
         keep = [line for k in keys for line in t["outlook"]["items"][k]["keep"]][:4]
         fix = [line for k in keys for line in t["outlook"]["items"][k]["fix"]][:4]
     bone_notes = []
     for bone in _flag_bones(flags)[:6]:
         f = next(f for f in flags if bone in f.bones)
-        why = f"{f.title} ({f.value:g}{f.unit} vs {f.threshold:g}{f.unit}, {f.count} of {f.outOf} reps)."
+        limit_unit = f.unit[:1] if f.unit[:1] in ("°", "%") else f" {f.unit}".rstrip()
+        why = (f"{f.title} ({f.value:g}{f.unit}, typical limit {f.threshold:g}{limit_unit}, "
+               f"in {f.count} of {f.outOf} repetitions).")
         if f.confidence == "low":
-            why += " This camera estimate is rough."
+            why += " The camera can only estimate this roughly."
         bone_notes.append(BoneNote(bone=bone, why=why, evidence_ids=[e for e in f.evidence if e in t["evidence"]]))
     picks: list[ExercisePick] = []
     flagged = {f.outlook for f in req.flags if f.outlook} | ({"asymmetry"} if any(f.rule.startswith("symmetry.") for f in req.flags) else set())
@@ -250,11 +252,13 @@ Write for the person who did the session:
 
 Reader: an ordinary person, not a doctor, physiotherapist, coach or sports scientist. Every sentence must make sense to them on the first read.
 Style:
-- Everyday words only. No medical, anatomy or sports-science terms (for example valgus, varus, kyphosis, lordosis, flexion, rotation, ACL, ligament, tendon, patella, tibia, femur, biomechanics, kinematics, threshold, asymmetry, bilateral). Name body parts the everyday way: "kneecap", "shin bone", "thigh bone", "lower back", "hip". If a technical word truly cannot be avoided, explain it in a few plain words the first time.
+- Everyday words only. No medical, anatomy or sports-science terms (for example valgus, varus, kyphosis, lordosis, flexion, rotation, ACL, ligament, tendon, patella, tibia, femur, biomechanics, kinematics, threshold, asymmetry, bilateral). Name body parts the everyday way: "kneecap", "shin bone", "thigh bone", "lower back", "hip". If a medical term truly helps, give the everyday words first and the term once in brackets, for example "the main ligament inside the knee (ACL)".
+- The input calls each result a "flag". Never write "flag" or "flagged" to the person: call them "findings", for example "this session's main finding". Describe a level only in these words: check = "check-up recommended", watch = "worth monitoring". Write "repetitions", never "reps".
+- Professional and calm, like a careful clinician explaining results to a patient, while staying warm.
 - Say what a number means instead of leaving it bare: "your knee moved inward a bit more than our limit on most lunges", not "15.7° vs 15° threshold". At most one number in a sentence.
 - Never show ids, codes or field names in the sentences you write (headline, why, outlook, caveat, refer_text, answers): no evidence ids, rule ids or bone ids such as "ISB2005" or "patella_R". The fields bones[].bone, exercises[].id and evidence_ids are never shown to the reader and must still hold the exact ids from the input.
 - When you mention research, say "studies of groups of players found ..." without study names, years or codes.
-- Talk to the person as "you". Short sentences of about 20 words at most, active voice, warm and direct. No alarm words such as "damage", "danger" or "permanent". For low-confidence flags, say the camera estimate is rough.
+- Talk to the person as "you". Short sentences of about 20 words at most, active voice, warm and direct. No alarm words such as "damage", "danger" or "permanent". For low-confidence findings, say the camera can only estimate them roughly.
 - Plain text only: no markdown, headings, bullet symbols or bold. When simple_words is true (kids or the simple-words toggle), use words a 10-year-old knows and at most 15 words per sentence. Write every text field in the language given in lang. Keep bone ids, exercise ids and evidence ids exactly as given.
 
 history, when present, holds this person's earlier saved CueLab reports (newest or most relevant first, each dated). Use it only to note progress or a repeated pattern in one short clause, for example "your knee caved in less than on 2026-11-02". It never changes today's flags or levels, and it is not a diagnosis.
@@ -363,10 +367,10 @@ class Coach:
 
     def ask(self, req: AskRequest, history: list[str] = ()) -> AskResponse:
         flagged = [f for f in req.flags if not req.bone or req.bone in f.bones]
-        summary = "; ".join(f"{f.title} ({f.count} of {f.outOf} reps)" for f in flagged[:4]) or "no repeated patterns"
+        summary = "; ".join(f"{f.title} (in {f.count} of {f.outOf} repetitions)" for f in flagged[:4]) or "none"
         earlier = f" Related saved session ({_top_finding(history)})" if history else ""
         fallback = AskResponse(source="template", answer=(
-            f"Claude isn't connected right now. What the scan found: {summary}.{earlier} "
+            f"Claude isn't connected right now. Findings from this session: {summary}.{earlier} "
             "For questions about pain or playing through an injury, please ask a physiotherapist."))
         if not self.enabled:
             return fallback

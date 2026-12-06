@@ -195,7 +195,7 @@ export function symmetryFlags(sym, ctx, drill = null) {
     const level = low ? "watch" : s.level;
     out.push({
       rule: `symmetry.${base}`, level, side, bones, metric: base, value: Math.round(s.diffPct),
-      threshold: level === "check" ? 25 : 15, count: 1, outOf: 1, unit: "% L/R gap",
+      threshold: level === "check" ? 25 : 15, count: 1, outOf: 1, unit: "% difference between sides",
       title: ctx.simple ? "Left and right sides don't match" : `Left/right difference in ${METRIC_WORDS[base] ?? base.replace(/_/g, " ")}`,
       cue: ctx.simple ? "Try to move both sides the same." : "Work the weaker side to even it up.",
       evidence: ["Janisch2026"], outlook: "asymmetry", confidence: low ? "low" : "normal",
@@ -212,7 +212,7 @@ export function fatigueFlag(f, drill, ctx) {
   const bones = bonesFor(base, side);
   return {
     rule: `fatigue.${drill}`, level: f.level, side, bones, metric: f.metric, value: Math.round(f.drift * 100),
-    threshold: f.level === "check" ? 50 : 30, count: 1, outOf: 1, unit: "% drift", fromRep: f.repIndex,
+    threshold: f.level === "check" ? 50 : 30, count: 1, outOf: 1, unit: "% change over the set", fromRep: f.repIndex,
     title: ctx.simple ? "Your form got worse as you got tired" : (FATIGUE_TITLES[drill] ?? "Form breaks down with fatigue"),
     cue: ctx.simple ? "Take a break!" : "Form is breaking down. Take a break.",
     evidence: ["IOCLoad2016"], outlook: null, confidence: "normal",

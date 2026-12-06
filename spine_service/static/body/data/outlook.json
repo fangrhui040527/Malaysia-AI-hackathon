@@ -1,12 +1,12 @@
 {
   "_note": "Population-level, directional one-year scenarios. Never an individual prediction (Bahr2016) and never a disease forecast. The coach may reword these, keep the sources, and must keep the caveat.",
-  "caveat": "These are patterns from studies of groups of people, not a prediction for you. Many people with this pattern never get hurt, and some without it do. A webcam measures angles to within about ±8°.",
+  "caveat": "These are patterns from studies of groups of people, not a prediction for you. Many people with this pattern never get hurt, and some without it do. Angles measured by a webcam can be off by about 8°.",
   "caveat_simple": "This is what usually happens to groups of people. It is not a promise about you.",
   "items": {
     "knee_valgus": {
       "keep": [
         "Knees that cave in on landings and lunges put more twisting load on the ligaments between the thigh bone and the shin bone.",
-        "In studies, athletes who later hurt their ACL landed with more of this inward knee angle.",
+        "In studies, athletes who later tore the main ligament inside the knee (ACL) landed with more of this inward knee angle.",
         "Repeated over a season of training, that load adds up, which is why coaches train it out early."
       ],
       "fix": [
@@ -63,7 +63,7 @@
     },
     "overstride": {
       "keep": [
-        "Long strides that land far ahead of the hips, at a low step rate, put more load into the knee and shin with every step.",
+        "Long strides that land far ahead of the hips, with slow, long steps, put more load into the knee and shin with every step.",
         "New runners average about 17.8 injuries per 1,000 hours of running, mostly knee and shin.",
         "A shin bone stress injury usually means several weeks to months off running."
       ],
@@ -79,7 +79,7 @@
         "A shoulder that can't reach fully overhead has to work harder on every stroke."
       ],
       "fix": [
-        "Even shoulder range and rotator cuff strength, with training distance built up gradually, are the main protective steps.",
+        "Even shoulder movement and strength in the small muscles that steady the shoulder (rotator cuff), with training distance built up gradually, are the main protective steps.",
         "Tendons adapt over weeks to months, so change volume slowly."
       ],
       "sources": ["PubMed18463295", "PMC3435931", "PMC6395417", "IOCLoad2016"]
@@ -113,7 +113,7 @@
       ],
       "fix": [
         "Even standing, carrying bags on both shoulders and general strength work often reduce it.",
-        "A clinician can tell a habit from a structural cause such as scoliosis. A webcam can't."
+        "A clinician can tell a habit from a structural cause such as a sideways curve of the spine (scoliosis). A webcam can't."
       ],
       "sources": ["Dindorf", "GiglioVolpon"]
     }

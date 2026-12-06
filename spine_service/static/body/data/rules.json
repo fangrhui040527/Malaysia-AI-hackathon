@@ -24,7 +24,7 @@
       "side": "none", "metric": "trunk_ext", "op": ">", "watch": 25, "check": 35, "unit": "°",
       "min_count": 3, "of_last": 12,
       "bones": ["L4", "L5", "sacrum"],
-      "title": "Lower back arches hard at the trophy pose", "title_simple": "Back bends too far back when you serve",
+      "title": "Lower back arches hard just before you hit the serve", "title_simple": "Back bends too far back when you serve",
       "cue": "Less arch. Drive up with your legs.", "cue_simple": "Push up with your legs, not your back!",
       "evidence": ["PMC2465278", "PMC7688834", "SportsMedOpen2020"], "outlook": "lumbar_extension"
     },
@@ -33,7 +33,7 @@
       "side": "none", "metric": "abs:trunk_lat", "op": ">", "watch": 20, "check": 30, "unit": "°",
       "min_count": 3, "of_last": 12,
       "bones": ["L4", "L5", "T12"],
-      "title": "Trunk bends sideways at the trophy pose", "title_simple": "Body leans to the side when you serve",
+      "title": "Upper body leans sideways just before you hit the serve", "title_simple": "Body leans to the side when you serve",
       "cue": "Stay tall. Less side bend.", "cue_simple": "Stand tall!",
       "evidence": ["PMC2465278", "SportsMedOpen2020"], "outlook": "lumbar_extension"
     },
@@ -42,7 +42,7 @@
       "side": "rep", "metric": "shoulder_elev_{side}", "op": ">", "watch": 130, "check": 150, "unit": "°",
       "min_count": 4, "of_last": 12, "confidence": "low",
       "bones": ["humerus_{side}", "scapula_{side}"],
-      "title": "Hitting arm far above the usual contact angle", "title_simple": "Arm reaches very high when you hit",
+      "title": "Hitting arm reaches much higher than usual when you hit", "title_simple": "Arm reaches very high when you hit",
       "cue": "Turn your body into the ball.", "cue_simple": "Turn your body!",
       "evidence": ["Frontiers2024Serve", "HALRennes"], "outlook": "serve_shoulder"
     },
@@ -60,7 +60,7 @@
       "side": "each", "metric": "knee_flex_{side}", "op": "<", "watch": 60, "check": 45, "unit": "°",
       "min_count": 3, "of_last": 8,
       "bones": ["patella_{side}", "tibia_{side}"],
-      "title": "Stiff landing, little knee bend", "title_simple": "Landing with straight legs",
+      "title": "Lands with stiff, straight knees", "title_simple": "Landing with straight legs",
       "cue": "Land soft. Bend your knees.", "cue_simple": "Soft landing, bend your knees!",
       "evidence": ["PMC4527442", "PMC4284005"], "outlook": "stiff_landing"
     },
@@ -78,7 +78,7 @@
       "side": "none", "metric": "cadence", "op": "<", "watch": 160, "check": 150, "unit": " steps/min",
       "min_count": 10, "of_last": 20,
       "bones": ["tibia_L", "tibia_R", "patella_L", "patella_R"],
-      "title": "Low step rate", "title_simple": "Steps are slow and long",
+      "title": "Slow, long running strides", "title_simple": "Steps are slow and long",
       "cue": "Quicker, shorter steps.", "cue_simple": "Small quick steps!",
       "evidence": ["PMC3022995", "PubMed25951917"], "outlook": "overstride"
     },
@@ -141,7 +141,7 @@
       "side": "none", "metric": "abs:trunk_lat", "op": ">", "norm": "trunk_lat", "unit": "°",
       "min_count": 1, "of_last": 1,
       "bones": ["T10", "T11", "T12", "L1", "L2", "L3"],
-      "title": "Trunk leans to one side", "title_simple": "Body leans to one side",
+      "title": "Upper body leans to one side", "title_simple": "Body leans to one side",
       "cue": "Stand tall in the middle.", "cue_simple": "Stand straight!",
       "evidence": ["Dindorf", "GiglioVolpon"], "outlook": "asymmetry"
     },

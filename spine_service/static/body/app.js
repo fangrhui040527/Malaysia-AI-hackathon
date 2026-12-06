@@ -12,6 +12,7 @@ import { areaSummary, demoMovement, movementHighlight, movementTable, positionHi
 import { reviewPoses } from "./motion-clip.js";
 import { makeShareCard, saveHistory, summarize } from "./share.js";
 import { api, mountPicker } from "/history/profiles.js";
+import { levelLabel, sideWord } from "../app/wording.js";
 
 import { mountUpload } from "./upload.js";
 import { coverageText } from "./upload-session.js";
@@ -26,7 +27,7 @@ const MODE_INFO = {
   badminton: { what: "Lunges: knee and ankle control", bones: "Knees, ankles" },
   tennis: { what: "Shadow serves: back arch and shoulder", bones: "Lower back, shoulder" },
   basketball: { what: "Jump and land", bones: "Knees, shins" },
-  running: { what: "Jog on the spot: stride and step rate", bones: "Shins, knees" },
+  running: { what: "Jog on the spot: stride length and how quickly you step", bones: "Shins, knees" },
   swimming: { what: "Overhead reach, left against right", bones: "Shoulders" },
   pickleball: { what: "Lunges and one-leg balance", bones: "Knees, hips" },
   posture: { what: "Standing posture, side and front", bones: "Neck, shoulders, hips" },
@@ -275,9 +276,9 @@ function resultMeta(label, ...stats) {
 
 function renderHead() {
   const reps = S.session.blocks.reduce((n, b) => n + b.reps.length, 0);
-  const what = !S.session.coverage && S.session.blocks.every((b) => b.reps.length < 3) ? "posture holds" : "reps";
+  const what = !S.session.coverage && S.session.blocks.every((b) => b.reps.length < 3) ? "posture holds" : "repetitions";
   $("resMeta").textContent = resultMeta(MODES[S.mode].label, `${reps} ${what} checked`);
-  $("resHeadline").textContent = limitedUpload() ? "Limited assessment — more clear lunges needed" : S.flags.length ? S.flags[0].title : "No repeated risk patterns";
+  $("resHeadline").textContent = limitedUpload() ? "Limited assessment — more clear lunges needed" : S.flags.length ? S.flags[0].title : "No findings";
   $("uploadCoverage").hidden = !S.session.coverage;
   $("uploadCoverage").textContent = coverageText(S.session.coverage);
   $("demoBadge").hidden = !S.session.demo;
@@ -329,43 +330,43 @@ function renderStats() {
   const side = (s) => (s === "L" ? "left" : s === "R" ? "right" : "");
   const stat = (big, small) => `<div class="stat"><b>${esc(big)}</b><span>${esc(small)}</span></div>`;
   $("stats").innerHTML = [
-    stat(reps, holdsOnly ? "posture holds checked" : "reps checked"),
-    sym === null ? "" : stat(`${sym}/100`, "left/right symmetry"),
-    !canFatigue ? "" : stat(fat ? (Number.isFinite(fat.fromRep) ? `From rep ${fat.fromRep}` : "Fading") : "Steady",
-      fat ? "form faded with fatigue" : "no fatigue drift"),
-    worst && !holdsOnly ? stat(`Rep ${worst.rep.index}`, `worst ${[side(worst.rep.side), "rep"].filter(Boolean).join(" ")} · ${fmt(worst.value, worst.unit)}`) : "",
+    stat(reps, holdsOnly ? "posture holds checked" : "repetitions checked"),
+    sym === null ? "" : stat(`${sym}/100`, "left–right balance"),
+    !canFatigue ? "" : stat(fat ? (Number.isFinite(fat.fromRep) ? `From no. ${fat.fromRep}` : "Slipping") : "Steady",
+      fat ? "form slipped as you tired" : "form stayed steady"),
+    worst && !holdsOnly ? stat(`No. ${worst.rep.index}`, `weakest ${[side(worst.rep.side), "repetition"].filter(Boolean).join(" ")} · ${fmt(worst.value, worst.unit)}`) : "",
   ].join("");
 }
 
 function flagNumbers(f) {
-  if (f.rule.startsWith("fatigue.")) return `${Math.round(f.value)}% worse from the first reps to the last (flag from ${f.threshold}%)`;
-  if (f.rule.startsWith("symmetry.")) return `${Math.round(f.value)}% gap between left and right (flag from ${f.threshold}%)`;
-  return `${fmt(f.value, f.unit)} against a limit of ${fmt(f.threshold, f.unit)}`;
+  if (f.rule.startsWith("fatigue.")) return `${Math.round(f.value)}% worse from the first repetitions to the last (noted from ${f.threshold}%)`;
+  if (f.rule.startsWith("symmetry.")) return `${Math.round(f.value)}% difference between left and right (noted from ${f.threshold}%)`;
+  return `${fmt(f.value, f.unit)} (typical limit ${fmt(f.threshold, f.unit)})`;
 }
 
 function flagNotes(f) {
   const out = [];
-  if (f.confidence === "low") out.push("The camera estimates this angle roughly, so treat it as a hint.");
-  if (f.band) out.push(`Compared with the normal range for ages in the ${f.band} group${f.extrapolated ? " (estimated from nearby ages)" : ""}.`);
-  if (f.rule.startsWith("fatigue.") && Number.isFinite(f.fromRep)) out.push(`It started around rep ${f.fromRep}.`);
+  if (f.confidence === "low") out.push("The camera can only estimate this angle roughly, so treat it as a hint.");
+  if (f.band) out.push(`Compared with the typical range for ages ${f.band}${f.extrapolated ? " (estimated from nearby ages)" : ""}.`);
+  if (f.rule.startsWith("fatigue.") && Number.isFinite(f.fromRep)) out.push(`It started around repetition ${f.fromRep}.`);
   return out;
 }
 
 function renderFlags() {
   const box = $("flags");
   if (!S.flags.length && limitedUpload()) {
-    box.textContent = "Too little usable evidence to assess repeated risk patterns. Try a clearer, longer set.";
+    box.textContent = "Not enough clear movement to assess. Try a clearer, longer set.";
     return;
   }
   if (!S.flags.length) {
-    box.innerHTML = `<div class="allgood"><h3>${simple() ? "Great moving!" : "No repeated risk patterns"}</h3>
-      <p>${simple() ? "Nothing to fix today. Keep playing lots of different games." : "Nothing crossed a limit on repeated reps. Keep building training gradually."}</p></div>`;
+    box.innerHTML = `<div class="allgood"><h3>${simple() ? "Great moving!" : "No findings"}</h3>
+      <p>${simple() ? "Nothing to fix today. Keep playing lots of different games." : "No movement went past its typical limit again and again. Keep building your training gradually."}</p></div>`;
     return;
   }
   box.innerHTML = S.flags.map((f, i) => {
-    const level = f.level === "check" ? "Check" : "Watch";
-    const sideTxt = f.side === "L" ? " · left side" : f.side === "R" ? " · right side" : "";
-    const reps = f.outOf > 1 ? ` · ${f.count} of ${f.outOf} reps` : "";
+    const level = levelLabel(f.level);
+    const sideTxt = sideWord(f.side) ? ` · ${sideWord(f.side)}` : "";
+    const reps = f.outOf > 1 ? ` · in ${f.count} of ${f.outOf} repetitions` : "";
     const ev = f.evidence?.length ? `<button class="linkbtn" data-ev="${i}">Why? ${f.evidence.length} source${f.evidence.length > 1 ? "s" : ""}</button>` : "";
     return `<article class="flag ${f.level}">
       <header><h3>${esc(f.title)}</h3><span class="lvl">${level}</span></header>
@@ -379,7 +380,7 @@ function renderFlags() {
 
 function openEvidence(f) {
   const ev = S.tables.evidence;
-  $("evTitle").textContent = `Why we flag: ${f.title}`;
+  $("evTitle").textContent = `Why this matters: ${f.title}`;
   $("evBody").innerHTML = f.evidence.filter((id) => ev[id]).map((id) => `
     <div class="ev">
       <strong>${esc(ev[id].title)}</strong>
@@ -448,8 +449,8 @@ function renderBoneCard() {
   card.innerHTML = `
     <h3>${esc(boneName(id))}</h3>
     ${coachNote ? `<p class="why">${esc(coachNote.why)}</p>` : ""}
-    ${flags.length ? `<ul>${flags.map((f) => `<li>${esc(f.title)} <span class="muted">(${f.level})</span></li>`).join("")}</ul>`
-      : `<p class="muted">Not loaded by anything we flagged this session.</p>`}
+    ${flags.length ? `<ul>${flags.map((f) => `<li>${esc(f.title)} <span class="muted">(${levelLabel(f.level).toLowerCase()})</span></li>`).join("")}</ul>`
+      : `<p class="muted">None of this session's findings involve this bone.</p>`}
     <div class="chips">${QUESTIONS.map((q) => `<button type="button" class="chip">${esc(q)}</button>`).join("")}</div>
     <form class="ask"><input name="q" maxlength="500" placeholder="Ask the coach about this bone" aria-label="Question about this bone">
       <button class="primary">Ask</button></form>
@@ -479,7 +480,7 @@ async function ask(question) {
     answer = (await r.json()).answer;
   } catch {
     const flagged = S.flags.filter((f) => !S.bone || f.bones.includes(S.bone));
-    answer = `The coach isn't reachable right now. What the scan found: ${flagged.map((f) => `${f.title} (${f.count} of ${f.outOf})`).join("; ") || "no repeated patterns"}. For pain or an injury, please ask a physiotherapist.`;
+    answer = `The coach isn't reachable right now. Findings from this session: ${flagged.map((f) => `${f.title} (in ${f.count} of ${f.outOf} repetitions)`).join("; ") || "none"}. For pain or an injury, please ask a physiotherapist.`;
   }
   box.classList.remove("loading");
   box.textContent = answer;
@@ -525,9 +526,9 @@ function localCoach() {
   const red = Object.values(safety().red_flags).some(Boolean);
   const keys = [...new Set(S.flags.map((f) => f.outlook).filter((k) => k && t.outlook.items[k]))].slice(0, 2);
   const picks = red ? [] : allowedExercises(S.flags, safety(), t, { kids }).slice(0, 4)
-    .map((e) => ({ id: e.id, why: "Fits the pattern we flagged." }));
+    .map((e) => ({ id: e.id, why: "Targets the findings above." }));
   return {
-    headline: S.flags.length ? S.flags[0].title : "No repeated risk patterns in this session.",
+    headline: S.flags.length ? S.flags[0].title : "No findings in this session.",
     bones: [], exercises: picks, red_flag: red, source: "offline",
     refer_text: red ? "You answered yes to a warning sign. Please see a doctor or physiotherapist before doing new exercises." : "",
     outlook: {
@@ -545,7 +546,7 @@ function renderCoach() {
   const badge = $("srcBadge");
   badge.textContent = c.source === "claude" ? "Coach: Claude" : "Coach: offline";
   badge.classList.toggle("offline", c.source !== "claude");
-  badge.title = c.source === "claude" ? `Written by ${c.model ?? "Claude"} from the flags only` : "Written from CueLab's tables (Claude not connected)";
+  badge.title = c.source === "claude" ? `Written by ${c.model ?? "Claude"} from this session's findings only` : "Written from CueLab's own guidance (Claude not connected)";
   renderOutlook(c.outlook);
   renderExercises(c);
   renderBoneCard();
@@ -635,7 +636,7 @@ async function share() {
 function downloadData() {
   const data = {
     app: "CueLab body check", date: new Date().toISOString(), mode: S.mode, demo: !!S.session.demo,
-    note: "Joint angles and flags only. No video or images.",
+    note: "Joint angles and findings only. No video or images.",
     coverage: S.session.coverage,
     flags: S.flags.map(cleanFlag),
     blocks: S.session.blocks.map((b) => ({ drill: b.drill, symmetry: b.symmetry, fatigue: b.fatigue,

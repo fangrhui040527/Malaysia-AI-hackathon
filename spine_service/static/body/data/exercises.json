@@ -2,7 +2,7 @@
   "_note": "Exercise descriptions written by CueLab. Each row cites the guideline behind its category (guidelines recommend categories, not specific moves). avoid_if keys match the start-screen safety questions. Any red-flag answer hides every exercise and shows the referral text instead.",
   "conditions": {
     "pregnancy": "Pregnant",
-    "osteoporosis": "Osteoporosis or low bone density",
+    "osteoporosis": "Low bone density (osteoporosis)",
     "glaucoma": "Glaucoma or high eye pressure",
     "balance": "Trouble with balance or recent falls"
   },
@@ -29,7 +29,7 @@
       "evidence": ["JOSPT_PFP"], "avoid_if": ["balance"], "kids_ok": true
     },
     {
-      "id": "glute_bridge", "name": "Glute bridge", "simple": "Hip lifts lying down",
+      "id": "glute_bridge", "name": "Hip lift (glute bridge)", "simple": "Hip lifts lying down",
       "targets": ["knee_valgus", "lumbar_extension", "overstride"], "dose": "3 × 12",
       "steps": ["Lie on your back with knees bent and feet flat.", "Squeeze your buttocks and lift your hips until knees, hips and shoulders line up."],
       "camera_check": "Side view: hips rise without arching the lower back.", "view": "side",
@@ -58,8 +58,8 @@
     },
     {
       "id": "cadence_drill", "name": "Metronome run", "simple": "Run to a beat",
-      "targets": ["overstride"], "dose": "10 min at your step rate + 5%",
-      "steps": ["Set a metronome 5% above your current step rate.", "Run easy, landing each foot under your hips on the beat."],
+      "targets": ["overstride"], "dose": "10 min, stepping 5% faster than usual",
+      "steps": ["Set a metronome to 5% faster than your usual steps per minute.", "Run easy, landing each foot under your hips on the beat."],
       "camera_check": "Side view: feet land closer under the hips.", "view": "side",
       "evidence": ["PMC3022995", "IOCLoad2016"], "avoid_if": ["balance"], "kids_ok": true
     },

@@ -34,7 +34,7 @@ export function mountShell(user, { page, eyebrow, title }) {
     `<a href="${href}" data-nav="${id}">${ICON[ico]}<span>${label}</span></a>`).join("");
   const note = user.role === "doctor"
     ? `<b>${user.clinic}</b>Reports arrive only after you accept a request.`
-    : `<b><span class="dot" aria-hidden="true"></span>Video stays on this device</b>Pose tracking runs in this browser. Only joint angles and flags are sent.`;
+    : `<b><span class="dot" aria-hidden="true"></span>Video stays on this device</b>Pose tracking runs in this browser. Only the measurements are sent.`;
   const shell = document.createElement("div");
   shell.className = "shell";
   shell.innerHTML = `

@@ -9,6 +9,7 @@ import { conditionView } from "./conditions.js";
 import { addExplanation } from "./explanation.js";
 import { curveDiagram, EXAGGERATE } from "./curve-diagram.js";
 import { api, mountPicker } from "/history/profiles.js";
+import { CONDITION_TITLES, DISCLAIMER, levelLabel, similarityWords } from "../app/wording.js";
 
 import { mountUpload } from "../body/upload.js";
 import { analyzeScanUpload } from "./upload-video.js";
@@ -28,7 +29,8 @@ const CONNECTIONS = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23],
   [23, 25], [25, 27], [24, 26], [26, 28]];
 const METRIC_NAMES = {
   forward_deg: "forward lean", kyphosis_deg: "upper curve", lordosis_deg: "lower curve",
-  lateral_deg: "side bend", tilt_deg: "tilt", obliquity_deg: "level", height_diff_deg: "height difference",
+  lateral_deg: "side bend", tilt_deg: "forward or backward tilt", obliquity_deg: "side-to-side tilt",
+  height_diff_deg: "height difference",
 };
 
 const $ = (id) => document.getElementById(id);
@@ -377,8 +379,8 @@ function showResults(summary, error) {
       cards.append(card);
     }
   }
-  const notes = ["Screening flags only. This is not a medical diagnosis."];
-  if (health && !health.thresholds_calibrated) notes.push("Thresholds are demo values that have not been calibrated yet.");
+  const notes = [DISCLAIMER];
+  if (health && !health.thresholds_calibrated) notes.push("The typical ranges used here are starting values that have not yet been checked against clinical measurements.");
   if (summary?.quality.issues.includes("incomplete_scan") || S.skipped.size) notes.push("Some steps were skipped or unclear, so parts of this snapshot are missing.");
   if (error) notes.unshift(`We couldn't build a summary (${error}). Try the scan again.`);
   $("resultNote").textContent = notes.join(" ");
@@ -409,9 +411,10 @@ async function saveToHistory(summary) {
     if (S.session !== scanSession || !rows.length) return;
     const list = document.createElement("ol");
     for (const r of rows) {
-      const flagged = Object.entries(r.levels).filter(([, l]) => l === "possible" || l === "likely").map(([c, l]) => `${c.replace("_", " ")} ${l}`);
+      const found = Object.entries(r.levels).filter(([, l]) => l === "possible" || l === "likely")
+        .map(([c, l]) => `${CONDITION_TITLES[c] ?? c.replace(/_/g, " ")}: ${levelLabel(l).toLowerCase()}`);
       list.append(Object.assign(document.createElement("li"), {
-        textContent: `${r.created_at.slice(0, 10)}: ${flagged.join(", ") || "nothing flagged"} (shape distance ${r.distance.toFixed(2)})`,
+        textContent: `${r.created_at.slice(0, 10)}: ${found.join("; ") || "no findings"} (${similarityWords(r.distance)} spine shape)`,
       }));
     }
     box.replaceChildren(Object.assign(document.createElement("h3"), { textContent: "Your most similar past scans" }), list);

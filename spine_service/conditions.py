@@ -84,8 +84,9 @@ def _scoliosis(regions, profile, trunk_rotation, thresholds, rules) -> Condition
     if trunk_rotation is not None:
         side = "right" if trunk_rotation > 0 else "left"
         hump = abs(trunk_rotation) >= sc["trunk_rotation_possible_deg"]
-        evidence.append(f"Rib-hump estimate {abs(trunk_rotation):.1f}° when bending forward"
-                        + (f" ({side} side higher)." if abs(trunk_rotation) >= 1 else "."))
+        evidence.append(f"When bending forward, one side of the back sat higher (about {abs(trunk_rotation):.1f}°, "
+                        f"{side} side higher)." if abs(trunk_rotation) >= 1 else
+                        f"When bending forward, both sides of the back sat about level ({abs(trunk_rotation):.1f}°).")
         floor: Level = "possible" if hump else "low"
         if _RANK[floor] > _RANK[level]:
             level = floor

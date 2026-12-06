@@ -1,5 +1,7 @@
 // Pure scan-protocol logic: no DOM, no camera. Unit-tested with `node --test tests/js/protocol.test.mjs`.
 // Landmarks follow MediaPipe Pose (33 points, normalized 0..1, raw = unmirrored camera image).
+import { REGION_NAMES as SHARED_REGION_NAMES, levelLabel } from "../app/wording.js";
+
 
 export const LM = {
   NOSE: 0, L_EAR: 7, R_EAR: 8, L_SH: 11, R_SH: 12, L_WR: 15, R_WR: 16,
@@ -203,15 +205,13 @@ export function cropBox(lm, W, H, pad = 0.12, ratio = 0.75) {
   };
 }
 
-export const REGION_NAMES = {
-  neck: "Neck", upper_back: "Upper back", lower_back: "Lower back", pelvis: "Pelvis", shoulders: "Shoulders",
-};
+export const REGION_NAMES = SHARED_REGION_NAMES;
 
 export function statusCopy(status) {
   return {
-    normal: { label: "Typical", line: "Within the typical range for this check." },
-    watch: { label: "Keep an eye on it", line: "A little outside the typical range. Re-check in a few weeks." },
-    check: { label: "Worth a check-up", line: "Outside the typical range. Consider asking a physiotherapist." },
-    unknown: { label: "Not measured", line: "We could not measure this clearly in this scan." },
+    normal: { label: levelLabel("normal"), line: "Within the typical range for this measurement." },
+    watch: { label: levelLabel("watch"), line: "A little outside the typical range. Worth scanning again in a few weeks." },
+    check: { label: levelLabel("check"), line: "Outside the typical range. A check-up with a physiotherapist is recommended." },
+    unknown: { label: levelLabel("unknown"), line: "This could not be measured clearly in this scan." },
   }[status] ?? { label: status, line: "" };
 }

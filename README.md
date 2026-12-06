@@ -21,6 +21,10 @@ Open [the guided scan](http://127.0.0.1:8001/scan/), check the setup card, and c
 
 The service binds only to `127.0.0.1:8001`. Use `--device cpu` for explicit CPU operation. CUDA failures are not silently accepted as CPU operation.
 
+## Wording for people
+
+Everything a person reads uses one plain, professional vocabulary: results are **findings** (never "flags"), and every level is shown as **Within typical range · Worth monitoring · Check-up recommended · Not measured**. Medical terms appear only in brackets after the everyday words, e.g. "Sideways curve of the spine (scoliosis)". The words live in `spine_service/static/app/wording.js` (pages; import it as `../app/wording.js`) and `spine_service/wording.py` (saved reports, coach fallbacks, AI instructions); `tests/test_wording.py` keeps the two identical, and `tests/js/wording.test.mjs` scans every user-facing page, script and data file for "flag", old level labels, shorthand ("reps", "±", "L/R") and medical terms outside brackets. Internal names (`flags`, `watch`, `check`) and the data format are unchanged.
+
 ## Spinal conditions (camera screening)
 
 The results screen lists named conditions, each with an estimated angle and a level (low / possible / likely / not measured): scoliosis, uneven side bending, rounded upper back (kyphosis), deep lower-back curve (lordosis), flat lower back, forward head posture and pelvic tilt. These are camera estimates for screening, not diagnoses; only an X-ray can confirm a curve and its Cobb angle.
